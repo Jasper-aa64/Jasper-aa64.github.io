@@ -106,18 +106,18 @@ toc: true
 
 ### 3.5 项目 1 按 STAR 讲 {#project-star}
 
-> **S（背景）**：让 Agent 自己优化 C++ 代码，首要问题是它不知道瓶颈在哪：没先判断是在算还是在等，就直接改代码；修法有几十类，全放进上下文既放不下，也容易乱套用（[第 2 节](/zh/interview/cv-skill/#skill-triage)、[3.1](/zh/interview/cv-skill/#signals-why)）。另外，它常把测量噪声当成提速，拿到一点收益就停（[1.1](/zh/interview/cv-skill/#skill-three-failures)）。
+> **S（背景）**：Agent 自己优化 C++ 代码有三个毛病：不找瓶颈就动手；几十类修法塞进上下文会乱套用；把测量噪声当成提速（[1.1](/zh/interview/cv-skill/#skill-three-failures)）。
 >
-> **T（任务）**：设计一套性能优化流程，封装成 Agent skill，让 Agent 按流程自己完成剖析、改写、验证和决策，每一步留痕、结果能复现。再拿一个公开案例把流程走通：期权重定价的热路径，一条行情要重算 64 个期权，碰 140 条散开的缓存行，每个期权只算 25 次浮点运算。**瓶颈是访存延迟**：缓存缺失一个接一个排队等，没有同时在路上，再加上每个期权内部一串前后相依的运算。
+> **T（任务）**：把优化流程写成 Agent skill，让它自己剖析、改写、验证、决策；再拿一个公开案例走通：期权重定价热路径，瓶颈是访存延迟（[第 5 节](/zh/interview/cv-skill/#skill-case)）。
 >
 > **A（做法）**：
 >
-> 1. **分诊**：先比墙钟和 CPU 时间，分成 CPU 热点、等待与 I/O、锁竞争、多核扩展四类，再选工具。CPU 热点用 `perf stat`、`perf report`、`perf annotate` 一层层往下，跨核争用用 `perf c2c` 定位到缓存行（[第 2 节](/zh/interview/cv-skill/#skill-triage)）。
-> 2. **按信号加载修法**：每类瓶颈一张卡片，索引里只写“看到什么算命中”。命中了才加载成因、修法和验证方法，省上下文，加一类瓶颈只加一张卡片（[第 3 节](/zh/interview/cv-skill/#skill-signals)）。
-> 3. **三道关**：先比输出，不一致直接否决；再配对计时，新旧紧挨着跑、顺序随机，先跑 A/A 看噪声，筛选和确认用不同的数据；停的条件开跑前写好（[第 4 节](/zh/interview/cv-skill/#skill-verify)）。
-> 4. **用在案例上**：一条行情重算 64 个期权，要碰 140 条缓存行，判断是卡在等内存加上长依赖链。Agent 按流程依次落地：分批取数让缺失重叠，软件预取下一批，拆给两个核（40 / 24），4 个期权一组用 AVX2 算（[第 5 节](/zh/interview/cv-skill/#skill-case)）。
+> 1. **分诊**：比墙钟和 CPU 时间，分四类瓶颈，再选 perf 工具（[第 2 节](/zh/interview/cv-skill/#skill-triage)）。
+> 2. **按信号加载修法**：索引只写命中信号，命中了才加载那张卡片（[第 3 节](/zh/interview/cv-skill/#skill-signals)）。
+> 3. **三道关**：先比输出，再配对计时，停的条件开跑前写好（[第 4 节](/zh/interview/cv-skill/#skill-verify)）。
+> 4. **案例**：分批取数让缺失重叠、预取、拆两个核、AVX2（[第 5 节](/zh/interview/cv-skill/#skill-case)）。
 >
-> **R（结果）**：案例的 P50 延迟降低约 67%，在测试机（虚拟机）上测的，只说百分比。每个改动都过了比输出和配对计时，记录完整、能复现。代码是 Agent 改的，流程、判据和否决是我做的。有几条规则是知道答案以后补的，所以它证明的是流程能走通，要证明能推广，还得拿 Agent 没见过的代码盲测（[5.7](/zh/interview/cv-skill/#case-honest)）。
+> **R（结果）**：案例 P50 延迟降约 67%（虚拟机上测）。代码是 Agent 改的，流程、判据和否决是我定的；它证明流程能走通，要证明能推广还得盲测（[5.7](/zh/interview/cv-skill/#case-honest)）。
 
 ## 4. 项目 2：C++17 实时语音雅思训练平台 {#project2}
 
