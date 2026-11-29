@@ -42,6 +42,13 @@ toc: true
 
 **实习在行情这里做了什么**：
 
+- 对接一家数据商、一家券商的 Level-2 行情 SDK，收快照、逐笔委托、逐笔成交。
+- SDK 回调里转成统一结构，经 SPMC 广播环交给落盘进程。
+- 用真实行情核字段，整日 4.5 亿条回放验证，断网验证续传不丢不重。
+- 没有接过券商柜台。
+
+**被追问细节时的名字和分工**：
+
 - 沪深 A 股 Level-2，收快照、逐笔委托、逐笔成交，不自己收包，SDK 收包解码后回调。接过两家：
   - 券商国泰海通的 Sipuix：替换原来的恒生 NSQ，写了解析器 ParserSipuix；只在模拟 SDK 上测过，没接真实行情。
   - 数据商宏汇的 TDF（入口 `TDF_OpenExt`）：写了解析器 PsiParserTdf，配置 `tdparsers.yaml` 里用 `module` 选用哪家。
@@ -50,7 +57,6 @@ toc: true
   - 核字段：价格倍数、深圳委托类别、上海成交金额。
   - 整日约 4.5 亿条回放，内存稳定。
   - 断网约 35 秒，SDK 自己重连续传，1400 万行不丢不重。
-- 没有接过券商柜台。
 
 收包、解码、补缺这些 SDK 前面的环节也了解过：[行情每一站做的五件事](/zh/interview/market-access/#hop)、[按序号补缺](/zh/interview/market-access/#seq)；委托那条线到[交易网关](/zh/interview/market-access/#trade-gateway)。
 
