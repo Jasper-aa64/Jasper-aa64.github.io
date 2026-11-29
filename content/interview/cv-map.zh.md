@@ -32,6 +32,18 @@ toc: true
 
 > **没有链接的词，本站还没有单独讲**：火焰图、GTest、CMake、vcpkg、Git、MCP Server、RAG。被问到按做过的事答。
 
+### 1.1 AI Native：用 AI 写代码的流程 {#ai-flow}
+
+| 步 | 做什么 | 我在这一步负责的 |
+| --- | --- | --- |
+| 1. AI 写第一版 | 我先说清楚需求和边界，让 AI 写一版 | 需求和边界 |
+| 2. 审查和追问 | 逐段读它的代码，问它这里在做什么、为什么这样设计、换一种写法会怎样 | 弄懂每一行 |
+| 3. 质疑和讨论 | 对看着不对、不必要或有隐患的地方提出来，和它讨论，定下改不改 | 判断 |
+| 4. 测试保证正确 | 新测试先在改之前的代码上跑，必须失败，说明它测得到这个问题；再在改好的代码上跑，必须通过。涉及并发的再开 TSan 跑一遍 | 验收标准 |
+| 5. 性能优化 | 有性能需求时，再按性能优化的流程和 AI 一起做 | 判据和停止条件 |
+
+性能优化那步被追问再展开：[项目 1 的分诊、剖析和验证](#project)。每一步的例子见 [AI coding 第 2 节](/zh/interview/ai-coding/#examples)。
+
 ## 2. 实习经历 {#internship}
 
 在 Linux 上开发和优化量化交易的低延迟 C++ 系统，负责[行情接入](/zh/interview/md-feed-spmc/#md-feed)与[因子开发](/zh/interview/cv-factor/#factor-dev)，并优化[行情链路](/zh/interview/md-feed-spmc/#md-opt)、[因子计算](/zh/interview/cv-factor/#factor-opt)与[因子回测](/zh/interview/backtest-framework/#opt)的性能。
