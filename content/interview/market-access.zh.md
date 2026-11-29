@@ -95,7 +95,7 @@ toc: true
 
 ### 2.1 一条行情经过的每一站 {#full}
 
-<svg viewBox="0 0 680 620" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="完整的行情接入架构，分四层。第一层交易所：撮合主机产生每笔委托和成交，行情系统按频道编号，用组播发出，缺的用 TCP 补。第二层是直连交易所的接入方的 feed handler：收包（组播或 TCP）、解码（分帧、大端、FAST）、查序号和补缺（按频道，去重传端口要），这三步是前半段；然后转统一结构，从这里起是后半段。HFT、券商、数据商、信息商都在这一层。第三层是转成统一结构之后送到哪：同一台机器上写广播环给订单簿、策略、落盘；数据商和券商经专线转发给客户；信息商经行情服务器推给 App。第四层是客户进程：SDK 收包、解码、续传，相当于替客户做了前半段；回调交出结构体，客户再转统一结构，写广播环给落盘和策略，这是客户自己写的后半段。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 680 620" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="完整的行情接入架构，分四层。第一层交易所：委托从券商柜台经交易网关进来，撮合主机撮合，产生每笔委托和成交，行情系统按频道编号，用组播发出，缺的用 TCP 补。第二层是直连交易所的接入方的 feed handler：收包（组播或 TCP）、解码（分帧、大端、FAST）、查序号和补缺（按频道，去重传端口要），这三步是前半段；然后转统一结构，从这里起是后半段。HFT、券商、数据商、信息商都在这一层。第三层是转成统一结构之后送到哪：同一台机器上写广播环给订单簿、策略、落盘；数据商和券商经专线转发给客户；信息商经行情服务器推给 App。第四层是客户进程：SDK 收包、解码、续传，相当于替客户做了前半段；回调交出结构体，客户再转统一结构，写广播环给落盘和策略，这是客户自己写的后半段。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
     .fa1bg  { fill: #fbfaf7; }
     .fa1bd  { fill: #f4f3ef; stroke: #b9b6ac; stroke-width: 1; stroke-dasharray: 5 4; }
@@ -120,13 +120,18 @@ toc: true
   <rect class="fa1bg" x="0" y="0" width="680" height="620" rx="10"/>
   <rect class="fa1bd" x="20" y="14" width="640" height="112" rx="12"/>
   <text class="fa1hd" x="36" y="36">① 交易所</text>
-  <rect class="fa1fr" x="50" y="52" width="240" height="56" rx="8"/>
-  <text class="fa1ink" x="170" y="75" text-anchor="middle">撮合主机</text>
-  <text class="fa1sm" x="170" y="95" text-anchor="middle">产生每笔委托、每笔成交</text>
-  <path class="fa1ar" d="M290 80 L348 80" marker-end="url(#fa1ah)"/>
-  <rect class="fa1fr" x="350" y="52" width="280" height="56" rx="8"/>
-  <text class="fa1ink" x="490" y="75" text-anchor="middle">行情系统</text>
-  <text class="fa1sm" x="490" y="95" text-anchor="middle">按频道编号，组播发出，TCP 补</text>
+  <text class="fa1mut" x="644" y="36" text-anchor="end">委托从券商柜台经交易网关进来，回报原路回去（第 3 节）</text>
+  <rect class="fa1fr" x="40" y="52" width="160" height="56" rx="8"/>
+  <text class="fa1ink" x="120" y="75" text-anchor="middle">交易网关</text>
+  <text class="fa1sm" x="120" y="95" text-anchor="middle">收券商报来的委托</text>
+  <path class="fa1ar" d="M200 80 L224 80" marker-end="url(#fa1ah)"/>
+  <rect class="fa1fr" x="226" y="52" width="176" height="56" rx="8"/>
+  <text class="fa1ink" x="314" y="75" text-anchor="middle">撮合主机</text>
+  <text class="fa1sm" x="314" y="95" text-anchor="middle">撮合，产生委托、成交</text>
+  <path class="fa1ar" d="M402 80 L426 80" marker-end="url(#fa1ah)"/>
+  <rect class="fa1fr" x="428" y="52" width="212" height="56" rx="8"/>
+  <text class="fa1ink" x="534" y="75" text-anchor="middle">行情系统</text>
+  <text class="fa1sm" x="534" y="95" text-anchor="middle">按频道编号，组播发出，TCP 补</text>
   <rect class="fa1bd" x="20" y="150" width="640" height="122" rx="12"/>
   <text class="fa1hd" x="36" y="258">② 直连交易所的接入方：feed handler</text>
   <text class="fa1mut" x="644" y="258" text-anchor="end">HFT、券商、数据商、信息商都在这层</text>
@@ -174,7 +179,7 @@ toc: true
   <text class="fa1sm" x="567" y="519" text-anchor="middle">落盘、策略来读</text>
   <text class="fa1hd" x="36" y="558">④ 客户的进程：SDK 做了前半段，后半段自己写</text>
   <text class="fa1mut" x="340" y="600" text-anchor="middle">白框是前半段（收到完整、按顺序的消息）；绿框是后半段（转成自己的结构，送给用的人）</text>
-  <path class="fa1ar" d="M490 108 L490 138 L108 138 L108 164" marker-end="url(#fa1ah)"/>
+  <path class="fa1ar" d="M534 108 L534 138 L108 138 L108 164" marker-end="url(#fa1ah)"/>
   <path class="fa1ar" d="M567 222 L567 288 L135 288"/>
   <path class="fa1ar" d="M135 288 L135 324" marker-end="url(#fa1ah)"/>
   <path class="fa1ar" d="M340 288 L340 324" marker-end="url(#fa1ah)"/>
@@ -182,7 +187,7 @@ toc: true
   <path class="fa1ar" d="M340 382 L340 432 L108 432 L108 474" marker-end="url(#fa1ah)"/>
 </svg>
 
-- **① 交易所**：撮合主机每产生一笔委托、一笔成交，行情系统就打包成一条消息，按频道编号发出去；组播发实时数据，缺了的用 TCP 补。
+- **① 交易所**：券商柜台报来的委托经交易网关进入撮合主机（回报也从交易网关回去，见[第 3 节](#counter)）。撮合主机每接受一笔委托、产生一笔成交，行情系统就打包成一条消息，按频道编号发出去；组播发实时数据，缺了的用 TCP 补。
 - **② 直连交易所的接入方**：机器放在离交易所最近的机房，自己写 feed handler，把交易所的消息收进来、排好序，再转成自己的统一结构。
 - **③ 转成统一结构以后送到哪**：
   - 交给同一台机器上的订单簿、策略：HFT。
