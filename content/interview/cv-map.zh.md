@@ -42,6 +42,8 @@ toc: true
 
 → 代码：[环](/zh/interview/md-feed-spmc/#ring)、[放进共享内存](/zh/interview/md-feed-spmc/#shm)、[回调和落盘线程](/zh/interview/md-feed-spmc/#usage)；完整程序 [SPMC 专页 3.1](/zh/interview/md-feed-spmc/#hw-md-feed)
 
+→ 在整条行情链路里的位置：[行情接入速览 2.3](/zh/interview/market-access/#sdk)（接 SDK 的客户进程，从回调开始写）；整条链路见[速览 2.1](/zh/interview/market-access/#full)
+
 ### 2.2 行情优化 {#md-opt}
 
 [SPMC 广播队列的读写计数按缓存行隔离、消除伪共享，高频读取场景下写入延迟中位数降低约 40%](/zh/interview/md-feed-spmc/#false-sharing)；[启动时预触内存页消除首轮缺页](/zh/interview/md-feed-spmc/#prefault)，[去掉回调中对共享时间字段的跨核读取](/zh/interview/md-feed-spmc/#clock)，[单包处理延迟中位数降低约 17%、P99 降低约 57%](/zh/interview/md-feed-spmc/#opt-measure)。
