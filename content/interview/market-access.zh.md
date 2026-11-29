@@ -237,7 +237,7 @@ toc: true
 
 ### 2.3 用 SDK 收行情 {#sdk}
 
-<svg viewBox="0 0 680 425" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="用 SDK 收行情的客户进程。上面是数据商或券商的行情系统，也就是 2.1 图里的第二、三层：直连交易所，解码、排序，再经专线用 TCP 推给客户。下面是客户的进程：SDK 收包、解码、断线续传，这是前半段，是 SDK 写的；回调交出厂商的结构体，转成统一结构，写进广播环，这是后半段，自己写；策略的热线程读环，在同一个线程里更新订单簿、算信号；落盘也从广播环读。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 680 425" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="用 SDK 收行情的客户进程。上面是数据商或券商的行情系统，也就是 2.1 图里的第二、三层：直连交易所，解码、排序，再经专线推给客户（多为 TCP，同机房也可以是组播）。下面是客户的进程：SDK 收包、解码、断线续传，这是前半段，是 SDK 写的；回调交出厂商的结构体，转成统一结构，写进广播环，这是后半段，自己写；策略的热线程读环，在同一个线程里更新订单簿、算信号；落盘也从广播环读。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
     .sd1bg  { fill: #fbfaf7; }
     .sd1bd  { fill: #f4f3ef; stroke: #b9b6ac; stroke-width: 1; stroke-dasharray: 5 4; }
@@ -264,7 +264,7 @@ toc: true
   <rect class="sd1fr" x="170" y="16" width="340" height="48" rx="8"/>
   <text class="sd1ink" x="340" y="36" text-anchor="middle">数据商 / 券商的行情系统</text>
   <text class="sd1sm" x="340" y="54" text-anchor="middle">2.1 图里的 ② ③：直连交易所，解码、排好序，再转发</text>
-  <text class="sd1mut" x="350" y="84">专线，TCP 推送</text>
+  <text class="sd1mut" x="350" y="84">专线推送，多为 TCP；同机房也可以是组播</text>
   <rect class="sd1bd" x="20" y="100" width="640" height="282" rx="12"/>
   <text class="sd1hd" x="644" y="122" text-anchor="end">客户的进程</text>
   <rect class="sd1fr" x="40" y="136" width="180" height="56" rx="8"/>
@@ -387,9 +387,12 @@ toc: true
 - **右边是用 SDK**：数据商或券商在它那边直连交易所，再用自己的协议转发；你进程里的 SDK 收包、解码、续传，回调交出结构体。
 - **两边做的事一样**：都是 2.2 的五件事，区别只是前三件谁做、离交易所多远、中间转了几手。
 - **券商那边也有两种给法**：
-  - SDK：券商的行情系统解完码，用 TCP 推给你，你在回调里拿结构体。方便，但多了一次解码再编码，还要经过 SDK 的线程。
+  - SDK：解码在 SDK 里，你在回调里拿结构体。方便，但多了一层库和 SDK 的线程。
   - 组播：券商在机房里把行情用组播直接转发给客户的机器，客户自己收包、解码、补缺。省掉了 SDK 这一层，更快，代价是前三件要自己写。
 - **所以问“用 SDK 还是组播”**：问的是前三件是谁做的。用 SDK 就是别人做了前三件，自己从回调开始写。
+- **SDK 不等于 TCP**：传输方式和谁解码是两件事。
+  - 走专线、跨机房时多用 TCP：可靠，断了能续传，每个客户一条会话。
+  - 和券商同机房时，有的 SDK 也能收组播，比如中泰 XTP 的行情 API 登录时可以选 TCP 或 UDP；这时包还是 SDK 收、SDK 解，你照样从回调拿结构体。
 
 #### 两种做法的区别 {#compare}
 
