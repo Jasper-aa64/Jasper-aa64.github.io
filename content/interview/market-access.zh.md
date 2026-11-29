@@ -95,7 +95,7 @@ toc: true
 
 ### 2.1 一条行情经过的每一站 {#full}
 
-<svg viewBox="0 0 680 620" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="完整的行情接入架构，分四层。第一层交易所：委托从券商柜台经交易网关进来，撮合主机撮合，产生每笔委托和成交，行情系统按频道编号，用组播发出，缺的用 TCP 补。第二层是直连交易所的接入方的 feed handler：收包（组播或 TCP）、解码（分帧、大端、FAST）、查序号和补缺（按频道，去重传端口要），这三步是前半段；然后转统一结构，从这里起是后半段。HFT、券商、数据商、信息商都在这一层。第三层是转成统一结构之后送到哪：同一台机器上写广播环给订单簿、策略、落盘；数据商和券商经专线转发给客户；信息商经行情服务器推给 App。第四层是客户进程：SDK 收包、解码、续传，相当于替客户做了前半段；回调交出结构体，客户再转统一结构，写广播环给落盘和策略，这是客户自己写的后半段。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 680 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="完整的行情接入架构，分三层。第一层交易所：委托从券商柜台经交易网关进来，撮合主机撮合，产生每笔委托和成交，行情系统按频道编号，用组播发出，缺的用 TCP 补。第二层是直连交易所的接入方的 feed handler：收包（组播或 TCP）、解码（分帧、大端、FAST）、查序号和补缺（按频道，去重传端口要），这三步是前半段；然后转统一结构，从这里起是后半段。HFT、券商、数据商、信息商都在这一层。第三层是转成统一结构之后送到哪：同一台机器上写广播环给订单簿、策略、落盘；数据商和券商经专线转发给客户；信息商经行情服务器推给 App。客户那边怎么接，见 2.3 的图。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
     .fa1bg  { fill: #fbfaf7; }
     .fa1bd  { fill: #f4f3ef; stroke: #b9b6ac; stroke-width: 1; stroke-dasharray: 5 4; }
@@ -117,7 +117,7 @@ toc: true
       :root:is([data-theme="dark"], [data-theme="black"]) .fa1hh { fill: #a19caf; }
   </style>
   <defs><marker id="fa1ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="fa1hh"/></marker></defs>
-  <rect class="fa1bg" x="0" y="0" width="680" height="620" rx="10"/>
+  <rect class="fa1bg" x="0" y="0" width="680" height="470" rx="10"/>
   <rect class="fa1bd" x="20" y="14" width="640" height="112" rx="12"/>
   <text class="fa1hd" x="36" y="36">① 交易所</text>
   <text class="fa1mut" x="644" y="36" text-anchor="end">委托从券商柜台经交易网关进来，回报原路回去（第 3 节）</text>
@@ -161,39 +161,22 @@ toc: true
   <text class="fa1ink" x="545" y="349" text-anchor="middle">推给用户</text>
   <text class="fa1sm" x="545" y="369" text-anchor="middle">信息商：行情服务器 → App</text>
   <text class="fa1hd" x="36" y="408">③ 转成统一结构之后，送到哪</text>
-  <rect class="fa1bd" x="20" y="450" width="640" height="122" rx="12"/>
-  <rect class="fa1fr" x="41" y="476" width="135" height="56" rx="8"/>
-  <text class="fa1ink" x="108" y="499" text-anchor="middle">SDK</text>
-  <text class="fa1sm" x="108" y="519" text-anchor="middle">收包、解码、续传</text>
-  <path class="fa1ar" d="M176 504 L192 504" marker-end="url(#fa1ah)"/>
-  <rect class="fa1bk" x="194" y="476" width="135" height="56" rx="8"/>
-  <text class="fa1ink" x="261" y="499" text-anchor="middle">回调</text>
-  <text class="fa1sm" x="261" y="519" text-anchor="middle">SDK 的线程交出结构体</text>
-  <path class="fa1ar" d="M329 504 L345 504" marker-end="url(#fa1ah)"/>
-  <rect class="fa1bk" x="347" y="476" width="135" height="56" rx="8"/>
-  <text class="fa1ink" x="414" y="499" text-anchor="middle">转统一结构</text>
-  <text class="fa1sm" x="414" y="519" text-anchor="middle">厂商字段、单位对齐</text>
-  <path class="fa1ar" d="M482 504 L498 504" marker-end="url(#fa1ah)"/>
-  <rect class="fa1bk" x="500" y="476" width="135" height="56" rx="8"/>
-  <text class="fa1ink" x="567" y="499" text-anchor="middle">写广播环</text>
-  <text class="fa1sm" x="567" y="519" text-anchor="middle">落盘、策略来读</text>
-  <text class="fa1hd" x="36" y="558">④ 客户的进程：SDK 做了前半段，后半段自己写</text>
-  <text class="fa1mut" x="340" y="600" text-anchor="middle">白框是前半段（收到完整、按顺序的消息）；绿框是后半段（转成自己的结构，送给用的人）</text>
+  <text class="fa1mut" x="644" y="408" text-anchor="end">客户那边怎么收，见 2.3 的图</text>
+  <text class="fa1mut" x="340" y="452" text-anchor="middle">白框是前半段（收到完整、按顺序的消息）；绿框是后半段（转成自己的结构，送给用的人）</text>
   <path class="fa1ar" d="M534 108 L534 138 L108 138 L108 164" marker-end="url(#fa1ah)"/>
   <path class="fa1ar" d="M567 222 L567 288 L135 288"/>
   <path class="fa1ar" d="M135 288 L135 324" marker-end="url(#fa1ah)"/>
   <path class="fa1ar" d="M340 288 L340 324" marker-end="url(#fa1ah)"/>
   <path class="fa1ar" d="M545 288 L545 324" marker-end="url(#fa1ah)"/>
-  <path class="fa1ar" d="M340 382 L340 432 L108 432 L108 474" marker-end="url(#fa1ah)"/>
 </svg>
 
 - **① 交易所**：券商柜台报来的委托经交易网关进入撮合主机（回报也从交易网关回去，见[第 3 节](#counter)）。撮合主机每接受一笔委托、产生一笔成交，行情系统就打包成一条消息，按频道编号发出去；组播发实时数据，缺了的用 TCP 补。
 - **② 直连交易所的接入方**：机器放在离交易所最近的机房，自己写 feed handler，把交易所的消息收进来、排好序，再转成自己的统一结构。
 - **③ 转成统一结构以后送到哪**：
-  - 交给同一台机器上的订单簿、策略：HFT。
+  - 写进同一台机器上的广播环，给订单簿、策略、落盘读：HFT。
   - 转发给客户：数据商、券商。
   - 推给大量 App 用户：做行情软件的信息商。
-- **④ 客户的进程**：从数据商或券商收行情的一方，进程里跑的是对方给的 SDK，回调交出厂商的结构体，再转成自己的统一结构、交给下游。
+- **转发给客户以后**：客户那边是另一个进程，接数据商或券商给的 SDK，见 [2.3](#sdk) 的图。
 
 ### 2.2 每一站做的五件事 {#hop}
 
@@ -254,9 +237,71 @@ toc: true
 
 ### 2.3 用 SDK 收行情 {#sdk}
 
+<svg viewBox="0 0 680 425" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="用 SDK 收行情的客户进程。上面是数据商或券商的行情系统，也就是 2.1 图里的第二、三层：直连交易所，解码、排序，再经专线用 TCP 推给客户。下面是客户的进程：SDK 收包、解码、断线续传，这是前半段，是 SDK 写的；回调交出厂商的结构体，转成统一结构，写进广播环，这是后半段，自己写；订单簿、策略、落盘从广播环读。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+  <style>
+    .sd1bg  { fill: #fbfaf7; }
+    .sd1bd  { fill: #f4f3ef; stroke: #b9b6ac; stroke-width: 1; stroke-dasharray: 5 4; }
+    .sd1fr  { fill: #ffffff; stroke: #8a8f98; stroke-width: 1.3; }
+    .sd1bk  { fill: #e6f2ec; stroke: #5f9a80; stroke-width: 1.4; }
+    .sd1rd  { fill: #ffffff; stroke: #8a8f98; stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .sd1ink { fill: #1c1b18; font-size: 13px; font-weight: 700; }
+    .sd1sm  { fill: #4a463e; font-size: 11.5px; }
+    .sd1hd  { fill: #1c1b18; font-size: 13.5px; font-weight: 700; }
+    .sd1mut { fill: #6b6558; font-size: 12px; }
+    .sd1ar  { stroke: #6b6558; stroke-width: 1.4; fill: none; }
+    .sd1hh  { fill: #6b6558; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .sd1bg { fill: #17161b; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .sd1bd { fill: #1f1e24; stroke: #4a4855; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .sd1fr, :root:is([data-theme="dark"], [data-theme="black"]) .sd1rd { fill: #1d1c22; stroke: #6f7380; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .sd1bk { fill: #1c2a24; stroke: #5f9a80; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .sd1ink, :root:is([data-theme="dark"], [data-theme="black"]) .sd1hd { fill: #e9e7ef; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .sd1sm, :root:is([data-theme="dark"], [data-theme="black"]) .sd1mut { fill: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .sd1ar { stroke: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .sd1hh { fill: #a19caf; }
+  </style>
+  <defs><marker id="sd1ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="sd1hh"/></marker></defs>
+  <rect class="sd1bg" x="0" y="0" width="680" height="425" rx="10"/>
+  <rect class="sd1fr" x="170" y="16" width="340" height="48" rx="8"/>
+  <text class="sd1ink" x="340" y="36" text-anchor="middle">数据商 / 券商的行情系统</text>
+  <text class="sd1sm" x="340" y="54" text-anchor="middle">2.1 图里的 ② ③：直连交易所，解码、排好序，再转发</text>
+  <text class="sd1mut" x="350" y="86">专线，TCP 推送</text>
+  <rect class="sd1bd" x="20" y="100" width="640" height="282" rx="12"/>
+  <text class="sd1hd" x="36" y="122">客户的进程</text>
+  <rect class="sd1fr" x="40" y="136" width="180" height="56" rx="8"/>
+  <text class="sd1ink" x="130" y="159" text-anchor="middle">SDK</text>
+  <text class="sd1sm" x="130" y="179" text-anchor="middle">收包、解码、断线续传</text>
+  <rect class="sd1bk" x="250" y="136" width="180" height="56" rx="8"/>
+  <text class="sd1ink" x="340" y="159" text-anchor="middle">回调</text>
+  <text class="sd1sm" x="340" y="179" text-anchor="middle">SDK 的线程交出厂商结构体</text>
+  <rect class="sd1bk" x="460" y="136" width="180" height="56" rx="8"/>
+  <text class="sd1ink" x="550" y="159" text-anchor="middle">转统一结构</text>
+  <text class="sd1sm" x="550" y="179" text-anchor="middle">字段、单位、枚举对齐</text>
+  <rect class="sd1bk" x="460" y="216" width="180" height="56" rx="8"/>
+  <text class="sd1ink" x="550" y="239" text-anchor="middle">写广播环</text>
+  <text class="sd1sm" x="550" y="259" text-anchor="middle">一份数据，多个读者</text>
+  <rect class="sd1rd" x="40" y="308" width="180" height="56" rx="8"/>
+  <text class="sd1ink" x="130" y="331" text-anchor="middle">订单簿</text>
+  <text class="sd1sm" x="130" y="351" text-anchor="middle">用逐笔还原盘口</text>
+  <rect class="sd1rd" x="250" y="308" width="180" height="56" rx="8"/>
+  <text class="sd1ink" x="340" y="331" text-anchor="middle">策略</text>
+  <text class="sd1sm" x="340" y="351" text-anchor="middle">算信号、下单</text>
+  <rect class="sd1rd" x="460" y="308" width="180" height="56" rx="8"/>
+  <text class="sd1ink" x="550" y="331" text-anchor="middle">落盘</text>
+  <text class="sd1sm" x="550" y="351" text-anchor="middle">写文件，盘后回放</text>
+  <text class="sd1mut" x="340" y="408" text-anchor="middle">白框是 SDK 做的前半段；绿框是自己写的后半段；虚线框是下游，从广播环读</text>
+  <path class="sd1ar" d="M340 64 L340 134" marker-end="url(#sd1ah)"/>
+  <path class="sd1ar" d="M220 164 L248 164" marker-end="url(#sd1ah)"/>
+  <path class="sd1ar" d="M430 164 L458 164" marker-end="url(#sd1ah)"/>
+  <path class="sd1ar" d="M550 192 L550 214" marker-end="url(#sd1ah)"/>
+  <path class="sd1ar" d="M550 272 L550 306" marker-end="url(#sd1ah)"/>
+  <path class="sd1ar" d="M550 288 L130 288 L130 306" marker-end="url(#sd1ah)"/>
+  <path class="sd1ar" d="M340 288 L340 306" marker-end="url(#sd1ah)"/>
+</svg>
+
+- **在架构里的位置**：这个进程在 2.1 图的“转发给客户”下面。前三件是数据商、券商的系统和它给的 SDK 做的；从回调开始的转统一结构、写广播环，是接 SDK 的一方自己写的。
 - **SDK 做了前三件**：连接、登录、订阅以后，SDK 在自己的线程上收包、解码、断线续传，回调交出厂商的结构体：快照、逐笔委托、逐笔成交、委托队列。
 - **回调线程是 SDK 的**：回调里不能做慢活，慢了 SDK 会积压；也不能在回调里关连接，关闭要等这个线程退出，会卡死自己。
-- **后两件自己写**：回调里转成统一结构，写进广播环，落盘、策略在别的线程或进程里读。
+- **后两件自己写**：回调里转成统一结构，写进广播环，订单簿、策略、落盘在别的线程或进程里读。
 - **要自己核的**：厂商头文件常常写不全，价格倍数、委托类型、成交金额要拿真实行情逐个字段核；断线续传要验证前后不丢不重。
 - **延迟**：从交易所到回调几十到几百微秒，抖动由厂商的库决定（[A 股行情 1.3](/zh/ref/a-share-market/#feed-path)）。
 
