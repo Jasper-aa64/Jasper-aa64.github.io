@@ -106,18 +106,17 @@ toc: true
 
 ### 3.5 项目 1 按 STAR 讲 {#project-star}
 
-> **S（背景）**：Agent 自己优化 C++ 代码有三个毛病：不找瓶颈就动手；几十类修法塞进上下文会乱套用；把测量噪声当成提速（[1.1](/zh/interview/cv-skill/#skill-three-failures)）。
+> **S（背景）**：我让 Agent 自己做 C++ 性能优化，发现它有三个典型问题。一是不先找瓶颈，看到代码就改；二是优化手法有几十类，全塞进上下文，它会乱套用；三是测出一点波动就当成提速，然后就停了（[1.1](/zh/interview/cv-skill/#skill-three-failures)）。
 >
-> **T（任务）**：把优化流程写成 Agent skill，让它自己剖析、改写、验证、决策；再拿一个公开案例走通：期权重定价热路径，瓶颈是访存延迟（[第 5 节](/zh/interview/cv-skill/#skill-case)）。
+> **T（任务）**：把有经验的人做性能优化的流程固定下来，写成一个 Agent skill，让 Agent 按流程自己走完：找瓶颈、改代码、验证、决定留不留。
 >
 > **A（做法）**：
 >
-> 1. **分诊**：比墙钟和 CPU 时间，分四类瓶颈，再选 perf 工具（[第 2 节](/zh/interview/cv-skill/#skill-triage)）。
-> 2. **按信号加载修法**：索引只写命中信号，命中了才加载那张卡片（[第 3 节](/zh/interview/cv-skill/#skill-signals)）。
-> 3. **三道关**：先比输出，再配对计时，停的条件开跑前写好（[第 4 节](/zh/interview/cv-skill/#skill-verify)）。
-> 4. **案例**：分批取数让缺失重叠、预取、拆两个核、AVX2（[第 5 节](/zh/interview/cv-skill/#skill-case)）。
+> 1. **先判断瓶颈是哪一类**：同时看墙钟时间和 CPU 时间。两个差不多，说明在算，是 CPU 热点；墙钟远大于 CPU，说明在等，是 I/O 或锁；多线程加核不变快，是扩展问题。分完类再选工具，比如 CPU 热点用 `perf stat` 看指标、`perf report` 找到函数、`perf annotate` 看到指令，跨核争用用 `perf c2c` 找到是哪条缓存行（[第 2 节](/zh/interview/cv-skill/#skill-triage)）。
+> 2. **修法按需加载**：每类瓶颈写一张卡片，写成因、怎么改、怎么验证。Agent 平时只看一个索引，索引里只写“看到什么现象算命中”，命中了才去读那张卡片。上下文省了，也不会把不相干的修法套上去（[第 3 节](/zh/interview/cv-skill/#skill-signals)）。
+> 3. **每个改动过三道关**：第一，新旧输出必须一致，不一致直接否决；第二，新旧版本交替跑、顺序随机，先拿同一个版本跑两遍，看噪声有多大，提速超过噪声才算数；第三，什么时候停，开跑前就写好，不看结果再定（[第 4 节](/zh/interview/cv-skill/#skill-verify)）。
 >
-> **R（结果）**：案例 P50 延迟降约 67%（虚拟机上测）。代码是 Agent 改的，流程、判据和否决是我定的；它证明流程能走通，要证明能推广还得盲测（[5.7](/zh/interview/cv-skill/#case-honest)）。
+> **R（结果）**：我拿一个公开的低延迟案例完整走了一遍，P50 延迟降了大约三分之二（[第 5 节](/zh/interview/cv-skill/#skill-case)）。代码是 Agent 改的，流程、判断标准和否决是我定的。局限也要说：有几条规则是知道答案以后补的，所以它证明的是流程能走通；要证明能推广，还得拿 Agent 没见过的代码盲测（[5.7](/zh/interview/cv-skill/#case-honest)）。
 
 ## 4. 项目 2：C++17 实时语音雅思训练平台 {#project2}
 
