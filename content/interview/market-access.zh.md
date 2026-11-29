@@ -46,31 +46,26 @@ toc: true
     <marker id="md1ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="md1hh"/></marker>
   </defs>
   <rect class="md1bg" x="0" y="0" width="680" height="300" rx="10"/>
-
   <rect class="md1b" x="40" y="30" width="160" height="210" rx="10"/>
   <text class="md1ink" x="120" y="56" text-anchor="middle">交易所</text>
   <text class="md1sm" x="120" y="82" text-anchor="middle">撮合</text>
   <text class="md1sm" x="120" y="100" text-anchor="middle">发行情</text>
   <text class="md1sm" x="120" y="118" text-anchor="middle">收委托、发回报</text>
-
   <rect class="md1b" x="260" y="30" width="160" height="210" rx="10"/>
   <text class="md1ink" x="340" y="56" text-anchor="middle">中间商</text>
   <text class="md1sm" x="340" y="82" text-anchor="middle">券商：代理下单、风控</text>
   <text class="md1sm" x="340" y="100" text-anchor="middle">也转发行情</text>
   <text class="md1sm" x="340" y="118" text-anchor="middle">数据商：只转发行情</text>
-
   <rect class="md1b" x="480" y="30" width="160" height="210" rx="10"/>
   <text class="md1ink" x="560" y="56" text-anchor="middle">你的程序</text>
   <text class="md1sm" x="560" y="82" text-anchor="middle">用行情</text>
   <text class="md1sm" x="560" y="100" text-anchor="middle">下单</text>
-
   <path class="md1q" d="M200 160 L256 160" marker-end="url(#md1aq)"/>
   <path class="md1q" d="M420 160 L476 160" marker-end="url(#md1aq)"/>
   <path class="md1o" d="M480 192 L424 192" marker-end="url(#md1ah)"/>
   <path class="md1o" d="M260 192 L204 192" marker-end="url(#md1ah)"/>
   <path class="md1r" d="M200 222 L256 222" marker-end="url(#md1ah)"/>
   <path class="md1r" d="M420 222 L476 222" marker-end="url(#md1ah)"/>
-
   <path class="md1q" d="M60 272 L96 272"/>
   <text class="md1mut" x="104" y="276">行情：一对多广播，带序号</text>
   <path class="md1o" d="M290 272 L326 272"/>
@@ -123,7 +118,6 @@ toc: true
   </style>
   <defs><marker id="fa1ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="fa1hh"/></marker></defs>
   <rect class="fa1bg" x="0" y="0" width="680" height="620" rx="10"/>
-
   <rect class="fa1bd" x="20" y="14" width="640" height="112" rx="12"/>
   <text class="fa1hd" x="36" y="36">① 交易所</text>
   <rect class="fa1fr" x="50" y="52" width="240" height="56" rx="8"/>
@@ -133,8 +127,6 @@ toc: true
   <rect class="fa1fr" x="350" y="52" width="280" height="56" rx="8"/>
   <text class="fa1ink" x="490" y="75" text-anchor="middle">行情系统</text>
   <text class="fa1sm" x="490" y="95" text-anchor="middle">按频道编号，组播发出，TCP 补</text>
-
-
   <rect class="fa1bd" x="20" y="150" width="640" height="122" rx="12"/>
   <text class="fa1hd" x="36" y="172">② 直连交易所的接入方：feed handler</text>
   <text class="fa1mut" x="644" y="265" text-anchor="end">HFT、券商、数据商、信息商都在这层</text>
@@ -153,8 +145,6 @@ toc: true
   <rect class="fa1bk" x="500" y="192" width="135" height="56" rx="8"/>
   <text class="fa1ink" x="567" y="215" text-anchor="middle">转统一结构</text>
   <text class="fa1sm" x="567" y="235" text-anchor="middle">价格、代码、字段对齐</text>
-
-
   <rect class="fa1bd" x="20" y="300" width="640" height="122" rx="12"/>
   <rect class="fa1bk" x="40" y="326" width="190" height="56" rx="8"/>
   <text class="fa1ink" x="135" y="349" text-anchor="middle">同一台机器：广播环</text>
@@ -166,8 +156,6 @@ toc: true
   <text class="fa1ink" x="545" y="349" text-anchor="middle">推给用户</text>
   <text class="fa1sm" x="545" y="369" text-anchor="middle">信息商：行情服务器 → App</text>
   <text class="fa1hd" x="36" y="408">③ 转成统一结构之后，送到哪</text>
-
-
   <rect class="fa1bd" x="20" y="450" width="640" height="122" rx="12"/>
   <rect class="fa1fr" x="41" y="476" width="135" height="56" rx="8"/>
   <text class="fa1ink" x="108" y="499" text-anchor="middle">SDK</text>
@@ -185,9 +173,7 @@ toc: true
   <text class="fa1ink" x="567" y="499" text-anchor="middle">写广播环</text>
   <text class="fa1sm" x="567" y="519" text-anchor="middle">落盘、策略来读</text>
   <text class="fa1hd" x="36" y="558">④ 客户的进程：SDK 做了前半段，后半段自己写</text>
-
   <text class="fa1mut" x="340" y="600" text-anchor="middle">白框是前半段（收到完整、按顺序的消息）；绿框是后半段（转成自己的结构，送给用的人）</text>
-
   <path class="fa1ar" d="M490 108 L490 190" marker-end="url(#fa1ah)"/>
   <path class="fa1ar" d="M567 248 L567 288 L135 288"/>
   <path class="fa1ar" d="M135 288 L135 324" marker-end="url(#fa1ah)"/>
@@ -228,7 +214,6 @@ toc: true
   </style>
   <defs><marker id="hp1ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="hp1hh"/></marker></defs>
   <rect class="hp1bg" x="0" y="0" width="680" height="230" rx="10"/>
-
   <rect class="hp1fr" x="32" y="30" width="112" height="56" rx="8"/>
   <text class="hp1ink" x="88" y="53" text-anchor="middle">收消息</text>
   <text class="hp1sm" x="88" y="73" text-anchor="middle">网络收包</text>
@@ -248,14 +233,12 @@ toc: true
   <rect class="hp1bk" x="536" y="30" width="112" height="56" rx="8"/>
   <text class="hp1ink" x="592" y="53" text-anchor="middle">分发</text>
   <text class="hp1sm" x="592" y="73" text-anchor="middle">给多个读者</text>
-
   <path class="hp1br" d="M32 100 L32 110 L396 110 L396 100"/>
   <text class="hp1hd" x="214" y="134" text-anchor="middle">前半段：收到完整、按顺序的消息</text>
   <text class="hp1mut" x="214" y="154" text-anchor="middle">用 SDK 时，SDK 替你做了</text>
   <path class="hp1br" d="M410 100 L410 110 L648 110 L648 100"/>
   <text class="hp1hd" x="529" y="134" text-anchor="middle">后半段：变成自己的，交出去</text>
   <text class="hp1mut" x="529" y="154" text-anchor="middle">不管谁做前半段，都要自己写</text>
-
   <text class="hp1mut" x="340" y="200" text-anchor="middle">行情每经过一跳（中间商、你、你进程里的下游），都重复这个形状</text>
 </svg>
 
@@ -310,18 +293,15 @@ toc: true
   </style>
   <defs><marker id="mk1ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="mk1hh"/></marker></defs>
   <rect class="mk1bg" x="0" y="0" width="680" height="540" rx="10"/>
-
   <rect class="mk1ex" x="190" y="20" width="300" height="56" rx="8"/>
   <text class="mk1ink" x="340" y="43" text-anchor="middle">交易所</text>
   <text class="mk1sm" x="340" y="63" text-anchor="middle">撮合，按频道编号发出行情</text>
   <path class="mk1ar" d="M290 76 L200 106" marker-end="url(#mk1ah)"/>
   <path class="mk1ar" d="M390 76 L480 106" marker-end="url(#mk1ah)"/>
-
   <rect class="mk1lnA" x="30" y="110" width="300" height="366" rx="12"/>
   <text class="mk1hd" x="180" y="134" text-anchor="middle">直连交易所（低延迟）</text>
   <rect class="mk1lnB" x="350" y="110" width="300" height="366" rx="12"/>
   <text class="mk1hd" x="500" y="134" text-anchor="middle">用数据商或券商的 SDK</text>
-
   <rect class="mk1b" x="50" y="150" width="260" height="56" rx="8"/>
   <text class="mk1ink" x="180" y="173" text-anchor="middle">网卡收组播</text>
   <text class="mk1sm" x="180" y="193" text-anchor="middle">机器放在交易所旁，内核旁路</text>
@@ -337,7 +317,6 @@ toc: true
   <rect class="mk1b" x="50" y="402" width="260" height="56" rx="8"/>
   <text class="mk1ink" x="180" y="425" text-anchor="middle">策略下单</text>
   <text class="mk1sm" x="180" y="445" text-anchor="middle">同一台机器，全程几微秒</text>
-
   <rect class="mk1b" x="370" y="150" width="260" height="56" rx="8"/>
   <text class="mk1ink" x="500" y="173" text-anchor="middle">数据商的 feed handler</text>
   <text class="mk1sm" x="500" y="193" text-anchor="middle">它直连交易所，做左边那套</text>
@@ -353,7 +332,6 @@ toc: true
   <rect class="mk1me" x="370" y="402" width="260" height="56" rx="8"/>
   <text class="mk1ink" x="500" y="425" text-anchor="middle">回调 → 你的代码</text>
   <text class="mk1sm" x="500" y="445" text-anchor="middle">统一结构 → 写环 → 落盘</text>
-
   <text class="mk1mut" x="340" y="506" text-anchor="middle">左边每一层都自己写；右边上三层是别人做好的，你从回调开始</text>
 </svg>
 
@@ -413,7 +391,6 @@ toc: true
   <rect class="hf1bg" x="0" y="0" width="680" height="390" rx="10"/>
   <rect class="hf1th" x="20" y="20" width="640" height="232" rx="12"/>
   <text class="hf1hd" x="340" y="44" text-anchor="middle">一个绑核的线程，忙轮询，从收包跑到报单</text>
-
   <rect class="hf1b" x="41" y="64" width="130" height="52" rx="8"/>
   <text class="hf1ink" x="106" y="85" text-anchor="middle">网卡</text>
   <text class="hf1sm" x="106" y="104" text-anchor="middle">交易所的组播包</text>
@@ -429,9 +406,7 @@ toc: true
   <rect class="hf1b" x="509" y="64" width="130" height="52" rx="8"/>
   <text class="hf1ink" x="574" y="85" text-anchor="middle">解码</text>
   <text class="hf1sm" x="574" y="104" text-anchor="middle">大端 → 结构体</text>
-
   <path class="hf1ar" d="M574 116 L574 138 L106 138 L106 170" marker-end="url(#hf1ah)"/>
-
   <rect class="hf1b" x="41" y="172" width="130" height="52" rx="8"/>
   <text class="hf1ink" x="106" y="193" text-anchor="middle">查序号</text>
   <text class="hf1sm" x="106" y="212" text-anchor="middle">跳号先缓存，去补</text>
@@ -447,7 +422,6 @@ toc: true
   <rect class="hf1b" x="509" y="172" width="130" height="52" rx="8"/>
   <text class="hf1ink" x="574" y="193" text-anchor="middle">报单</text>
   <text class="hf1sm" x="574" y="212" text-anchor="middle">编码，发给柜台</text>
-
   <path class="hf1ad" d="M106 224 L106 278" marker-end="url(#hf1ah)"/>
   <path class="hf1ad" d="M262 224 L340 278" marker-end="url(#hf1ah)"/>
   <path class="hf1ar" d="M574 224 L574 278" marker-end="url(#hf1ah)"/>
@@ -460,7 +434,6 @@ toc: true
   <rect class="hf1o" x="499" y="280" width="150" height="52" rx="8"/>
   <text class="hf1ink" x="574" y="301" text-anchor="middle">柜台 → 交易所</text>
   <text class="hf1sm" x="574" y="320" text-anchor="middle">回报从这里回来</text>
-
   <text class="hf1mut" x="340" y="364" text-anchor="middle">框里是热路径，中间不经过队列、不换线程；框外的旁路不挡它</text>
 </svg>
 
@@ -702,7 +675,6 @@ for (;;) {                                         // 线程绑在独占的核�
   </style>
   <defs><marker id="ct1ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ct1hh"/></marker></defs>
   <rect class="ct1bg" x="0" y="0" width="680" height="400" rx="10"/>
-
   <rect class="ct1b" x="50" y="20" width="140" height="40" rx="8"/>
   <text class="ct1ink" x="120" y="45" text-anchor="middle">你的 App</text>
   <rect class="ct1b" x="270" y="20" width="140" height="40" rx="8"/>
@@ -714,12 +686,10 @@ for (;;) {                                         // 线程绑在独占的核�
   <path class="ct1ln" d="M340 160 L340 268"/>
   <path class="ct1ln" d="M340 308 L340 370"/>
   <path class="ct1ln" d="M560 60 L560 370"/>
-
   <text class="ct1sm" x="230" y="86" text-anchor="middle">① 买 1000 股，限价 10.00</text>
   <path class="ct1ar" d="M120 96 L336 96" marker-end="url(#ct1ah)"/>
   <rect class="ct1n" x="250" y="120" width="180" height="40" rx="6"/>
   <text class="ct1sm" x="340" y="145" text-anchor="middle">查资金，冻结 1 万元</text>
-
   <text class="ct1sm" x="450" y="182" text-anchor="middle">② 报盘：按交易所协议发</text>
   <path class="ct1ar" d="M340 192 L556 192" marker-end="url(#ct1ah)"/>
   <text class="ct1sm" x="450" y="214" text-anchor="middle">③ 确认：已报</text>
@@ -728,10 +698,8 @@ for (;;) {                                         // 线程绑在独占的核�
   <path class="ct1ar" d="M560 256 L344 256" marker-end="url(#ct1ah)"/>
   <rect class="ct1n" x="250" y="268" width="180" height="40" rx="6"/>
   <text class="ct1sm" x="340" y="293" text-anchor="middle">扣钱，加 1000 股持仓</text>
-
   <text class="ct1sm" x="230" y="330" text-anchor="middle">⑤ 推给你：已成交</text>
   <path class="ct1ar" d="M340 340 L124 340" marker-end="url(#ct1ah)"/>
-
   <text class="ct1mut" x="340" y="388" text-anchor="middle">黄框是柜台自己做的事：下单前把关，成交后记账</text>
 </svg>
 
