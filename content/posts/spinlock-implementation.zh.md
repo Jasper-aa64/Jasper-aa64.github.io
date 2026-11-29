@@ -863,6 +863,14 @@ inline pid_t current_tid() {
   - **优先级继承锁（`FUTEX_LOCK_PI`）要求锁字里存持有者的 tid**：内核靠它找到持有者，临时提高它的优先级（[#19 优先级反转](/zh/posts/scheduling-priority-inversion-kernel-tuning/)）。
   - **这两种用法每次加锁都要写 tid**，所以 tid 必须读得便宜。
 
+## 应用 {#in-practice}
+
+1.3 到 1.5 节的读改写抢行和 TTAS，在实际优化里对应“{{% bottleneck-ref "tas-spinlock" "plain" %}}”这张卡片；1.1 节讲的线程睡下、再被叫醒的代价，是“{{% bottleneck-ref "thundering-herd" "plain" %}}”这张卡片的原理。两张卡片都写了在 perf 里看到什么、怎么改、怎么验证。
+
+{{% bottleneck "tas-spinlock" %}}
+
+{{% bottleneck "thundering-herd" %}}
+
 ## 4. 小结：自旋锁的几次迭代 {#iterations}
 
 > **自旋锁迭代的本质：把等锁和交接的代价，从睡醒的几 µs，一步步压到交接时只搬一次缓存行**。
@@ -917,11 +925,3 @@ inline pid_t current_tid() {
 | 2–4 个绑了核的线程偶尔抢一下 | TTAS 加 PAUSE 加退避：没人争时最便宜，也不怕持锁的线程被换下 CPU |
 | 很多核长时间抢同一把锁 | MCS：交接时间最稳 |
 | 交易热路径上好几个核抢一把锁 | 本身说明设计该改：改成只有一个线程写，别的线程通过队列把要改的东西交给它 |
-
-## 应用 {#in-practice}
-
-1.3 到 1.5 节的读改写抢行和 TTAS，在实际优化里对应“{{% bottleneck-ref "tas-spinlock" "plain" %}}”这张卡片；1.1 节讲的线程睡下、再被叫醒的代价，是“{{% bottleneck-ref "thundering-herd" "plain" %}}”这张卡片的原理。两张卡片都写了在 perf 里看到什么、怎么改、怎么验证。
-
-{{% bottleneck "tas-spinlock" %}}
-
-{{% bottleneck "thundering-herd" %}}
