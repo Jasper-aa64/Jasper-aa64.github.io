@@ -58,7 +58,7 @@ toc: true
   - 整日约 4.5 亿条回放，内存稳定。
   - 断网约 35 秒，SDK 自己重连续传，1400 万行不丢不重。
 
-收包、解码、补缺这些 SDK 前面的环节也了解过：[行情每一站做什么](/zh/interview/market-access/#hop)、[按序号补缺](/zh/interview/market-access/#seq)；委托那条线到[交易网关](/zh/interview/market-access/#trade-gateway)。
+收包、解码、补缺这些 SDK 前面的环节也了解过：[每一站收消息、解码、按序号排好、转成自己的结构、分发出去](/zh/interview/market-access/#hop)、[按序号补缺](/zh/interview/market-access/#seq)；委托那条线到[交易网关](/zh/interview/market-access/#trade-gateway)。
 
 → 在整条链路里的位置：[速览 2.3](/zh/interview/market-access/#sdk)；代码：[SPMC 专页 3.1](/zh/interview/md-feed-spmc/#hw-md-feed)
 

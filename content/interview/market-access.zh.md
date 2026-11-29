@@ -181,7 +181,7 @@ toc: true
   - 数据商、券商在 ② 转成的是它们自家的格式，SDK 回调交给客户的就是这个结构体（比如宏汇的、国泰的）。
   - 客户拿到以后，再转成客户自己的统一结构（[2.3](#sdk) 的图），因为客户往往同时接好几家，下游只想认一种。
 
-### 2.2 每一站做什么：收、解码、排序、转结构、分发 {#hop}
+### 2.2 每一站：收消息、解码、按序号排好、转成自己的结构、分发出去 {#hop}
 
 <svg viewBox="0 0 680 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="消息流每一跳的通用形状：收消息（网络收包）、解码（字节变字段）、按序号排好（去重、补缺），这三步是前半段，得到完整、按顺序的消息，用 SDK 时由 SDK 做；转统一结构（自己的格式）、分发（给多个读者），这两步是后半段，是自己写的。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
