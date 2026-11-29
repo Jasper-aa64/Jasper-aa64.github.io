@@ -264,9 +264,9 @@ toc: true
   <rect class="sd1fr" x="170" y="16" width="340" height="48" rx="8"/>
   <text class="sd1ink" x="340" y="36" text-anchor="middle">数据商 / 券商的行情系统</text>
   <text class="sd1sm" x="340" y="54" text-anchor="middle">2.1 图里的 ② ③：直连交易所，解码、排好序，再转发</text>
-  <text class="sd1mut" x="350" y="86">专线，TCP 推送</text>
+  <text class="sd1mut" x="350" y="84">专线，TCP 推送</text>
   <rect class="sd1bd" x="20" y="100" width="640" height="282" rx="12"/>
-  <text class="sd1hd" x="36" y="122">客户的进程</text>
+  <text class="sd1hd" x="644" y="122" text-anchor="end">客户的进程</text>
   <rect class="sd1fr" x="40" y="136" width="180" height="56" rx="8"/>
   <text class="sd1ink" x="130" y="159" text-anchor="middle">SDK</text>
   <text class="sd1sm" x="130" y="179" text-anchor="middle">收包、解码、断线续传</text>
@@ -289,7 +289,7 @@ toc: true
   <text class="sd1ink" x="550" y="331" text-anchor="middle">落盘</text>
   <text class="sd1sm" x="550" y="351" text-anchor="middle">写文件，盘后回放</text>
   <text class="sd1mut" x="340" y="408" text-anchor="middle">白框是 SDK 做的前半段；绿框是自己写的后半段；虚线框是下游，从广播环读</text>
-  <path class="sd1ar" d="M340 64 L340 134" marker-end="url(#sd1ah)"/>
+  <path class="sd1ar" d="M340 64 L340 94 L130 94 L130 134" marker-end="url(#sd1ah)"/>
   <path class="sd1ar" d="M220 164 L248 164" marker-end="url(#sd1ah)"/>
   <path class="sd1ar" d="M430 164 L458 164" marker-end="url(#sd1ah)"/>
   <path class="sd1ar" d="M550 192 L550 214" marker-end="url(#sd1ah)"/>
