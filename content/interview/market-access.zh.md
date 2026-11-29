@@ -95,7 +95,7 @@ toc: true
 
 ### 2.1 一条行情经过的每一站 {#full}
 
-<svg viewBox="0 0 680 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="完整的行情接入架构，分三层。第一层交易所：委托从券商柜台经交易网关进来，撮合主机撮合，产生每笔委托和成交，行情系统按频道编号，用组播发出，缺的用 TCP 补。第二层是直连交易所的接入方的 feed handler：收包（组播或 TCP）、解码（分帧、大端、FAST）、查序号和补缺（按频道，去重传端口要），这三步是前半段；然后转统一结构，从这里起是后半段。HFT、券商、数据商、信息商都在这一层。第三层是转成统一结构之后送到哪：同一台机器上由同一个热线程接着更新订单簿、跑策略，落盘读广播环；数据商和券商经专线转发给客户；信息商经行情服务器推给 App。客户那边怎么接，见 2.3 的图。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 680 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="完整的行情接入架构，分三层。第一层交易所：委托从券商柜台经交易网关进来，撮合主机撮合，产生每笔委托和成交，行情系统按频道编号，用组播发出，缺的用 TCP 补。第二层是直连交易所的公司（HFT、券商、数据商、信息商）各自写的 feed handler：收包（组播或 TCP）、解码（分帧、大端、FAST）、查序号和补缺（按频道，去重传端口要），这三步是前半段；然后转成自家格式，从这里起是后半段。HFT、券商、数据商、信息商都在这一层。第三层是各家拿去做什么：同一台机器上由同一个热线程接着更新订单簿、跑策略，落盘读广播环；数据商和券商经专线推给自己的客户；信息商经行情服务器推给 App。客户那边怎么接，见 2.3 的图。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
     .fa1bg  { fill: #fbfaf7; }
     .fa1bd  { fill: #f4f3ef; stroke: #b9b6ac; stroke-width: 1; stroke-dasharray: 5 4; }
@@ -133,8 +133,8 @@ toc: true
   <text class="fa1ink" x="534" y="75" text-anchor="middle">行情系统</text>
   <text class="fa1sm" x="534" y="95" text-anchor="middle">按频道编号，组播发出，TCP 补</text>
   <rect class="fa1bd" x="20" y="150" width="640" height="122" rx="12"/>
-  <text class="fa1hd" x="36" y="258">② 直连交易所的接入方：feed handler</text>
-  <text class="fa1mut" x="644" y="258" text-anchor="end">HFT、券商、数据商、信息商都在这层</text>
+  <text class="fa1hd" x="36" y="258">② 直连交易所的公司，各自写 feed handler</text>
+  <text class="fa1mut" x="644" y="258" text-anchor="end">HFT、券商、数据商、信息商各有一套</text>
   <rect class="fa1fr" x="41" y="166" width="135" height="56" rx="8"/>
   <text class="fa1ink" x="108" y="189" text-anchor="middle">收包</text>
   <text class="fa1sm" x="108" y="209" text-anchor="middle">组播或 TCP</text>
@@ -148,20 +148,20 @@ toc: true
   <text class="fa1sm" x="414" y="209" text-anchor="middle">按频道，去重传端口</text>
   <path class="fa1ar" d="M482 194 L498 194" marker-end="url(#fa1ah)"/>
   <rect class="fa1bk" x="500" y="166" width="135" height="56" rx="8"/>
-  <text class="fa1ink" x="567" y="189" text-anchor="middle">转统一结构</text>
-  <text class="fa1sm" x="567" y="209" text-anchor="middle">价格、代码、字段对齐</text>
+  <text class="fa1ink" x="567" y="189" text-anchor="middle">转成自家格式</text>
+  <text class="fa1sm" x="567" y="209" text-anchor="middle">每家定义自己的结构</text>
   <rect class="fa1bd" x="20" y="300" width="640" height="122" rx="12"/>
   <rect class="fa1bk" x="40" y="326" width="190" height="56" rx="8"/>
-  <text class="fa1ink" x="135" y="349" text-anchor="middle">同一台机器：热线程</text>
-  <text class="fa1sm" x="135" y="369" text-anchor="middle">直通订单簿、策略；落盘读环</text>
+  <text class="fa1ink" x="135" y="349" text-anchor="middle">HFT：自己用</text>
+  <text class="fa1sm" x="135" y="369" text-anchor="middle">同一线程接着跑订单簿、策略</text>
   <rect class="fa1bk" x="245" y="326" width="190" height="56" rx="8"/>
-  <text class="fa1ink" x="340" y="349" text-anchor="middle">转发给客户</text>
-  <text class="fa1sm" x="340" y="369" text-anchor="middle">数据商、券商，走专线</text>
+  <text class="fa1ink" x="340" y="349" text-anchor="middle">数据商、券商：卖给客户</text>
+  <text class="fa1sm" x="340" y="369" text-anchor="middle">专线推给客户，客户用 SDK 收</text>
   <rect class="fa1bk" x="450" y="326" width="190" height="56" rx="8"/>
-  <text class="fa1ink" x="545" y="349" text-anchor="middle">推给用户</text>
-  <text class="fa1sm" x="545" y="369" text-anchor="middle">信息商：行情服务器 → App</text>
-  <text class="fa1hd" x="36" y="408">③ 转成统一结构之后，送到哪</text>
-  <text class="fa1mut" x="644" y="408" text-anchor="end">客户那边怎么收，见 2.3 的图</text>
+  <text class="fa1ink" x="545" y="349" text-anchor="middle">信息商：给 App 用户</text>
+  <text class="fa1sm" x="545" y="369" text-anchor="middle">行情服务器一级级推到 App</text>
+  <text class="fa1hd" x="36" y="408">③ 同一份数据，各家拿去做什么</text>
+  <text class="fa1mut" x="644" y="408" text-anchor="end">数据商、券商的客户怎么收，见 2.3</text>
   <text class="fa1mut" x="340" y="452" text-anchor="middle">白框是前半段（收到完整、按顺序的消息）；绿框是后半段（转成自己的结构，送给用的人）</text>
   <path class="fa1ar" d="M534 108 L534 138 L108 138 L108 164" marker-end="url(#fa1ah)"/>
   <path class="fa1ar" d="M567 222 L567 288 L135 288"/>
@@ -171,12 +171,15 @@ toc: true
 </svg>
 
 - **① 交易所**：券商柜台报来的委托经交易网关进入撮合主机（回报也从交易网关回去，见[第 3 节](#counter)）。撮合主机每接受一笔委托、产生一笔成交，行情系统就打包成一条消息，按频道编号发出去；组播发实时数据，缺了的用 TCP 补。
-- **② 直连交易所的接入方**：机器放在离交易所最近的机房，自己写 feed handler，把交易所的消息收进来、排好序，再转成自己的统一结构。
-- **③ 转成统一结构以后送到哪**：
+- **② 是谁**：直接向交易所买行情、收交易所原始数据的公司，有四类：HFT、券商、数据商（如万得宏汇）、信息商（如做行情软件的公司）。交易所发的是自己的二进制协议，没人替它们解，所以每家都要自己写 feed handler：收包、解码、排好序，再转成自家的格式。
+- **② 不是给 ③ 送数据**：② 和 ③ 是同一家公司的前后两步。图里分三格，是因为四类公司拿到数据以后用途不同。
+- **③ 各家拿去做什么**：
   - 在同一个热线程里接着更新订单簿、跑策略，另写一份进广播环给落盘、监控：HFT（[2.5](#hft)）。
-  - 转发给客户：数据商、券商。
-  - 推给大量 App 用户：做行情软件的信息商。
-- **转发给客户以后**：客户那边是另一个进程，接数据商或券商给的 SDK，见 [2.3](#sdk) 的图。
+  - 数据商、券商：把自家格式的行情经专线推给自己的客户，客户用它们给的 SDK 收。
+  - 信息商：加工以后经一级级行情服务器推给大量 App 用户。
+- **有两次“转格式”，不是一回事**：
+  - 数据商、券商在 ② 转成的是它们自家的格式，SDK 回调交给客户的就是这个结构体（比如宏汇的、国泰的）。
+  - 客户拿到以后，再转成客户自己的统一结构（[2.3](#sdk) 的图），因为客户往往同时接好几家，下游只想认一种。
 
 ### 2.2 每一站做的五件事 {#hop}
 
@@ -294,7 +297,7 @@ toc: true
   <path class="sd1ar" d="M550 288 L235 288 L235 306" marker-end="url(#sd1ah)"/>
 </svg>
 
-- **在架构里的位置**：这个进程在 2.1 图的“转发给客户”下面。前三件是数据商、券商的系统和它给的 SDK 做的；从回调开始的转统一结构、写广播环，是接 SDK 的一方自己写的。
+- **在架构里的位置**：这个进程在 2.1 图的“数据商、券商：卖给客户”下面。前三件是数据商、券商的系统和它给的 SDK 做的；从回调开始的转统一结构、写广播环，是接 SDK 的一方自己写的。
 - **SDK 做了前三件**：连接、登录、订阅以后，SDK 在自己的线程上收包、解码、断线续传，回调交出厂商的结构体：快照、逐笔委托、逐笔成交、委托队列。
 - **回调线程是 SDK 的**：回调里不能做慢活，慢了 SDK 会积压；也不能在回调里关连接，关闭要等这个线程退出，会卡死自己。
 - **后两件自己写**：回调里转成统一结构，写进广播环，策略、落盘在别的线程或进程里读。
