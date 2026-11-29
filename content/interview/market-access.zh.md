@@ -240,7 +240,7 @@ toc: true
 
 ### 2.3 用 SDK 收行情 {#sdk}
 
-<svg viewBox="0 0 680 425" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="用 SDK 收行情的客户进程。上面是数据商或券商的行情系统，也就是 2.1 图里的第二、三层：直连交易所，解码、排序，再经专线推给客户（多为 TCP，同机房也可以是组播）。下面是客户的进程：SDK 收包、解码、断线续传，这是前半段，是 SDK 写的；回调交出厂商的结构体，转成统一结构，写进广播环，这是后半段，自己写；策略的热线程读环，在同一个线程里更新订单簿、算信号；落盘也从广播环读。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 680 425" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="用 SDK 收行情的客户进程。上面是数据商或券商的行情系统，也就是 2.1 图里的第二、三层：直连交易所，解码、排序，再经专线推给客户（多为 TCP，同机房也可以是组播）。下面是客户的进程：SDK 收包、解码、断线续传，这是前半段，是 SDK 写的；回调交出厂商的结构体，转成统一结构，再写两处，这是后半段，自己写：按股票写进各热线程的 SPSC 队列，策略的热线程读自己的队列，在同一个线程里更新订单簿、算信号；全量写一份进广播环，给落盘、监控这些不急的读者。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
     .sd1bg  { fill: #fbfaf7; }
     .sd1bd  { fill: #f4f3ef; stroke: #b9b6ac; stroke-width: 1; stroke-dasharray: 5 4; }
@@ -279,33 +279,40 @@ toc: true
   <rect class="sd1bk" x="460" y="136" width="180" height="56" rx="8"/>
   <text class="sd1ink" x="550" y="159" text-anchor="middle">转统一结构</text>
   <text class="sd1sm" x="550" y="179" text-anchor="middle">字段、单位、枚举对齐</text>
+  <rect class="sd1bk" x="250" y="216" width="180" height="56" rx="8"/>
+  <text class="sd1ink" x="340" y="239" text-anchor="middle">按股票写 SPSC 队列</text>
+  <text class="sd1sm" x="340" y="259" text-anchor="middle">每个热线程只拿自己那份</text>
   <rect class="sd1bk" x="460" y="216" width="180" height="56" rx="8"/>
   <text class="sd1ink" x="550" y="239" text-anchor="middle">写广播环</text>
-  <text class="sd1sm" x="550" y="259" text-anchor="middle">一份数据，多个读者</text>
-  <rect class="sd1rd" x="40" y="308" width="390" height="56" rx="8"/>
-  <text class="sd1ink" x="235" y="331" text-anchor="middle">策略的热线程</text>
-  <text class="sd1sm" x="235" y="351" text-anchor="middle">忙轮询读环 → 更新订单簿 → 算信号、下单，同一个线程跑完</text>
+  <text class="sd1sm" x="550" y="259" text-anchor="middle">全量一份，给不急的读者</text>
+  <rect class="sd1rd" x="40" y="308" width="400" height="56" rx="8"/>
+  <text class="sd1ink" x="240" y="331" text-anchor="middle">策略的热线程（按股票分片）</text>
+  <text class="sd1sm" x="240" y="351" text-anchor="middle">忙轮询读自己的队列 → 更新订单簿 → 算信号、下单</text>
   <rect class="sd1rd" x="460" y="308" width="180" height="56" rx="8"/>
-  <text class="sd1ink" x="550" y="331" text-anchor="middle">落盘</text>
-  <text class="sd1sm" x="550" y="351" text-anchor="middle">写文件，盘后回放</text>
-  <text class="sd1mut" x="340" y="408" text-anchor="middle">白框是 SDK 做的前半段；绿框是自己写的后半段；虚线框是下游，从广播环读</text>
+  <text class="sd1ink" x="550" y="331" text-anchor="middle">落盘、监控</text>
+  <text class="sd1sm" x="550" y="351" text-anchor="middle">隔几毫秒醒一次，批量读</text>
+  <text class="sd1mut" x="340" y="408" text-anchor="middle">白框是 SDK 做的前半段；绿框是自己写的后半段；虚线框是下游</text>
   <path class="sd1ar" d="M340 64 L340 94 L130 94 L130 134" marker-end="url(#sd1ah)"/>
   <path class="sd1ar" d="M220 164 L248 164" marker-end="url(#sd1ah)"/>
   <path class="sd1ar" d="M430 164 L458 164" marker-end="url(#sd1ah)"/>
   <path class="sd1ar" d="M550 192 L550 214" marker-end="url(#sd1ah)"/>
+  <path class="sd1ar" d="M550 203 L340 203 L340 214" marker-end="url(#sd1ah)"/>
+  <path class="sd1ar" d="M340 272 L340 306" marker-end="url(#sd1ah)"/>
   <path class="sd1ar" d="M550 272 L550 306" marker-end="url(#sd1ah)"/>
-  <path class="sd1ar" d="M550 288 L235 288 L235 306" marker-end="url(#sd1ah)"/>
 </svg>
 
-- **在架构里的位置**：这个进程在 2.1 图的“数据商、券商：卖给客户”下面。前三件是数据商、券商的系统和它给的 SDK 做的；从回调开始的转统一结构、写广播环，是接 SDK 的一方自己写的。
+- **在架构里的位置**：这个进程在 2.1 图的“数据商、券商：卖给客户”下面。前三件是数据商、券商的系统和它给的 SDK 做的；从回调开始的转统一结构、往队列和环里写，是接 SDK 的一方自己写的。
 - **SDK 做了前三件**：连接、登录、订阅以后，SDK 在自己的线程上收包、解码、断线续传，回调交出厂商的结构体：快照、逐笔委托、逐笔成交、委托队列。
 - **回调线程是 SDK 的**：回调里不能做慢活，慢了 SDK 会积压；也不能在回调里关连接，关闭要等这个线程退出，会卡死自己。
-- **后两件自己写**：回调里转成统一结构，写进广播环，策略、落盘在别的线程或进程里读。
-- **订单簿在策略的热线程里**：策略线程忙轮询读环，读到一条就在本线程更新订单簿、算信号，中间不再过队列；每个策略自己维护一份订单簿，互不加锁。落盘慢、可以落后，单独一个读者。
-- **为什么 SDK 这边热线程前面要隔一个环，HFT 不用**：
-  - HFT 收包的线程是自己的，收包、解码、订单簿、策略可以在一个线程里跑完，环只给落盘、监控这些慢读者。
-  - 用 SDK 时，收包的线程是 SDK 的，在回调里跑策略会拖慢 SDK、卡住后面的行情，几个策略也没法各占一个核。所以回调里只写环，策略的热线程忙轮询读环，从读环开始一个线程跑完。
-  - 代价是多一次跨核交接，约百纳秒级，比 SDK 本身几十微秒的延迟小得多。真要省这一步，也有直接在回调里跑单个策略的做法，前提是策略快、只有一个。
+- **后两件自己写**：回调里转成统一结构，写两处：按股票写进策略热线程的 SPSC 队列；全量写一份进广播环，给落盘、监控。
+- **热线程读 SPSC，广播环只给不急的读者**：
+  - 策略的热线程按股票分片，每个只要自己那部分股票，读自己的 SPSC 队列，读到一条就在本线程更新订单簿、算信号、下单。订单簿各线程一份，互不加锁。
+  - 广播环给落盘、监控：它们要全量、可以落后、随时挂上来，隔几毫秒醒一次批量读，跨核的代价落在它们身上。
+  - 热线程不读广播环：它得盯着最新一格，每条都要跨核走两趟，还会让回调线程每次写都变贵；而且每条都要过一遍全量，别人的股票也得跳过。为什么这样分，见 [#5 1.6.4 和 1.7](/zh/posts/spmc-shared-memory-broadcast-ring/)。
+- **为什么接 SDK 时热线程前面要隔一个队列，HFT 不用**：
+  - HFT 收包的线程是自己的，收包、解码、订单簿、策略可以在一个线程里跑完，环只给落盘、监控。
+  - 用 SDK 时，收包的线程是 SDK 的，在回调里跑策略会拖慢 SDK、卡住后面的行情，几个策略也没法各占一个核。所以回调里只转格式、写队列，策略的热线程从读队列开始一个线程跑完。
+  - 代价是多一次跨核交接，约百纳秒级，比 SDK 本身几十微秒的延迟小得多。只有一个快策略时，也可以直接在回调里跑。
 - **要自己核的**：厂商头文件常常写不全，价格倍数、委托类型、成交金额要拿真实行情逐个字段核；断线续传要验证前后不丢不重。
 - **延迟**：从交易所到回调几十到几百微秒，抖动由厂商的库决定（[A 股行情 1.3](/zh/ref/a-share-market/#feed-path)）。
 
