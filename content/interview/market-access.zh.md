@@ -353,6 +353,39 @@ toc: true
 - **要自己核的**：厂商头文件常常写不全，价格倍数、委托类型、成交金额要拿真实行情逐个字段核；断线续传要验证前后不丢不重。
 - **延迟**：从交易所到回调几十到几百微秒，抖动由厂商的库决定（[A 股行情 1.3](/zh/ref/a-share-market/#feed-path)）。
 
+#### SDK 的线程在哪个核、绑没绑 {#sdk-thread}
+
+> SDK 线程的本质：它是你进程里的普通线程，只是不是你创建的，用看自己线程的办法就能查到，也能改。
+
+- **在回调里问**：回调就跑在 SDK 的线程上，第一次进回调时打一行日志就知道：
+
+```cpp
+#include <sched.h>
+#include <pthread.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#include <cstdio>
+
+void logCallbackThread() {                        // 在第一次回调里调一次
+    pid_t tid = (pid_t)syscall(SYS_gettid);       // 内核里的线程号，和 ps、top 里看到的对得上
+    cpu_set_t set; CPU_ZERO(&set);
+    pthread_getaffinity_np(pthread_self(), sizeof(set), &set);
+    int allowed = CPU_COUNT(&set);                // 允许跑的核数：等于机器核数就是没绑
+    std::printf("callback tid=%d now on cpu %d, allowed %d cpus
+", tid, sched_getcpu(), allowed);
+}
+```
+
+- **在进程外看**：
+  - 列出所有线程和它们现在在哪个核：`ps -L -o tid,psr,comm -p <pid>`（`psr` 是当前所在的核）；`top -H -p <pid>` 看每个线程占多少 CPU。
+  - 看一个线程允许跑在哪些核：`taskset -cp <tid>`，或者 `grep Cpus_allowed_list /proc/<pid>/task/<tid>/status`。列表是全部核，就是没绑。
+  - 分清哪些是 SDK 的：初始化、登录前后各列一次，多出来的就是 SDK 起的；或者 `gdb -p <pid>` 里 `thread apply all bt`，栈底在 SDK 库里的就是。
+- **没绑怎么办**：
+  - 先看 SDK 文档有没有绑核的配置项，有就用它的。
+  - 进程启动时用 `taskset -c` 限定一组核：之后创建的线程会继承创建它的线程的亲和性，SDK 的线程也在这组核里，但还是会在组内漂。
+  - 精确到一个核：第一次进回调时，对 `pthread_self()` 调 `pthread_setaffinity_np`，或者在外面 `taskset -cp <核> <tid>`。这是改别人的线程，要先确认 SDK 不会自己再改回去、它的线程不会退出重建。
+- **为什么要查**：回调线程没绑核，会被调度器挪来挪去，缓存跟着冷掉，还可能和热线程抢同一个核；延迟抖动常常就出在这里（[绑核与 NUMA](/zh/posts/cpu-affinity-core-isolation-numa/)）。
+
 #### 行情的几种来源 {#feed-sources}
 
 | 来源 | 谁在用 | 怎么收 |
