@@ -40,9 +40,16 @@ toc: true
 
 [对接两家厂商的 Level-2 行情 SDK（快照、逐笔委托、逐笔成交），在 SDK 回调中转换为统一结构落盘](/zh/interview/md-feed-spmc/#usage)，[回调线程经 SPMC 广播队列向落盘线程交付数据](/zh/interview/md-feed-spmc/#ring)；[基于真实行情校验价格、委托类型、成交金额等字段](/zh/interview/md-feed-spmc/#md-verify)，[经整日 4.5 亿条行情回放验证](/zh/interview/md-feed-spmc/#md-replay)，[开启 SDK 断点续传并断网验证不丢不重](/zh/interview/md-feed-spmc/#md-reconnect)。
 
-→ 代码：[环](/zh/interview/md-feed-spmc/#ring)、[放进共享内存](/zh/interview/md-feed-spmc/#shm)、[回调和落盘线程](/zh/interview/md-feed-spmc/#usage)；完整程序 [SPMC 专页 3.1](/zh/interview/md-feed-spmc/#hw-md-feed)
+**实习在行情这里做了什么**：
 
-→ 在整条行情链路里的位置：[行情接入速览 2.3](/zh/interview/market-access/#sdk)（接 SDK 的客户进程，从回调开始写）；整条链路见[速览 2.1](/zh/interview/market-access/#full)
+- 对接一家数据商、一家券商的 Level-2 行情 SDK，收快照、逐笔委托、逐笔成交。
+- SDK 回调里转成统一结构，经 SPMC 广播环交给落盘进程。
+- 用真实行情核字段，整日 4.5 亿条回放验证，断网验证续传不丢不重。
+- 没有接过券商柜台。
+
+收包、解码、补缺这些 SDK 前面的环节也了解过：[行情每一站做的五件事](/zh/interview/market-access/#hop)、[按序号补缺](/zh/interview/market-access/#seq)；委托那条线到[交易网关](/zh/interview/market-access/#trade-gateway)。
+
+→ 在整条链路里的位置：[速览 2.3](/zh/interview/market-access/#sdk)；代码：[SPMC 专页 3.1](/zh/interview/md-feed-spmc/#hw-md-feed)
 
 ### 2.2 行情优化 {#md-opt}
 
