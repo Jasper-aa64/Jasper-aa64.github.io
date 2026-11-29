@@ -75,6 +75,8 @@ public:
 
 ### 2.3 事件投递：线程只说“发生了什么”，状态机决定“因此怎么办” {#arch-events}
 
+下面是按这个思路整理后的写法，转移表集中在状态机里。仓库里 3 月的原型没写这么规整，真实代码见 [2.5](#arch-code)。
+
 ```cpp
 enum class State { Idle, InterviewerSpeaking, Listening, Thinking /* ...示意，原型里一共 8 个 */ };
 enum class Ev    { PlaybackDrained, UserSpeechFinal, AnswerScored /* ... */ };
@@ -118,11 +120,59 @@ private:
 - **后来 C++ 引擎里新写的 `VoiceSession` 把状态放进实例里**，一个会话一份，状态只在它自己的控制线程里改，对外回调也只在这个线程调，调用时不持任何锁。
 - **“业务混在一起”也是一处**：旧原型的 `DialogSession` 同时装着线程、队列、状态机和打分、跟进提问、总结的逻辑，想让别的场景复用，只能整个复制。新引擎改成“只管说一段、听一段”，题目和评分交给后端。
 
+### 2.5 仓库里的代码：一次状态切换从哪到哪 {#arch-code}
+
+被要求共享屏幕、“找到状态在哪切换”时，按下面这条链找。行号对应 GitHub 上 main 分支（4f96e4e）。
+
+```text
+接收线程   RealtimeClient::ReceiveLoop        收一帧，拷出回调，锁外调用
+   ↓
+会话       HandleServerResponse                语音包进播放队列；事件交给 HandleEvent
+   ↓
+会话       HandleEvent(event, payload)         按服务端事件号决定新状态
+   ↓
+会话       TransitionToState → SetState        状态机唯一的写入口
+   ↓
+状态机     SetState                            存新状态，在锁里调 UI 注册的回调
+   ↓
+UI         回调里 invokeMethod 投到 Qt 主线程   OnStateChangedFromMachine → UpdateUIState
+```
+
+| 找什么 | 在哪 |
+| --- | --- |
+| 8 个状态、单例、`SetState` 声明 | [`interview_state.h:14`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/include/common/interview_state.h#L14)、[`interview_state.h:41`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/include/common/interview_state.h#L41)、[`interview_state.h:56`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/include/common/interview_state.h#L56) |
+| `SetState` 实现：相同就返回，存新状态，调回调 | [`interview_state.cpp:24–42`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/common/interview_state.cpp#L24-L42) |
+| 接收线程起在哪、循环在哪 | [`realtime_client.cpp:252`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/services/realtime_client.cpp#L252)、[`realtime_client.cpp:447–459`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/services/realtime_client.cpp#L447-L459) |
+| 会话把回调交给连接层 | [`dialog_session.cpp:92`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/interview/dialog_session.cpp#L92) |
+| 服务端消息分流：语音包和事件 | [`dialog_session.cpp:178–199`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/interview/dialog_session.cpp#L178-L199) |
+| 按事件切状态 | [`dialog_session.cpp:217`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/interview/dialog_session.cpp#L217) |
+| 唯一的状态写入口 | [`dialog_session.cpp:65`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/interview/dialog_session.cpp#L65) |
+| UI 注册回调、切回主线程 | [`mainwindow.cpp:37–40`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/ui/mainwindow.cpp#L37-L40)、[`mainwindow.cpp:420`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/ui/mainwindow.cpp#L420)、[`mainwindow.cpp:461`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/ui/mainwindow.cpp#L461) |
+| 麦克风线程、播放线程 | [`dialog_session.cpp:297`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/interview/dialog_session.cpp#L297)、[`dialog_session.cpp:338`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/interview/dialog_session.cpp#L338) |
+| 播放播空切“空闲”，再处理回答 | [`dialog_session.cpp:376–381`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/interview/dialog_session.cpp#L376-L381)、[`dialog_session.cpp:391`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/interview/dialog_session.cpp#L391) |
+
+服务端事件和状态的对应：
+
+| 事件 | 新状态 | 位置 |
+| --- | --- | --- |
+| `TTS_START` 考官开始说 | 考官说话；收尾阶段的总结语音不改状态 | [`dialog_session.cpp:225`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/interview/dialog_session.cpp#L225) |
+| `USER_START_SPEAKING` 候选人开口 | 候选人说话；考官语音还在播就忽略，防误触发 | [`dialog_session.cpp:239`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/interview/dialog_session.cpp#L239) |
+| `ASR_RESULT` 识别出最终结果 | 考官思考，回答存进 `pending_answer` | [`dialog_session.cpp:270`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/interview/dialog_session.cpp#L270) |
+| `USER_STOP_SPEAKING` 候选人说完 | 考官思考 | [`dialog_session.cpp:284`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/interview/dialog_session.cpp#L284) |
+| `SESSION_FINISHED` 会话结束 | 收尾 → 完成 | [`dialog_session.cpp:290–292`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/interview/dialog_session.cpp#L290-L292) |
+| 不是服务端事件：播放线程发现队列空、`tts_cnt` 为 0 | 空闲，然后打分、发下一句 | [`dialog_session.cpp:379`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/interview/dialog_session.cpp#L379) |
+
+- **转移规则写在 `HandleEvent` 里，不在状态机里**：状态机只管存状态和通知，它不判断“这个切换合不合法”。这和 2.3 的整理版不同，被问就照实说。
+- **`SetState` 有两处可以改进**：
+  - 先 `load` 再 `store` 不是一个原子操作，两个线程同时切换，会都以为自己是从旧状态切过来的，回调里的旧状态就错了。改成在锁里读改写，或者用 `exchange`。
+  - 回调在锁里调用。现在 UI 的回调只是投递到 Qt 主线程，很快就返回，所以没出过事；如果回调里又调 `SetState`，就会死锁。连接层 `ReceiveLoop` 已经是拷出回调、锁外再调的写法（[`realtime_client.cpp:452–459`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/services/realtime_client.cpp#L452-L459)），状态机应该一样。
+- **C++17 用在哪**：结构化绑定，建连接时遍历请求头 `for (const auto& [key, value] : headers_)`（[`realtime_client.cpp:87`](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview/blob/4f96e4e236ee51541fe2c79c8b84509b270258a7/src/services/realtime_client.cpp#L87)）。
+
 > **讲的时候按这个顺序**
 >
 > 1. **分层**：通用、服务、业务、UI 四层，依赖只往下；业务层只认抽象接口，所以能接假实现测试，也能换语音服务商。
 > 2. **状态机**：几个线程都要知道“谁在说话”，所以只让状态机持有状态，线程只投事件。
-> 3. **实现要点**：转移表集中，加锁改状态，回调拷出来放锁后再调。
+> 3. **实现要点**：服务端事件在 `HandleEvent` 里决定新状态，统一走 `SetState`；UI 回调只投递到 Qt 主线程。改进方向是转移表集中、回调放锁后再调。
 > 4. **代价**：全局单例让两个会话互相覆盖状态；后来的新引擎把状态放进会话实例里。
 
 ## 3. 并发模型：四个线程，每个只阻塞在一件事上 {#ielts-threads}
