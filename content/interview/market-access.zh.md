@@ -95,7 +95,7 @@ toc: true
 
 ### 2.1 一条行情经过的每一站 {#full}
 
-<svg viewBox="0 0 680 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="完整的行情接入架构，分三层。第一层交易所：委托从券商柜台经交易网关进来，撮合主机撮合，产生每笔委托和成交，行情系统按频道编号，用组播发出，缺的用 TCP 补。第二层是直连交易所的接入方的 feed handler：收包（组播或 TCP）、解码（分帧、大端、FAST）、查序号和补缺（按频道，去重传端口要），这三步是前半段；然后转统一结构，从这里起是后半段。HFT、券商、数据商、信息商都在这一层。第三层是转成统一结构之后送到哪：同一台机器上写广播环给订单簿、策略、落盘；数据商和券商经专线转发给客户；信息商经行情服务器推给 App。客户那边怎么接，见 2.3 的图。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 680 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="完整的行情接入架构，分三层。第一层交易所：委托从券商柜台经交易网关进来，撮合主机撮合，产生每笔委托和成交，行情系统按频道编号，用组播发出，缺的用 TCP 补。第二层是直连交易所的接入方的 feed handler：收包（组播或 TCP）、解码（分帧、大端、FAST）、查序号和补缺（按频道，去重传端口要），这三步是前半段；然后转统一结构，从这里起是后半段。HFT、券商、数据商、信息商都在这一层。第三层是转成统一结构之后送到哪：同一台机器上由同一个热线程接着更新订单簿、跑策略，落盘读广播环；数据商和券商经专线转发给客户；信息商经行情服务器推给 App。客户那边怎么接，见 2.3 的图。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
     .fa1bg  { fill: #fbfaf7; }
     .fa1bd  { fill: #f4f3ef; stroke: #b9b6ac; stroke-width: 1; stroke-dasharray: 5 4; }
@@ -152,8 +152,8 @@ toc: true
   <text class="fa1sm" x="567" y="209" text-anchor="middle">价格、代码、字段对齐</text>
   <rect class="fa1bd" x="20" y="300" width="640" height="122" rx="12"/>
   <rect class="fa1bk" x="40" y="326" width="190" height="56" rx="8"/>
-  <text class="fa1ink" x="135" y="349" text-anchor="middle">同一台机器：广播环</text>
-  <text class="fa1sm" x="135" y="369" text-anchor="middle">订单簿、策略、落盘来读</text>
+  <text class="fa1ink" x="135" y="349" text-anchor="middle">同一台机器：热线程</text>
+  <text class="fa1sm" x="135" y="369" text-anchor="middle">直通订单簿、策略；落盘读环</text>
   <rect class="fa1bk" x="245" y="326" width="190" height="56" rx="8"/>
   <text class="fa1ink" x="340" y="349" text-anchor="middle">转发给客户</text>
   <text class="fa1sm" x="340" y="369" text-anchor="middle">数据商、券商，走专线</text>
@@ -173,7 +173,7 @@ toc: true
 - **① 交易所**：券商柜台报来的委托经交易网关进入撮合主机（回报也从交易网关回去，见[第 3 节](#counter)）。撮合主机每接受一笔委托、产生一笔成交，行情系统就打包成一条消息，按频道编号发出去；组播发实时数据，缺了的用 TCP 补。
 - **② 直连交易所的接入方**：机器放在离交易所最近的机房，自己写 feed handler，把交易所的消息收进来、排好序，再转成自己的统一结构。
 - **③ 转成统一结构以后送到哪**：
-  - 写进同一台机器上的广播环，给订单簿、策略、落盘读：HFT。
+  - 在同一个热线程里接着更新订单簿、跑策略，另写一份进广播环给落盘、监控：HFT（[2.5](#hft)）。
   - 转发给客户：数据商、券商。
   - 推给大量 App 用户：做行情软件的信息商。
 - **转发给客户以后**：客户那边是另一个进程，接数据商或券商给的 SDK，见 [2.3](#sdk) 的图。
@@ -237,7 +237,7 @@ toc: true
 
 ### 2.3 用 SDK 收行情 {#sdk}
 
-<svg viewBox="0 0 680 425" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="用 SDK 收行情的客户进程。上面是数据商或券商的行情系统，也就是 2.1 图里的第二、三层：直连交易所，解码、排序，再经专线用 TCP 推给客户。下面是客户的进程：SDK 收包、解码、断线续传，这是前半段，是 SDK 写的；回调交出厂商的结构体，转成统一结构，写进广播环，这是后半段，自己写；订单簿、策略、落盘从广播环读。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 680 425" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="用 SDK 收行情的客户进程。上面是数据商或券商的行情系统，也就是 2.1 图里的第二、三层：直连交易所，解码、排序，再经专线用 TCP 推给客户。下面是客户的进程：SDK 收包、解码、断线续传，这是前半段，是 SDK 写的；回调交出厂商的结构体，转成统一结构，写进广播环，这是后半段，自己写；策略的热线程读环，在同一个线程里更新订单簿、算信号；落盘也从广播环读。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
     .sd1bg  { fill: #fbfaf7; }
     .sd1bd  { fill: #f4f3ef; stroke: #b9b6ac; stroke-width: 1; stroke-dasharray: 5 4; }
@@ -279,12 +279,9 @@ toc: true
   <rect class="sd1bk" x="460" y="216" width="180" height="56" rx="8"/>
   <text class="sd1ink" x="550" y="239" text-anchor="middle">写广播环</text>
   <text class="sd1sm" x="550" y="259" text-anchor="middle">一份数据，多个读者</text>
-  <rect class="sd1rd" x="40" y="308" width="180" height="56" rx="8"/>
-  <text class="sd1ink" x="130" y="331" text-anchor="middle">订单簿</text>
-  <text class="sd1sm" x="130" y="351" text-anchor="middle">用逐笔还原盘口</text>
-  <rect class="sd1rd" x="250" y="308" width="180" height="56" rx="8"/>
-  <text class="sd1ink" x="340" y="331" text-anchor="middle">策略</text>
-  <text class="sd1sm" x="340" y="351" text-anchor="middle">算信号、下单</text>
+  <rect class="sd1rd" x="40" y="308" width="390" height="56" rx="8"/>
+  <text class="sd1ink" x="235" y="331" text-anchor="middle">策略的热线程</text>
+  <text class="sd1sm" x="235" y="351" text-anchor="middle">忙轮询读环 → 更新订单簿 → 算信号、下单，同一个线程跑完</text>
   <rect class="sd1rd" x="460" y="308" width="180" height="56" rx="8"/>
   <text class="sd1ink" x="550" y="331" text-anchor="middle">落盘</text>
   <text class="sd1sm" x="550" y="351" text-anchor="middle">写文件，盘后回放</text>
@@ -294,14 +291,14 @@ toc: true
   <path class="sd1ar" d="M430 164 L458 164" marker-end="url(#sd1ah)"/>
   <path class="sd1ar" d="M550 192 L550 214" marker-end="url(#sd1ah)"/>
   <path class="sd1ar" d="M550 272 L550 306" marker-end="url(#sd1ah)"/>
-  <path class="sd1ar" d="M550 288 L130 288 L130 306" marker-end="url(#sd1ah)"/>
-  <path class="sd1ar" d="M340 288 L340 306" marker-end="url(#sd1ah)"/>
+  <path class="sd1ar" d="M550 288 L235 288 L235 306" marker-end="url(#sd1ah)"/>
 </svg>
 
 - **在架构里的位置**：这个进程在 2.1 图的“转发给客户”下面。前三件是数据商、券商的系统和它给的 SDK 做的；从回调开始的转统一结构、写广播环，是接 SDK 的一方自己写的。
 - **SDK 做了前三件**：连接、登录、订阅以后，SDK 在自己的线程上收包、解码、断线续传，回调交出厂商的结构体：快照、逐笔委托、逐笔成交、委托队列。
 - **回调线程是 SDK 的**：回调里不能做慢活，慢了 SDK 会积压；也不能在回调里关连接，关闭要等这个线程退出，会卡死自己。
-- **后两件自己写**：回调里转成统一结构，写进广播环，订单簿、策略、落盘在别的线程或进程里读。
+- **后两件自己写**：回调里转成统一结构，写进广播环，策略、落盘在别的线程或进程里读。
+- **订单簿在策略的热线程里**：策略线程忙轮询读环，读到一条就在本线程更新订单簿、算信号，中间不再过队列；每个策略自己维护一份订单簿，互不加锁。落盘慢、可以落后，单独一个读者。
 - **要自己核的**：厂商头文件常常写不全，价格倍数、委托类型、成交金额要拿真实行情逐个字段核；断线续传要验证前后不丢不重。
 - **延迟**：从交易所到回调几十到几百微秒，抖动由厂商的库决定（[A 股行情 1.3](/zh/ref/a-share-market/#feed-path)）。
 
