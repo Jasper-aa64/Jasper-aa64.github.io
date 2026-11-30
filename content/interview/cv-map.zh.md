@@ -123,7 +123,7 @@ toc: true
 
 专页：[项目 1](/zh/interview/cv-skill/)，一条一节。
 
-[针对 coding agent 自动优化中“改快但改错”“提速实为测量噪声”“过早停止”三类问题](/zh/interview/cv-skill/#skill-three-failures)，[设计性能优化流程并封装为 Agent skill](/zh/interview/cv-skill/#skill-what)，[由 Agent 按流程自主完成剖析、改写、验证与决策，全程留痕、结果可复现](/zh/interview/cv-skill/#skill-why)。
+针对 coding agent 自动优化 C++ 时[“缺少领域经验、补丁效果不稳定”](/zh/interview/cv-skill/#skill-signals)[“自己验证不可靠”](/zh/interview/cv-skill/#skill-three-failures)两类问题，[设计性能优化流程并封装为 Agent skill](/zh/interview/cv-skill/#skill-what)，[由 Agent 按流程自主完成剖析、改写、验证与决策，全程留痕、结果可复现](/zh/interview/cv-skill/#skill-why)。
 
 ### 3.1 分诊与 perf 剖析 {#triage}
 
