@@ -52,23 +52,27 @@ toc: true
 
 [对接两家厂商的 Level-2 行情 SDK（快照、逐笔委托、逐笔成交），在 SDK 回调中转换为统一结构落盘](/zh/interview/md-feed-spmc/#usage)，[回调线程经 SPMC 广播队列向落盘线程交付数据](/zh/interview/md-feed-spmc/#ring)；[基于真实行情校验价格、委托类型、成交金额等字段](/zh/interview/md-feed-spmc/#md-verify)，[经整日 4.5 亿条行情回放验证](/zh/interview/md-feed-spmc/#md-replay)，[开启 SDK 断点续传并断网验证不丢不重](/zh/interview/md-feed-spmc/#md-reconnect)。
 
-**实习在行情这里做了什么**：
-
-- 对接一家数据商、一家券商的 Level-2 行情 SDK，收快照、逐笔委托、逐笔成交。
-- SDK 回调里转成统一结构，经 SPMC 广播环交给落盘进程。
-- 用真实行情核字段，整日 4.5 亿条回放验证，断网验证续传不丢不重。
-- 没有接过券商柜台。
-
-**被追问细节时的名字和分工**：
-
-- 沪深 A 股 Level-2，收快照、逐笔委托、逐笔成交，不自己收包，SDK 收包解码后回调。接过两家：
-  - 券商国泰海通的 Sipuix：替换原来的恒生 NSQ，写了解析器 ParserSipuix；只在模拟 SDK 上测过，没接真实行情。
-  - 数据商宏汇的 TDF（入口 `TDF_OpenExt`）：写了解析器 PsiParserTdf，配置 `tdparsers.yaml` 里用 `module` 选用哪家。
-- 回调里转成统一结构（华鑫结构），经 SPMC 广播环交给落盘进程。
-- 真实行情只在宏汇上跑过：
-  - 核字段：价格倍数、深圳委托类别、上海成交金额。
-  - 整日约 4.5 亿条回放，内存稳定。
-  - 断网约 35 秒，SDK 自己重连续传，1400 万行不丢不重。
+> **实习在行情这里做了什么**：
+>
+> - 对接一家数据商、一家券商的 Level-2 行情 SDK，收快照、逐笔委托、逐笔成交。
+> - SDK 回调里转成统一结构，经 SPMC 广播环交给落盘进程。
+> - 用真实行情核字段，整日 4.5 亿条回放验证，断网验证续传不丢不重。
+> - 没有接过券商柜台。
+>
+> **被追问细节时的名字和分工**：
+>
+> - 沪深 A 股 Level-2，收快照、逐笔委托、逐笔成交，不自己收包，SDK 收包解码后回调。接过两家：
+>   - 券商国泰海通的 Sipuix：替换原来的恒生 NSQ，写了解析器 ParserSipuix；只在模拟 SDK 上测过，没接真实行情。
+>   - 数据商宏汇的 TDF（入口 `TDF_OpenExt`）：写了解析器 PsiParserTdf，配置 `tdparsers.yaml` 里用 `module` 选用哪家。
+> - 回调里转成统一结构（华鑫结构），经 SPMC 广播环交给落盘进程。
+> - 真实行情只在宏汇上跑过：
+>   - 核字段：价格倍数、深圳委托类别、上海成交金额。
+>   - 整日约 4.5 亿条回放，内存稳定。
+>   - 断网约 35 秒，SDK 自己重连续传，1400 万行不丢不重。
+>
+> 收包、解码、补缺这些 SDK 前面的环节也了解过：[每一站收消息、解码、按序号排好、转成自己的结构、分发出去](/zh/interview/market-access/#hop)、[按序号补缺](/zh/interview/market-access/#seq)；委托那条线到[交易网关](/zh/interview/market-access/#trade-gateway)。
+>
+> → 在整条链路里的位置：[速览 2.3](/zh/interview/market-access/#sdk)；代码：[SPMC 专页 3.1](/zh/interview/md-feed-spmc/#hw-md-feed)
 
 **被追问：沪深字段的差异是怎么发现的**
 
@@ -86,10 +90,6 @@ toc: true
      - **统计每个字段实际出现过哪些值**：深圳委托类别一整天只出现 0、1、U 三种，才对上限价、市价、本方最优。
      - **拿两个本该相等的量对比**：成交金额应该等于价×量。上海约 7% 的成交少了不到 1 元，少的全是量不是 100 整数倍的单子，原来厂商给的是整数元，把角分截掉了。
    - **细节**：[SPMC 专页 1.6.1](/zh/interview/md-feed-spmc/#md-fields)。
-
-收包、解码、补缺这些 SDK 前面的环节也了解过：[每一站收消息、解码、按序号排好、转成自己的结构、分发出去](/zh/interview/market-access/#hop)、[按序号补缺](/zh/interview/market-access/#seq)；委托那条线到[交易网关](/zh/interview/market-access/#trade-gateway)。
-
-→ 在整条链路里的位置：[速览 2.3](/zh/interview/market-access/#sdk)；代码：[SPMC 专页 3.1](/zh/interview/md-feed-spmc/#hw-md-feed)
 
 ### 2.2 行情优化 {#md-opt}
 
