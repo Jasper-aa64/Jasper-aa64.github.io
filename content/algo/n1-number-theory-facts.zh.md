@@ -1,5 +1,5 @@
 ---
-title: "N1：数论小结论"
+title: "N1：数论 trick"
 date: 2026-12-01
 slug: "n1-number-theory-facts"
 categories: [Number Theory]

@@ -1,5 +1,5 @@
 ---
-title: "N1: Small Facts in Number Theory"
+title: "N1: Number Theory Tricks"
 date: 2026-12-01
 slug: "n1-number-theory-facts"
 categories: [Number Theory]
