@@ -42,6 +42,10 @@
     {{/* Newest first, except posts with front matter `list_after: "<slug>"`: they are listed right below that post
          (user 2026-11-04: #18–#21 go after #1), keeping the same newest-first order among themselves. */}}
     {{ $sorted := sort (sort $posts "Title" "desc") "Date" "desc" }}
+    {{/* In "All", algorithm posts come after the rest (user 2026-12-01: put them after low-latency); each group stays newest first. */}}
+    {{ $front := slice }}{{ $algo := slice }}
+    {{ range $sorted }}{{ if eq (partial "series.html" .).key "algorithms" }}{{ $algo = $algo | append . }}{{ else }}{{ $front = $front | append . }}{{ end }}{{ end }}
+    {{ $sorted = $front }}{{ range $algo }}{{ $sorted = $sorted | append . }}{{ end }}
     {{ range $sorted }}{{ if not .Params.list_after }}
       {{ partial "post-card.html" . }}
       {{ $anchor := .Params.slug | default .File.TranslationBaseName }}
