@@ -5,7 +5,7 @@ lastmod: 2026-12-01
 slug: "c0-contest-math-overview"
 categories: [Problem Solving]
 tags: [math, problem-solving]
-description: "No theorems here, only method: read the constraints and the modulus to fix the complexity, write a brute force first; derive formulas with five moves (change what you enumerate, swap the order of summation, rewrite a condition so it expands, count contributions, trade exactly for at-least), each with a hand-checked example; check the result with small cases, edge cases, two derivations that meet, and a brute-force comparison; end with a one-line essence for each topic and a checklist for when you are stuck."
+description: "No theorems here, only method: read the constraints and the modulus to fix the complexity, print a table of small answers; derive formulas with five moves (change what you enumerate, swap the order of summation, rewrite a condition so it expands, count contributions, trade exactly for at-least), each with a hand-checked example; check the result with small cases by hand, the table, edge cases, and two derivations that meet; end with a one-line essence for each topic and a checklist for when you are stuck."
 weight: 10
 math: true
 toc: true
@@ -48,17 +48,35 @@ This post is only about method: what to look at first, how to derive a formula, 
 - **A composite or input-given modulus**: inverses may not exist; use exgcd, and if needed split into prime powers and recombine with CRT.
 - **A small prime modulus with $n$ larger than it**: factorials pick up the factor $p$, the factorial table breaks, use Lucas.
 
-### 1.3 Write the Brute Force First
+### 1.3 Print a Table: What Do Small Answers Look Like
 
-**Before deriving anything, write a brute force and print answers for small inputs; the same brute force is the reference for checking at the end.**
+**Before deriving anything, use a few-line brute force to print the answers for $n$ from 0 to about 10 and see what they look like. Look for three things in the table:**
 
-1. **Three things to look for in the table**
-   - **Is it multiplicative**: if $f(ab) = f(a) f(b)$ for coprime $a, b$, a linear sieve computes it.
-   - **Does it satisfy a linear recurrence**: then matrix power or Berlekamp–Massey.
-   - **Is it a sequence you know**: $2^n$, $n!$, Catalan, Stirling, Fibonacci, partition numbers. OEIS is not available in a contest, so the common ones should look familiar.
-2. **Why the brute force comes first**
-   - **It finds the pattern**: small answers are where patterns come from.
-   - **It checks the formula**: a math solution with one wrong sign or one wrong boundary often still passes the samples. Writing the brute force takes five minutes while a teammate works on something else.
+- **Is it multiplicative**: if $f(ab) = f(a) f(b)$ for coprime $a, b$, a linear sieve computes it.
+- **Does it satisfy a linear recurrence**: then matrix power or Berlekamp–Massey.
+- **Is it a sequence you know**: OEIS is not available in a contest, so the first terms in the table below should look familiar; matching a row points to the method.
+
+**First terms of common sequences** (from $n = 0$ unless noted):
+
+| Sequence | First terms | Where it shows up |
+|---|---|---|
+| Fibonacci $F_n$ | 0, 1, 1, 2, 3, 5, 8, 13, 21, 34 | tilings, binary strings without adjacent 1s |
+| Factorial $n!$ | 1, 1, 2, 6, 24, 120, 720, 5040 | permutations |
+| Derangements $D_n$ | 1, 0, 1, 2, 9, 44, 265, 1854 | permutations without fixed points |
+| Involutions | 1, 1, 2, 4, 10, 26, 76, 232 | permutations with only 1- and 2-cycles, pairings |
+| Central binomial $\binom{2n}{n}$ | 1, 2, 6, 20, 70, 252, 924 | lattice paths, choosing half |
+| Catalan $C_n$ | 1, 1, 2, 5, 14, 42, 132, 429, 1430 | bracket sequences, binary trees, paths not crossing the diagonal, stack orders |
+| Motzkin | 1, 1, 2, 4, 9, 21, 51, 127 | non-negative paths with flat steps, non-crossing chords |
+| Large Schröder | 1, 2, 6, 22, 90, 394, 1806 | paths with diagonal steps not crossing the diagonal |
+| Bell $B_n$ | 1, 1, 2, 5, 15, 52, 203, 877, 4140 | set partitions |
+| Partitions $p(n)$ | 1, 1, 2, 3, 5, 7, 11, 15, 22, 30, 42 | $n$ as an unordered sum of positive integers |
+| Labelled trees $n^{n-2}$ ($n \ge 1$) | 1, 1, 3, 16, 125, 1296 | spanning trees, Prüfer sequences |
+| Labelled connected graphs ($n \ge 1$) | 1, 1, 4, 38, 728, 26704 | counting connected graphs |
+| Stirling 2nd kind $S_2(n, k)$, $n = 4, 5$ | 1, 7, 6, 1; 1, 15, 25, 10, 1 | splitting into $k$ non-empty groups |
+| Stirling 1st kind $c(n, k)$, $n = 4, 5$ | 6, 11, 6, 1; 24, 50, 35, 10, 1 | permutations with $k$ cycles, number of prefix maxima |
+
+- **Look at the growth first**: if the ratio of consecutive terms tends to a constant, it is exponential and probably satisfies a linear recurrence (Fibonacci; Catalan about 4×); if the ratio keeps growing linearly, it is factorial-like (factorial, derangements, Bell); slower than exponential, think partitions.
+- **If no row matches**: take differences (constant after $d$ rounds means a degree-$d$ polynomial), look at ratios, divide each term by $n!$ or $2^n$ and look again.
 
 ## 2. Five Moves for Deriving a Formula
 
@@ -154,13 +172,12 @@ Compute $\sum_{i=1}^{n} \sum_{j=1}^{m} \gcd(i, j)$ for $n, m$ up to $10^7$ and m
 
 ## 3. How to Check a Derivation
 
-> The essence of checking: the formula must agree with brute force on small inputs; in contests the errors are mostly edges and signs, not ideas.
+> The essence of checking: the formula must agree with hand calculation and the printed table on small inputs; in contests the errors are mostly edges and signs, not ideas.
 
 1. **Plug in small inputs by hand**: like every example in section 2, take $n = 2, 3$, list every object, and compare with the formula.
 2. **Look at the edges separately**: $n = 1$, $k = 0$, the empty set, all-equal input, a modulus smaller than $n$. **Formulas often need a special case at the edge**; Items in [G2](/algo/g2-ogf-modeling/) and CF 2125E in [G4](/algo/g4-distribution-models/) both special-case $n = 1$.
 3. **Make two routes meet**: derive again with a different set of moves (2.6), or once with generating functions and once with a combinatorial argument (the inclusion–exclusion in [G2](/algo/g2-ogf-modeling/) 2.1).
-4. **Compare with brute force**: a few hundred random small cases against the brute force from 1.3.
-5. **Check magnitudes**: whether the answer overflows `long long`, whether a product must be reduced first, whether an exponent must be reduced mod $p - 1$.
+4. **Check magnitudes**: whether the answer overflows `long long`, whether a product must be reduced first, whether an exponent must be reduced mod $p - 1$.
 
 ## 4. One-Line Essence of Each Kind of Problem
 
@@ -180,7 +197,7 @@ First recognise which kind a problem is, then go to that post for the tools.
 
 > **When stuck: try these in order**
 >
-> 1. **Go back to small inputs**: work out $n = 1, 2, 3, 4$ by hand, or print a table with the brute force, and see what the answers look like.
+> 1. **Go back to small inputs**: work out $n = 1, 2, 3, 4$ by hand, or print a table, and see what the answers look like.
 > 2. **Try the five moves one by one**: change what you enumerate, swap sums, expand a condition, count contributions per part, relax "exactly" to "at least".
 > 3. **Think backwards**: count the complement, run the operation in reverse, work back from the answer.
 > 4. **Look at it differently**: split by bits, look for an invariant, treat the sequence as a polynomial, treat numbers as vectors.
