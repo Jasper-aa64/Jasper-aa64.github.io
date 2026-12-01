@@ -504,5 +504,5 @@ vector<int> multiply(vector<int> a, vector<int> b) {
 ## 和其他文章的连接
 
 - 1.2 的原根是 [N1](/zh/algo/n1-number-theory-facts/) 1.6 阶的特例：阶等于 $p - 1$ 的数。
-- 按位运算的卷积（$\oplus$、$\mid$、$\&$ 代替 $+$）是 FWT，见后面的 F1；[X1](/zh/algo/x1-xor-patterns/) 的按位拆是它的特例。
+- 按位运算的卷积（$\oplus$、$\mid$、$\&$ 代替 $+$）是 FWT，见 [F1](/zh/algo/f1-fwt-sos/)；[X1](/zh/algo/x1-xor-patterns/) 的按位拆是它的特例。
 - 卷积之上的建模（每个部分写成什么多项式）见 [G2](/zh/algo/g2-ogf-modeling/)；求逆、ln、exp 都是用 `multiply` 搭出来的，见 [G3](/zh/algo/g3-egf-power-series/)。

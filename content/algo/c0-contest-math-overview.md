@@ -15,7 +15,7 @@ In the second half of a contest, a math problem rarely stops you because you do 
 - **You cannot see which tool applies**: you know the theorems, but the statement never says "use Möbius inversion".
 - **You know the tool but cannot reach a formula you can code**: half a page of algebra later the complexity is still $O(n^2)$.
 
-This post is only about method: what to look at first, how to derive a formula, how to check it, and what to do when stuck. The actual topics live in their own posts: number-theory facts in [N1](/algo/n1-number-theory-facts/), convolution and generating functions in [G1](/algo/g1-convolution-ntt/)–[G4](/algo/g4-distribution-models/), linear algebra in [L1](/algo/l1-linear-algebra/)–[L3](/algo/l3-xor-basis/), probability and expectation in [P1](/algo/p1-probability-expectation/), invariants in [I1](/algo/i1-invariants-construction/), XOR in [X1](/algo/x1-xor-patterns/).
+This post is only about method: what to look at first, how to derive a formula, how to check it, and what to do when stuck. The actual topics live in their own posts: number-theory facts in [N1](/algo/n1-number-theory-facts/), convolution and generating functions in [G1](/algo/g1-convolution-ntt/)–[G4](/algo/g4-distribution-models/), bitwise convolution in [F1](/algo/f1-fwt-sos/), linear algebra in [L1](/algo/l1-linear-algebra/)–[L3](/algo/l3-xor-basis/), probability and expectation in [P1](/algo/p1-probability-expectation/), invariants in [I1](/algo/i1-invariants-construction/), XOR in [X1](/algo/x1-xor-patterns/).
 
 ## 1. What to Look at First
 
@@ -274,6 +274,7 @@ First recognise which kind a problem is, then go to that post for the tools.
 - **Number theory where brute force surprisingly passes**: there is a small bound behind it (prime gaps, number of prime factors, the harmonic series, gcd chains), see [N1](/algo/n1-number-theory-facts/).
 - **The $10^{18}$-th term of a linear recurrence**: when designing the state, ask "what does one step to the next term need", put all of it in a vector, and it becomes matrix power, see [L1](/algo/l1-linear-algebra/).
 - **A $\sum_{i+j=k}$ appears**: it is a convolution; for a difference of indices reverse one side, for indices mod $n$ duplicate one side, see [G1](/algo/g1-convolution-ntt/).
+- **A bitmask problem has $\sum_{i \oplus j = S}$, or "sum or best over all subsets"**: it is bitwise convolution or SOS DP, turning $3^n$ into $n 2^n$, see [F1](/algo/f1-fwt-sos/).
 
 ## 5. What to Do When Stuck
 

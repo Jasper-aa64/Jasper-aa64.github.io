@@ -15,7 +15,7 @@ toc: true
 - **看不出该用哪个工具**：定理都背过，题面上却没写“请用莫比乌斯反演”。
 - **知道工具，推不到能写代码的那一步**：式子写了半页，复杂度还是 $O(n^2)$。
 
-这篇只讲做题的方法：拿到题先看什么、式子怎么推、推完怎么查、卡住了怎么办。具体的知识点在各专题里：数论 trick [N1](/zh/algo/n1-number-theory-facts/)，卷积和生成函数 [G1](/zh/algo/g1-convolution-ntt/)–[G4](/zh/algo/g4-distribution-models/)，线性代数 [L1](/zh/algo/l1-linear-algebra/)–[L3](/zh/algo/l3-xor-basis/)，概率期望 [P1](/zh/algo/p1-probability-expectation/)，不变量 [I1](/zh/algo/i1-invariants-construction/)，异或 [X1](/zh/algo/x1-xor-patterns/)。
+这篇只讲做题的方法：拿到题先看什么、式子怎么推、推完怎么查、卡住了怎么办。具体的知识点在各专题里：数论 trick [N1](/zh/algo/n1-number-theory-facts/)，卷积和生成函数 [G1](/zh/algo/g1-convolution-ntt/)–[G4](/zh/algo/g4-distribution-models/)，位运算卷积 [F1](/zh/algo/f1-fwt-sos/)，线性代数 [L1](/zh/algo/l1-linear-algebra/)–[L3](/zh/algo/l3-xor-basis/)，概率期望 [P1](/zh/algo/p1-probability-expectation/)，不变量 [I1](/zh/algo/i1-invariants-construction/)，异或 [X1](/zh/algo/x1-xor-patterns/)。
 
 ## 1. 拿到题先看什么
 
@@ -274,6 +274,7 @@ signed main() {
 - **数论里“暴力居然能过”**：背后有一个小上界（质数间隔、质因子个数、调和级数、gcd 链），见 [N1](/zh/algo/n1-number-theory-facts/)。
 - **线性递推求第 $10^{18}$ 项**：设计状态时问一句“从这一项走到下一项要用到什么”，把它们都放进向量，就是矩阵快速幂，见 [L1](/zh/algo/l1-linear-algebra/)。
 - **出现 $\sum_{i+j=k}$**：是卷积，下标相减就反转、模 $n$ 就复制，见 [G1](/zh/algo/g1-convolution-ntt/)。
+- **状压里出现 $\sum_{i \oplus j = S}$ 或“对所有子集求和、取最优”**：是位运算卷积或 SOS DP，$3^n$ 换成 $n 2^n$，见 [F1](/zh/algo/f1-fwt-sos/)。
 
 ## 5. 卡住时怎么推进
 

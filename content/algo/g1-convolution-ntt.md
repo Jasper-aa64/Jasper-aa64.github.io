@@ -504,5 +504,5 @@ The note after each problem says which section it uses.
 ## Related Posts
 
 - The primitive root in 1.2 is a special case of order from [N1](/algo/n1-number-theory-facts/) 1.6: an element whose order is $p - 1$.
-- Convolution under bitwise operations ($\oplus$, $\mid$, $\&$ instead of $+$) is FWT, in a later post F1; splitting by bits in [X1](/algo/x1-xor-patterns/) is a special case.
+- Convolution under bitwise operations ($\oplus$, $\mid$, $\&$ instead of $+$) is FWT, see [F1](/algo/f1-fwt-sos/); splitting by bits in [X1](/algo/x1-xor-patterns/) is a special case.
 - How to model a problem as polynomials is [G2](/algo/g2-ogf-modeling/); inverse, ln and exp are all built from `multiply`, see [G3](/algo/g3-egf-power-series/).
