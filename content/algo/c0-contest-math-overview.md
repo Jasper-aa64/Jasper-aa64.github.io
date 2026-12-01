@@ -5,7 +5,7 @@ lastmod: 2026-12-01
 slug: "c0-contest-math-overview"
 categories: [Problem Solving]
 tags: [math, problem-solving]
-description: "No theorems here, only method: read the constraints and the modulus to fix the complexity, print a table of small answers; derive formulas with five moves (change what you enumerate, swap the order of summation, rewrite a condition so it expands, count contributions, trade exactly for at-least), each with a hand-checked example; check the result with small cases by hand, the table, edge cases, and two derivations that meet; end with a one-line essence for each topic and a checklist for when you are stuck."
+description: "No theorems here, only method: read the constraints and the modulus to fix the complexity, print a table of small answers; derive formulas with five moves (change what you enumerate, swap the order of summation, rewrite a condition so it expands, count contributions, trade exactly for at-least), each with a hand-checked example, then CCPC 2026 Online M to show how a sum of binomials is closed off with Vandermonde's convolution and the hockey-stick identity; check the result with small cases by hand, the table, edge cases, and two derivations that meet; end with a one-line essence for each topic and a checklist for when you are stuck."
 weight: 10
 math: true
 toc: true
@@ -167,6 +167,92 @@ Compute $\sum_{i=1}^{n} \sum_{j=1}^{m} \gcd(i, j)$ for $n, m$ up to $10^7$ and m
    - **$\gcd(i, j) = \sum_{d \mid \gcd(i,j)} \varphi(d)$**: because $\sum_{d \mid n} \varphi(d) = n$.
    - **Swap**: this gives $\sum_d \varphi(d) \lfloor n/d \rfloor \lfloor m/d \rfloor$ directly.
 3. **The two routes meet**: the same formula, so the derivation is very likely right. What remains is a prefix sum of $\varphi$ (linear sieve) and divisor blocks, $O(\sqrt n)$ per query.
+
+### 2.7 Sums of Binomials: CCPC 2026 Online M (Median Equals X)
+
+**A binomial derivation usually ends by collapsing one sum with one of two identities: Vandermonde's convolution turns "choose $i$ on each side" into a single binomial, and the hockey-stick identity turns a run of binomials into a difference of two.** This problem changes what it enumerates first, then uses each identity once.
+
+1. **Statement** ([QOJ 20727](https://qoj.ac/contest/4128/problem/20727), 1 second)
+   - **What to count**: given an integer sequence $a$ of length $n$ and an integer $x$, count the non-empty subsequences whose median is exactly $x$, modulo $998244353$. Subsequences are distinguished by their index sets, so equal values still count separately.
+   - **Median**: sort the $m$ chosen values into $v_1 \le \cdots \le v_m$; for odd $m$ it is $v_{(m+1)/2}$, for even $m$ it is $(v_{m/2} + v_{m/2+1}) / 2$.
+   - **Limits**: multiple test cases, $\sum n \le 2 \times 10^5$, $|a_i|, |x| \le 10^9$.
+   - **Samples**: $n = 5$, $x = 3$, $a = (1, 3, 5, 3, 2)$ gives 14; $n = 2$, $x = 0$, $a = (-1, 1)$ gives 1.
+2. **Idea**
+   - **Sort first**: the median depends only on which values are chosen. Sort $a$ into $a_1 \le \cdots \le a_n$, breaking ties by original index; each index set maps to exactly one set of sorted positions, so we count position sets in the sorted array.
+   - **Change what you enumerate (2.1)**: there are $2^n$ subsets, but only $n$ possible middle positions, or one pair of them for even length.
+   - **Odd length $2i + 1$, middle at position $k$, with $a_k = x$**: choose $i$ of the $k - 1$ positions on the left and $i$ of the $n - k$ on the right,
+
+     $$\sum_i \binom{k-1}{i} \binom{n-k}{i} = \sum_i \binom{k-1}{i} \binom{n-k}{n-k-i} = \binom{n-1}{n-k} = \binom{n-1}{k-1}.$$
+
+     The first step replaces "choose $i$ on the right" with "leave out $n - k - i$ on the right". The chosen ones on the left plus the left-out ones on the right are then exactly $n - k$ positions; conversely, any $n - k$ of these $n - 1$ positions decode back, the left ones as chosen and the right ones as left out. That is Vandermonde's convolution $\sum_i \binom{A}{i} \binom{B}{j-i} = \binom{A+B}{j}$.
+   - **Check $n = 5$, $k = 3$**: $i = 0, 1, 2$ give $1 \cdot 1$, $2 \cdot 2$, $1 \cdot 1$, total 6, which is $\binom42$.
+   - **Even length $2i + 2$, middle pair at positions $k_1 < k_2$, with $a_{k_1} + a_{k_2} = 2x$**: nothing between them may be chosen; choose $i$ of the $k_1 - 1$ on the left and $i$ of the $n - k_2$ on the right, which collapses the same way to $\binom{n-1+k_1-k_2}{k_1-1}$.
+   - **Enumerating pairs is too slow**: with $x = 3$ and half the values 2, half 4, there are $n^2 / 4$ valid $(k_1, k_2)$.
+   - **Fix $k_1$ and sum over a run of $k_2$**: only take $a_{k_1} \le x$ (an $a_{k_1} > x$ was already counted from its partner). The positions with $a_{k_2} = 2x - a_{k_1}$ and $k_2 > k_1$ form one run $[p, q]$ of the sorted array. The upper index $n - 1 + k_1 - k_2$ runs over consecutive integers while the lower index stays fixed, so the hockey-stick identity $\sum_{t=0}^{T} \binom{t}{j} = \binom{T+1}{j+1}$ turns it into a difference of prefix sums:
+
+     $$\sum_{k_2=p}^{q} \binom{n-1+k_1-k_2}{k_1-1} = \binom{n+k_1-p}{k_1} - \binom{n-1+k_1-q}{k_1}.$$
+
+     The hockey-stick identity is itself a change of what you enumerate: to choose $j + 1$ numbers from $0..T$, classify by the largest one $t$; the other $j$ come from the $t$ numbers below it.
+   - **Check sample 1**: sorted, it is $1, 2, 3, 3, 5$.
+     - **Odd length**: $k = 3, 4$, $\binom42 + \binom43 = 10$.
+     - **Both middle values 3**: $k_1 = 3$, $[p, q] = [4, 4]$, $\binom{4}{3} - \binom{3}{3} = 3$.
+     - **$1 + 5 = 6$**: $k_1 = 1$, $[p, q] = [5, 5]$, $\binom{1}{1} - \binom{0}{1} = 1$.
+     - **$2$ with $4$**: there is no 4, so 0.
+     - **Total**: $10 + 3 + 1 = 14$.
+3. **Complexity and pitfalls**
+   - **Complexity**: sorting plus two binary searches per $k_1$, $O(n \log n)$. Upper indices never exceed $n - 1$, so factorials up to $2 \times 10^5$ suffice.
+   - **Equal values occupy different positions**: the problem distinguishes index sets, so do not deduplicate after sorting; when $a_{k_1} = x$, $p$ must be at least $k_1 + 1$ so a position is not paired with itself.
+   - **$2x - a_{k_1}$ can reach $3 \times 10^9$**: it overflows `int`.
+   - **Out-of-range binomials return 0**: $n - 1 + k_1 - q$ can be smaller than $k_1$.
+
+```cpp
+#include <bits/stdc++.h>
+using namespace std;
+#define int long long
+const int P = 998244353, N = 200005;
+int fac[N], ifac[N];
+int qp(int a, int b) {
+    int r = 1;
+    a %= P;
+    while (b) {
+        if (b & 1) r = r * a % P;
+        a = a * a % P;
+        b >>= 1;
+    }
+    return r;
+}
+int C(int n, int m) {
+    if (m < 0 || n < m) return 0;
+    return fac[n] * ifac[m] % P * ifac[n - m] % P;
+}
+signed main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    fac[0] = 1;
+    for (int i = 1; i < N; i++) fac[i] = fac[i - 1] * i % P;
+    ifac[N - 1] = qp(fac[N - 1], P - 2);
+    for (int i = N - 1; i > 0; i--) ifac[i - 1] = ifac[i] * i % P;
+    int T;
+    cin >> T;
+    while (T--) {
+        int n, x;
+        cin >> n >> x;
+        vector<int> a(n + 1);
+        for (int i = 1; i <= n; i++) cin >> a[i];
+        sort(a.begin() + 1, a.end());
+        int ans = 0;
+        for (int k = 1; k <= n; k++) {
+            if (a[k] == x) ans = (ans + C(n - 1, k - 1)) % P;
+            if (a[k] <= x) {
+                int p = max(k + 1, (int)(lower_bound(a.begin() + 1, a.end(), 2 * x - a[k]) - a.begin()));
+                int q = upper_bound(a.begin() + 1, a.end(), 2 * x - a[k]) - a.begin() - 1;
+                if (p <= q) ans = (ans + C(n + k - p, k) - C(n - 1 + k - q, k) + P) % P;
+            }
+        }
+        cout << ans << "\n";
+    }
+}
+```
 
 ## 3. How to Check a Derivation
 
