@@ -439,5 +439,5 @@ toc: true
 ## 和其他文章的连接
 
 - 2.4 的转换值 $\sum B^x$ 和 [A6](/zh/algo/a6-strings-and-design/) 的字符串哈希 $\sum x_i B^{n-i}$ 用的是同一个想法：把要比较的东西写成多项式，在随机点取值。比多重集时值放指数，比序列时位置放指数。
-- 1.3 第 4 块的 0/1 翻转，条件写成等式就是模 2 的方程，解方程见 [L2 高斯消元](/zh/algo/l2-gaussian-elimination/)第 5 节。
+- 1.3 第 4 块的 0/1 翻转，条件写成等式就是模 2 的方程，解方程见 [L2 高斯消元](/zh/algo/l2-gaussian-elimination/)第 5 节；异或不变量的两道题见 [X1 异或的考法](/zh/algo/x1-xor-patterns/) 2.4、2.5。
 - 1.4 的单调量在期望题里叫势能，见 [P1 概率与期望](/zh/algo/p1-probability-expectation/)。
