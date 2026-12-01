@@ -1,0 +1,499 @@
+---
+title: "G2: Modelling with Generating Functions"
+date: 2026-12-01
+slug: "g2-ogf-modeling"
+categories: [Combinatorics]
+tags: [math, combinatorics, generating-function, ogf]
+description: "The mental model of generating functions: a counting array is a polynomial, exponents record sizes and coefficients record counts, and putting disjoint parts together is multiplication. Model in four steps: what the exponent records, which parts the configuration splits into, each part's factor, how to compute. Patterns: bounded choices as a closed form expanded over subsets (CF 451E), exactly k items as a k-th power (2024 Kunming I, banded convolution), coefficients replaced by max (2021 CCPC Girls E, max-plus convolution), tree generating functions pushed down from the parent (2025 EC Online II K), a bitwise recursion returning polynomials (2024 EC Online II K)."
+weight: 23
+math: true
+toc: true
+---
+Knapsacks, integer equations, connected subsets of a tree, counting bipartite matchings: four kinds of problem on the surface, one method underneath.
+
+- **Every subproblem returns a whole array**: the index is the size (weight, count, vertices, edges) and the value is the number of ways.
+- **Two disjoint parts combine by convolution**: size $i$ on the left and size $j$ on the right give size $i + j$, with the counts multiplied.
+- **Write the arrays as polynomials and convolution becomes multiplication**: then the algebra of polynomials (simplify a closed form, read off a coefficient) and their algorithms (NTT, fast power, divide and conquer) both apply.
+
+This is the **generating function**. This post is about modelling problems with it; computing the product is [G1](/algo/g1-convolution-ntt/), and labelled counting together with inverse, ln and exp is [G3](/algo/g3-egf-power-series/).
+
+## 1. The Mental Model
+
+> The essence of generating functions: a counting array is a polynomial, exponents record sizes and coefficients record counts; putting disjoint parts together is multiplying polynomials.
+
+### 1.1 An Array Is a Polynomial
+
+**A sequence $a_0, a_1, \dots$ is written $A(x) = \sum_n a_n x^n$; $x$ is only a placeholder and is never evaluated; $[x^n] A(x)$ denotes the coefficient of $x^n$.**
+
+1. **Operations on arrays are operations on polynomials**
+   - **Scale**: $c \cdot A(x)$ multiplies every term by $c$.
+   - **Shift right by one**: $x \cdot A(x)$ adds 1 to every size (for instance "include this vertex" in a tree adds one vertex).
+   - **Prefix sums**: $\dfrac{A(x)}{1 - x}$, because $\dfrac{1}{1-x} = 1 + x + x^2 + \cdots$ and multiplying by it adds $a_0..a_n$ into term $n$.
+   - **Pick one from each of two parts, sizes add**: $A(x) B(x)$.
+2. **Convergence never matters**: these are formal power series, used purely as algebraic objects. $\dfrac{1}{1-x}$ is just shorthand for $1 + x + x^2 + \cdots$ and needs no $|x| < 1$.
+
+### 1.2 Disjoint Union Is Multiplication
+
+**When a configuration splits into independent parts and the total size is the sum of the parts' sizes, the total polynomial is the product of the parts' polynomials.**
+
+1. **Why multiplication**
+   - **Expanding a product picks one term from each bracket**: expanding $\prod_i F_i(x)$ picks $x^{u_i}$ from bracket $i$, adds the exponents to $\sum u_i$ and multiplies the coefficients. That is exactly "one way for part $i$ to have size $u_i$, together size $\sum u_i$".
+   - **Multiplying coefficients is the product rule, adding exponents is adding sizes**: one multiplication does both.
+2. **Why return the whole array**
+   - **Problems often ask for every size**: for example "for each $x = 1..n$ print the number of matchings of size $x$". If a subproblem returned only one size, you would redo everything per size.
+   - **Return a polynomial and one recursion gives every size**: combining two parts is one convolution, and all sizes are computed together. Sections 2.4 and 2.5 both work like this.
+3. **Example**: choose from 3 kinds, at most 1 of the first, at most 2 of the second, any number of the third. The number of ways to choose $n$ items is
+
+   $$[x^n]\,(1 + x)(1 + x + x^2)\,\frac{1}{1 - x}.$$
+
+   Each factor handles one kind; expanding the product, each term is one combination of "how many of each kind".
+
+### 1.3 Modelling in Four Steps
+
+> **Facing a counting problem: write its generating function by answering four questions**
+>
+> 1. **What size does the exponent record**: total weight, number of items, vertices, edges, a remainder. If the problem asks "the number of ways for each value", that value is the exponent.
+> 2. **Does a configuration split into independent parts**: the parts' sizes add to the total. If yes, the total is the product of the parts; if it does not split (say "adjacent ones cannot both be chosen"), find another split or fall back to DP.
+> 3. **What is each part's factor**: list every legal choice for that part by size, $\sum_{\text{choices}} x^{\text{size}}$. Constraints (at most $c$, an even number, at least one) all go into this factor.
+> 4. **How to get the coefficient you need**:
+>    - **Every factor has a closed form**: simplify first; often the coefficient can be read off directly (1.4, 2.1).
+>    - **Only the first $m$ terms are needed**: truncate after each product; brute-force products cost $O(m^2)$, NTT products $O(m \log m)$.
+>    - **Many factors**: multiply by divide and conquer ([G1](/algo/g1-convolution-ntt/) 2.4).
+>    - **The $k$-th power of one factor**: fast power (2.2), or ln then exp ([G3](/algo/g3-egf-power-series/)).
+>    - **The factors form a tree**: tree knapsack (2.4).
+
+Two more variations:
+
+- **Coefficients need not be counts**: for "can it be reached" use 0/1 (2.2); for "maximum value" replace "add, multiply" with "max, add" (2.3); to track two quantities use two variables $x^{w} y^{v}$.
+- **Labelled objects** (permutations, numbered vertices, numbered people in a row) need factors divided by $n!$, i.e. exponential generating functions, see [G3](/algo/g3-egf-power-series/).
+
+### 1.4 Common Closed Forms
+
+**Write a finite series as "the infinite series minus its tail" and an infinite one as a geometric series; after multiplying, numerators and denominators often cancel.**
+
+1. **Table of closed forms**
+   - **Geometric**: $\sum_{i \ge 0} x^{ki} = \dfrac{1}{1 - x^k}$, $\sum_{i \ge 0} p^i x^i = \dfrac{1}{1 - px}$, $\sum_{i \ge 1} x^i = \dfrac{x}{1 - x}$.
+   - **Finite**: $\sum_{i=0}^{c} x^{ki} = \dfrac{1 - x^{k(c+1)}}{1 - x^k}$.
+   - **Binomial**: $\sum_{i} \binom{n}{i} p^i x^i = (1 + px)^n$.
+   - **Stars and bars**: $\dfrac{1}{(1 - x)^k} = \sum_{n \ge 0} \binom{n + k - 1}{k - 1} x^n$, whose coefficient is the number of non-negative solutions of $x_1 + \cdots + x_k = n$. It follows from the generalised binomial theorem $(1 - x)^{-k} = \sum_j \binom{-k}{j}(-x)^j$.
+2. **Example: 8 kinds of items, each with a constraint, take exactly $N$ ($N \le 10^{18}$)**
+   - **List the factors**:
+     - **Two kinds at most 1**: each $1 + x = \dfrac{1 - x^2}{1 - x}$.
+     - **One kind at most 2**: $1 + x + x^2 = \dfrac{1 - x^3}{1 - x}$.
+     - **One kind at most 3**: $\dfrac{1 - x^4}{1 - x}$.
+     - **One kind an even number**: $\dfrac{1}{1 - x^2}$.
+     - **One kind an odd number**: $\dfrac{x}{1 - x^2}$.
+     - **One kind a multiple of 4**: $\dfrac{1}{1 - x^4}$.
+     - **One kind a multiple of 3**: $\dfrac{1}{1 - x^3}$.
+   - **Multiply**: the numerator $(1 - x^2)^2 (1 - x^3)(1 - x^4)$ cancels completely against the denominator, leaving
+
+     $$G(x) = \frac{x}{(1 - x)^4}, \qquad [x^N] G(x) = \binom{N - 1 + 3}{3} = \binom{N + 2}{3}.$$
+
+   - **Conclusion**: eight constraints collapse into one binomial coefficient, $O(1)$ even for $N = 10^{18}$. **If there is a closed form, simplify first before convolving.**
+3. **Recurrences also give closed forms**
+   - **A linear recurrence of order $k$**: if $a_n = \sum_{i=1}^{k} c_i a_{n-i}$ for $n \ge k$, then $A(x) = \dfrac{B(x)}{1 - c_1 x - \cdots - c_k x^k}$, where $B$ has degree below $k$ and is fixed by the first $k$ terms.
+   - **Example**: Fibonacci, $F(x) = \dfrac{x}{1 - x - x^2}$. Conversely, a generating function with such a denominator has coefficients satisfying that recurrence; [G3](/algo/g3-egf-power-series/) 2.6 uses this.
+
+## 2. Patterns
+
+### 2.1 Bounded Choices: CF 451E
+
+**The pattern is "at most $f_i$ of kind $i$, choose $s$ in total", with $s$ huge and few kinds: write each factor as $\dfrac{1 - x^{f_i+1}}{1 - x}$; the numerator expands into only $2^n$ terms and the denominator is stars and bars.**
+
+[CF 451E Devu and Flowers](https://codeforces.com/problemset/problem/451/E)
+
+1. **Statement**: $n$ kinds of flowers, $f_i$ of kind $i$ (flowers of one kind are identical); count the ways to choose $s$ flowers mod $10^9 + 7$ ($1 \le n \le 20$, $0 \le f_i \le 10^{12}$, $0 \le s \le 10^{14}$).
+2. **Idea**
+   1. **Factor**: kind $i$ is $1 + x + \cdots + x^{f_i} = \dfrac{1 - x^{f_i+1}}{1 - x}$.
+   2. **Separate numerator and denominator**:
+
+      $$F(x) = \underbrace{\prod_{i=1}^{n} \bigl(1 - x^{f_i+1}\bigr)}_{A(x)} \cdot \frac{1}{(1 - x)^n}.$$
+
+   3. **Expand $A(x)$ over subsets**: each bracket contributes 1 or $-x^{f_i+1}$, so $A(x) = \sum_{T} (-1)^{|T|} x^{\sum_{i \in T} (f_i + 1)}$, at most $2^n$ terms.
+   4. **Read the coefficient**: $[x^s] F = \sum_T (-1)^{|T|} \binom{s - \sum_{i \in T}(f_i+1) + n - 1}{n - 1}$, with the binomial 0 when the top is too small. This is exactly inclusion–exclusion, "ignore the bounds, then subtract those exceeding them", derived by the generating function.
+   5. **A binomial with a huge top**: $\binom{X}{r} = \dfrac{X (X - 1) \cdots (X - r + 1)}{r!}$ with $r = n - 1 \le 19$: multiply $r$ terms and the inverse of $r!$.
+
+   ```cpp
+   #include <bits/stdc++.h>
+   #define int long long
+   using namespace std;
+   const int M = 1e9 + 7;
+
+   int qp(int a, int e = M - 2) {
+       int r = 1;
+       a %= M;
+       while (e > 0) {
+           if (e & 1) r = r * a % M;
+           a = a * a % M;
+           e >>= 1;
+       }
+       return r;
+   }
+
+   signed main() {
+       int n, s;
+       cin >> n >> s;
+       vector<int> f(n);
+       for (int &x : f) cin >> x;
+       int r = n - 1, ifr = 1;
+       for (int i = 1; i <= r; i++) ifr = ifr * i % M;
+       ifr = qp(ifr);
+       int ans = 0;
+       for (int mask = 0; mask < (1 << n); mask++) {
+           int X = s + n - 1, sg = 1;
+           for (int i = 0; i < n; i++)
+               if (mask >> i & 1) {
+                   X -= f[i] + 1;
+                   sg = -sg;
+               }
+           if (X < r) continue;
+           int c = ifr;
+           for (int j = 0; j < r; j++) c = c * ((X - j) % M) % M;
+           if (sg == 1) ans = (ans + c) % M;
+           else ans = (ans - c + M) % M;
+       }
+       cout << ans << '\n';
+   }
+   ```
+
+3. **Complexity and pitfalls**
+   - **Complexity**: $O(2^n \cdot n)$.
+   - **The binomial is 0 when $X < r$**: including negative $X$; just skip.
+   - **When $r = 0$**: $n = 1$, the binomial is always 1, the loop does not run and `c = ifr = 1`.
+   - **A similar problem, [Luogu P6078 Sweets](https://www.luogu.com.cn/problem/P6078)**: sum the counts for $a$ to $b$ items; for each subset turn $\sum_{t=a}^{b} \binom{t - j + n - 1}{n - 1}$ into a difference of two binomials with $\sum_{t \le N} \binom{t}{r} = \binom{N+1}{r+1}$.
+
+### 2.2 Exactly $k$ Items: 2024 Kunming I
+
+**The pattern is "unlimited items of each kind, exactly $k$ items, can the total weight be $m$": the polynomial for one item is $f(x)$, so $k$ items is $f(x)^k$; when exponents get too large, shift them and keep only the middle window.**
+
+[Gym 105588 I Items](https://codeforces.com/gym/105588/problem/I) (2024 ICPC Kunming)
+
+1. **Statement**: $n$ kinds of items, unlimited supply, weights $w_i \in [0, n]$. Can exactly $n$ items have total weight exactly $m$? ($n \le 10^5$, $0 \le m \le n^2$; multiple tests, $\sum n \le 10^5$.)
+2. **Idea**
+   1. **Model**: $b_i = [\text{some item has weight } i]$, $f(x) = \sum_i b_i x^i$; the answer is whether $[x^m] f(x)^n$ is non-zero.
+   2. **The problem is the degree**: $f^n$ has degree up to $n^2 = 10^{10}$, too large to store.
+   3. **Shift so the target lands in the middle**: let $B = \lfloor m / n \rfloor$, subtract $B$ from every weight and $nB$ from $m$. Since exactly $n$ items are chosen, the total drops by exactly $nB$ and the question is unchanged. Weights now lie in $[-B, n - B]$ and the target in $[0, n)$.
+   4. **Keep only $[-n, n]$**: the official solution keeps, after each product in the fast power, only the terms with exponent in $[-n, n]$ (a banded convolution), so the array always has length $2n + 1$. The reason: every weight is in $[-n, n]$ and the target in $[0, n)$, so any selection reaching the target can be ordered so that its partial sums never leave this range, and the dropped terms do not affect the answer.
+   5. **Binarise the coefficients**: only non-zero matters, so set non-zero values to 1 after each product. Every coefficient then stays at most $2n + 1$ and can never be mistaken for 0 mod 998244353.
+
+   ```cpp
+   vector<int> band_mul(const vector<int> &A, const vector<int> &B, int n) {
+       vector<int> C = multiply(A, B), out(2 * n + 1);
+       for (int i = 0; i <= 2 * n; i++)
+           if (C[i + n]) out[i] = 1;
+       return out;
+   }
+
+   signed main() {
+       int T;
+       cin >> T;
+       while (T--) {
+           int n, m;
+           cin >> n >> m;
+           vector<int> vis(n + 1);
+           for (int i = 0; i < n; i++) {
+               int w;
+               cin >> w;
+               vis[w] = 1;
+           }
+           int B = m / n;
+           m -= n * B;
+           vector<int> base(2 * n + 1), res(2 * n + 1);
+           for (int i = 0; i <= n; i++)
+               if (vis[i]) base[i - B + n] = 1;
+           res[n] = 1;
+           int k = n;
+           while (k) {
+               if (k & 1) res = band_mul(res, base, n);
+               k >>= 1;
+               if (k) base = band_mul(base, base, n);
+           }
+           if (res[m + n]) cout << "Yes\n";
+           else cout << "No\n";
+       }
+   }
+   ```
+
+3. **Complexity and pitfalls**
+   - **Complexity**: $O(n \log^2 n)$, $\log n$ products in the fast power, each an NTT of length $4n$.
+   - **Index $i$ means exponent $i - n$**: multiplying two arrays of length $2n + 1$, entry $c$ means exponent $c - 2n$, so exponent $e$ is at `C[e + 2n]` and goes to `out[e + n]`, i.e. `out[i] = C[i + n]`.
+   - **Without binarising**: a coefficient could become 0 mod the prime (very unlikely), and with FFT the values would overflow.
+   - **Another way to compute $f^k$**: with a non-zero constant term, $\exp(k \ln f)$, see [G3](/algo/g3-egf-power-series/); here exponents are negative and only reachability matters, so fast power is more direct.
+
+### 2.3 Coefficients Replaced by max: 2021 CCPC Girls E
+
+**The pattern is "buy exactly $k$ items, group by total price mod $n$, find the maximum value in each group": the "multiply, add" of convolution becomes "add, max"; associativity survives, so fast power still works.**
+
+[Gym 103389 E The Forgotten Plan](https://codeforces.com/gym/103389/problem/E) (2021 CCPC Girls' Contest)
+
+1. **Statement**: $n$ kinds of goods ($n \le 1000$), kind $i$ costs $i$ and has value $v_i$ ($1 \le |v_i| \le 10^9$), unlimited supply. Buy exactly $k$ items ($1 \le k \le 10^9$); $f_r$ is the maximum total value among purchases whose total price is $r$ mod $n$. Given $v$ and $f_0..f_{n-1}$, output any valid $k$, or $-1$.
+2. **Idea**
+   1. **Max-plus convolution**: buying one item picks remainder $j$ with value $a_j$ ($a_0 = v_n$, $a_j = v_j$). Combining two groups: $(x \star y)_r = \max_{i + j \equiv r} (x_i + y_j)$. Buying $k$ items is $f = a^{\star k}$.
+   2. **Guess $k$ first**: let $M = \max v_i$. Every item is worth at most $M$, and buying $k$ copies of the best kind reaches $kM$, so $\max_r f_r = kM$. Then $k = \max f / M$ must be an integer in $[1, 10^9]$.
+   3. **Verify**: compute $a^{\star k}$ and compare with $f$ entry by entry.
+
+   ```cpp
+   #include <bits/stdc++.h>
+   #define int long long
+   using namespace std;
+   int n;
+
+   vector<int> mp(const vector<int> &a, const vector<int> &b) {
+       vector<int> r(n, LLONG_MIN);
+       for (int i = 0; i < n; i++)
+           for (int j = 0; j < n; j++) r[(i + j) % n] = max(r[(i + j) % n], a[i] + b[j]);
+       return r;
+   }
+
+   signed main() {
+       cin >> n;
+       vector<int> v(n), f(n);
+       for (int &x : v) cin >> x;
+       for (int &x : f) cin >> x;
+       int mv = *max_element(v.begin(), v.end()), mf = *max_element(f.begin(), f.end());
+       if (mf % mv != 0 || mf / mv < 1 || mf / mv > 1000000000) {
+           cout << -1 << '\n';
+           return 0;
+       }
+       int k = mf / mv;
+       vector<int> a(n);
+       a[0] = v[n - 1];
+       for (int i = 1; i < n; i++) a[i] = v[i - 1];
+       vector<int> res;
+       int e = k;
+       while (e) {
+           if (e & 1) {
+               if (res.empty()) res = a;
+               else res = mp(res, a);
+           }
+           e >>= 1;
+           if (e) a = mp(a, a);
+       }
+       if (res == f) cout << k << '\n';
+       else cout << -1 << '\n';
+   }
+   ```
+
+3. **Complexity and pitfalls**
+   - **Complexity**: $O(n^2 \log k)$, about $10^6 \times 60$.
+   - **Max-plus cannot use NTT**: NTT relies on multiplication distributing over addition and on inverses; max has no inverse, so the convolution is brute-force $O(n^2)$.
+   - **Every remainder has a product**: prices $1..n$ cover all remainders, so $a$ has no $-\infty$ entry and sums do not overflow (the minimum is about twice $-10^{18}$).
+   - **Remainder of negatives**: in C++ `mf % mv` is still 0 exactly when it divides, so the divisibility test works for negative values.
+
+### 2.4 Tree Generating Functions: 2025 EC Online II K
+
+**The pattern is "count connected vertex sets of size $k$ in a tree": every vertex returns a polynomial, children are disjoint so combining is multiplication; for "the side outside the subtree", push a polynomial down from the parent.**
+
+1. **Merging upwards: tree knapsack is polynomial multiplication**
+   - **$f_u(z)$**: connected sets inside $u$'s subtree that contain $u$, counted by number of vertices.
+   - **Transition**: each child $v$ is either unused (contributes 1) or contributes a connected set containing $v$ ($f_v$), and $u$ itself is always taken (multiply by $z$):
+
+     $$f_u(z) = z \prod_{v \in \text{son}(u)} \bigl(1 + f_v(z)\bigr).$$
+
+   - **Complexity $O(n^2)$**: truncate every product to the subtree size; any two vertices "meet" only once, at their LCA, so the total is $O(n^2)$. This is the usual tree-knapsack bound, and it holds unchanged when written as polynomial multiplication.
+2. **Pushing down: the polynomial from the parent's side**
+   - **$g_u(z)$**: connected sets that avoid $u$'s subtree but contain $u$'s parent $p$, counted by number of vertices.
+   - **Transition**: $p$ is taken (multiply by $z$); towards $p$'s parent either nothing or $g_p$ (contributes $1 + g_p$); each other child $c$ of $p$ is used or not (contributes $1 + f_c$):
+
+     $$g_u(z) = z\,\bigl(1 + g_p(z)\bigr) \prod_{c \in \text{son}(p),\, c \ne u} \bigl(1 + f_c(z)\bigr).$$
+
+   - **The siblings' product comes from prefix and suffix products**: the product without $u$ = the product of the siblings before $u$ × the product of those after $u$, with no remultiplication per child.
+   - **Truncate to the size of $u$'s subtree**: $g_u$ is only ever paired with $f_u$, so higher terms are useless; each product then costs about $\text{size}(u) \cdot (\text{size}(p) - \text{size}(u))$, and the total stays $O(n^2)$.
+3. **This is rerooting DP**: ordinary rerooting pushes a number down; here it pushes a polynomial, with the same structure (prefix and suffix products, plus one on the parent's side).
+
+[Gym 106072 K The Only Heart](https://codeforces.com/gym/106072/problem/K) (2025 ICPC Asia EC Online Contest II)
+
+1. **Statement**: a tree with $n$ vertices ($n \le 3000$, multiple tests, $\sum n \le 1.5 \times 10^4$). Count the non-empty connected vertex sets whose induced tree has exactly one centroid, mod 998244353.
+2. **Idea**
+   1. **Two centroids iff some edge splits it in half**: so the answer = all connected sets − connected sets with an edge whose two sides have equal size.
+   2. **All connected sets** $= \sum_u \sum_k [z^k] f_u$: each connected set is counted exactly once, at its vertex closest to the root, $u$.
+   3. **Sets split evenly by the edge $(p, u)$** $= \sum_k [z^k] f_u \cdot [z^k] g_u$: $k$ vertices on $u$'s side and $k$ on $p$'s side. A connected set has at most one such edge (the edge between its two centroids), so nothing is subtracted twice.
+
+   ```cpp
+   #include <bits/stdc++.h>
+   #define int long long
+   using namespace std;
+   const int M = 998244353;
+
+   vector<int> mul(const vector<int> &a, const vector<int> &b, int lim) {
+       vector<int> c(min((int)(a.size() + b.size() - 1), lim));
+       for (int i = 0; i < (int)a.size() && i < lim; i++)
+           for (int j = 0; j < (int)b.size() && i + j < lim; j++) c[i + j] = (c[i + j] + a[i] * b[j]) % M;
+       return c;
+   }
+
+   vector<vector<int>> adj, f, up;
+   vector<int> fa;
+
+   vector<int> plus1(vector<int> a) {
+       a[0] = (a[0] + 1) % M;
+       return a;
+   }
+
+   void dfs1(int x) {
+       f[x] = {0, 1};
+       for (int y : adj[x])
+           if (y != fa[x]) {
+               fa[y] = x;
+               dfs1(y);
+               f[x] = mul(f[x], plus1(f[y]), f[x].size() + f[y].size() - 1);
+           }
+   }
+
+   int ans;
+
+   void dfs2(int x) {
+       vector<int> ch;
+       for (int y : adj[x])
+           if (y != fa[x]) ch.push_back(y);
+       int m = ch.size();
+       vector<vector<int>> pre(m + 1), suf(m + 1);
+       pre[0] = {1};
+       for (int i = 0; i < m; i++) pre[i + 1] = mul(pre[i], plus1(f[ch[i]]), M);
+       suf[m] = {1};
+       for (int i = m - 1; i >= 0; i--) suf[i] = mul(suf[i + 1], plus1(f[ch[i]]), M);
+       for (int i = 0; i < m; i++) {
+           int y = ch[i], lim = f[y].size();
+           vector<int> g = mul(mul(mul({0, 1}, up[x], lim), pre[i], lim), suf[i + 1], lim);
+           for (int k = 0; k < (int)g.size(); k++) ans = (ans - f[y][k] * g[k] % M + M) % M;
+           up[y] = plus1(g);
+           dfs2(y);
+       }
+   }
+
+   signed main() {
+       int T;
+       cin >> T;
+       while (T--) {
+           int n;
+           cin >> n;
+           adj.assign(n, {});
+           f.assign(n, {});
+           up.assign(n, {});
+           fa.assign(n, -1);
+           for (int i = 1; i < n; i++) {
+               int x, y;
+               cin >> x >> y;
+               x--;
+               y--;
+               adj[x].push_back(y);
+               adj[y].push_back(x);
+           }
+           dfs1(0);
+           ans = 0;
+           for (int x = 0; x < n; x++)
+               for (int v : f[x]) ans = (ans + v) % M;
+           up[0] = {1};
+           dfs2(0);
+           cout << ans << '\n';
+       }
+   }
+   ```
+
+3. **Complexity and pitfalls**
+   - **Complexity**: $O(n^2)$, thanks to truncating every product.
+   - **`up[x]` stores $1 + g_x$**: the root has no parent side, so $1 + g_{\text{root}} = 1$.
+   - **Prefix and suffix products are not truncated**: their length never exceeds the parent's subtree size; truncation to `f[y].size()` happens only when used for a child.
+   - **`plus1` only touches the constant term**: $1 + f$ adds 1 to the constant term, not to every term.
+
+### 2.5 A Bitwise Recursion Returning Polynomials: 2024 EC Online II K
+
+**The pattern is "a bipartite graph with edges by an XOR condition, count matchings of every size": split the vertex sets bit by bit from the top into disjoint blocks; each recursive call returns the polynomial "number of matchings by size", and disjoint blocks multiply.**
+
+[Gym 105358 K Match](https://codeforces.com/gym/105358/problem/K) (2024 ICPC Asia EC Online Contest II)
+
+1. **Statement**: two sequences $a, b$ of length $n$ ($n \le 200$, $a_i, b_j, k < 2^{60}$); left $i$ and right $j$ are joined iff $a_i \oplus b_j \ge k$. For each $x = 1..n$ output the number of matchings of size $x$, mod 998244353.
+2. **Idea**
+   1. **Compare $a_i \oplus b_j$ with $k$ bit by bit**: from the top, assume all higher bits equal those of $k$, and look at bit $t$.
+      - **$k_t = 1$**: this bit must be 1 and $k$ is not yet exceeded, so keep comparing lower bits. Edges can only be inside $(A_1, B_0)$ and $(A_0, B_1)$; the two blocks are disjoint, so the answer is the convolution of the two recursive results.
+      - **$k_t = 0$**: with this bit 0, recurse into $(A_1, B_1)$ and $(A_0, B_0)$; with this bit 1, $k$ is already exceeded, so $(A_1, B_0)$ and $(A_0, B_1)$ are complete bipartite graphs, whatever the lower bits.
+   2. **The polynomial of a complete bipartite graph**: $K_{u,v}$ has $\binom{u}{r}\binom{v}{r} r!$ matchings of size $r$.
+   3. **For $k_t = 0$, remove the vertices already used**: if the recursive parts used $i$ vertices of $A_1$ and $j$ of $A_0$, the complete bipartite parts can add $x$ and $y$ more edges only among the remaining vertices, multiplied by the matching binomials and factorials.
+   4. **Base case** (bits exhausted or one side empty): the whole block is complete bipartite.
+
+   ```cpp
+   #include <bits/stdc++.h>
+   #define int long long
+   using namespace std;
+   const int M = 998244353, N = 205;
+   int fac[N], C[N][N], K;
+
+   vector<int> work(int t, const vector<int> &f, const vector<int> &g) {
+       int F = f.size(), Gs = g.size();
+       vector<int> ans(F + Gs + 1);
+       if (t == -1 || F == 0 || Gs == 0) {
+           for (int i = 0; i <= min(F, Gs); i++) ans[i] = C[F][i] * C[Gs][i] % M * fac[i] % M;
+           return ans;
+       }
+       vector<int> a, b, c, d;
+       for (int x : f) {
+           if (x >> t & 1) a.push_back(x);
+           else b.push_back(x);
+       }
+       for (int x : g) {
+           if (x >> t & 1) c.push_back(x);
+           else d.push_back(x);
+       }
+       int A = a.size(), B = b.size(), Cc = c.size(), D = d.size();
+       if (K >> t & 1) {
+           vector<int> p = work(t - 1, a, d), q = work(t - 1, b, c);
+           for (int i = 0; i < (int)p.size(); i++)
+               for (int j = 0; j < (int)q.size(); j++)
+                   if (i + j < (int)ans.size()) ans[i + j] = (ans[i + j] + p[i] * q[j]) % M;
+       } else {
+           vector<int> p = work(t - 1, a, c), q = work(t - 1, b, d);
+           for (int i = 0; i < (int)p.size() && i <= min(A, Cc); i++)
+               for (int j = 0; j < (int)q.size() && j <= min(B, D); j++) {
+                   if (!p[i] || !q[j]) continue;
+                   for (int x = 0; x + i <= A && x + j <= D; x++)
+                       for (int y = 0; y + i <= Cc && y + j <= B; y++) {
+                           int w = p[i] * q[j] % M * C[A - i][x] % M * C[D - j][x] % M * fac[x] % M;
+                           w = w * C[Cc - i][y] % M * C[B - j][y] % M * fac[y] % M;
+                           ans[i + j + x + y] = (ans[i + j + x + y] + w) % M;
+                       }
+               }
+       }
+       return ans;
+   }
+
+   signed main() {
+       fac[0] = 1;
+       for (int i = 1; i < N; i++) fac[i] = fac[i - 1] * i % M;
+       for (int i = 0; i < N; i++) {
+           C[i][0] = 1;
+           for (int j = 1; j <= i; j++) C[i][j] = (C[i - 1][j - 1] + C[i - 1][j]) % M;
+       }
+       int n;
+       cin >> n >> K;
+       vector<int> a(n), b(n);
+       for (int &x : a) cin >> x;
+       for (int &x : b) cin >> x;
+       vector<int> ans = work(59, a, b);
+       for (int i = 1; i <= n; i++) cout << ans[i] << '\n';
+   }
+   ```
+
+3. **Complexity and pitfalls**
+   - **Complexity**: worst case $O(60 n^4)$; in practice the sets split at every level and the four nested loops are small.
+   - **`x + i <= A`**: in the complete bipartite part $(A_1, B_0)$, only the $A - i$ vertices on the left and the $D - j$ on the right not used by the recursion remain.
+   - **Why return a polynomial**: the problem asks for every size, and disjoint blocks multiply by convolution, which is 1.2, item 2.
+
+## Practice
+
+The note after each problem says which section it uses.
+
+**Required**
+
+1. [CF 451E Devu and Flowers](https://codeforces.com/problemset/problem/451/E): 2.1.
+2. [Luogu P6078 Sweets](https://www.luogu.com.cn/problem/P6078): the range version of 2.1.
+3. [Gym 105588 I Items](https://codeforces.com/gym/105588/problem/I): 2.2.
+4. [Gym 103389 E The Forgotten Plan](https://codeforces.com/gym/103389/problem/E): 2.3.
+5. [Gym 106072 K The Only Heart](https://codeforces.com/gym/106072/problem/K): 2.4.
+6. [Gym 105358 K Match](https://codeforces.com/gym/105358/problem/K): 2.5.
+
+## Related Posts
+
+- The expansion in 2.1 is inclusion–exclusion; [C0](/algo/c0-contest-math-overview/) 2.3 says the same thing in the language of inclusion–exclusion.
+- The fast power in 2.2 and the products in 2.4 become the NTT of [G1](/algo/g1-convolution-ntt/) when sizes are large; the max-plus of 2.3 cannot.
+- Pushing down in 2.4 is ordinary rerooting DP, except that the thing pushed down is a polynomial.
+- Labelled objects (permutations, numbered vertices) use exponential generating functions; inverse, square root, ln and exp of factors are in [G3](/algo/g3-egf-power-series/).
