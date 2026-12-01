@@ -2,6 +2,8 @@
 title: "X1：异或的考法"
 date: 2026-12-01
 slug: "x1-xor-patterns"
+categories: [Problem Solving]
+tags: [math, xor, bit-manipulation]
 description: "异或是不进位的加法：能“相减”所以有前缀异或，每一位独立所以能按位拆，和加法差的正好是进位，又是 GF(2) 上的加法。按这四条性质讲五种考法：前缀异或计数（CF 1109A）、按位拆求和（ABC147 D）、异或和加法的关系（CF 1325D）、异或不变量（CF 1516B、牛客多校第五场 I），以及认出异或方程和线性基（2025 吉林 L）。附练习。"
 weight: 20
 math: true

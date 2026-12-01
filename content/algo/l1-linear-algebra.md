@@ -2,7 +2,9 @@
 title: "L1: Linear Algebra"
 date: 2026-11-23
 slug: "l1-linear-algebra"
-description: "A mental model of linear algebra: a linear space is a set closed under addition and scaling, a basis is a set of vectors that cannot be thinned further, and finding one is Gaussian elimination; the same 0/1 vectors can have different ranks over the reals and over GF(2) because the arithmetic differs; a matrix is a linear map, and everything about solving equations comes from its image and kernel (rank–nullity); the determinant tells whether the map flattens space. Ends with how the tools of C0 section 4 and the L3 XOR basis fit the model."
+categories: [Matrix]
+tags: [math, linear-algebra]
+description: "A mental model of linear algebra: a linear space is a set closed under addition and scaling, a basis is a set of vectors that cannot be thinned further, and finding one is Gaussian elimination; the same 0/1 vectors can have different ranks over the reals and over GF(2) because the arithmetic differs; a matrix is a linear map, and everything about solving equations comes from its image and kernel (rank–nullity); the determinant tells whether the map flattens space. Ends with how the contest tools and the L3 XOR basis fit the model."
 weight: 15
 math: true
 toc: true
@@ -235,7 +237,7 @@ Counting problems use another form of the determinant: $\det A = \sum_{\sigma} \
 
 ## 8. Each Tool in the Model
 
-The tools of [C0 section 4](/algo/c0-contest-math-overview/), and the question each asks in the model:
+The linear-algebra tools used in contests, and the question each asks in the model:
 
 | Tool | Question |
 | --- | --- |

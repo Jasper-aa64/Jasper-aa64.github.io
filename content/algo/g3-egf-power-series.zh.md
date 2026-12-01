@@ -2,6 +2,8 @@
 title: "G3：指数生成函数与幂级数运算"
 date: 2026-12-01
 slug: "g3-egf-power-series"
+categories: [Combinatorics]
+tags: [math, combinatorics, generating-function, egf]
 description: "对象带标号就用指数生成函数：每项除以 n!，乘法变成二项卷积，exp 是“分成若干个无标号的块”，ln 是从“全部”里取出“连通”。写出闭式以后，求逆、开方、ln、exp 当黑箱用，记住各自对常数项的要求。考法：个数的奇偶（POJ 3734）、连通图（洛谷 P4841，ln）、多项分布的期望（CF 891E）、解方程得闭式（CF 438E，开方加求逆）、完全背包计数取 ln 再 exp（牛客 三轮，三模 NTT）、先化简闭式再算（牛客 卷积）。"
 weight: 24
 math: true

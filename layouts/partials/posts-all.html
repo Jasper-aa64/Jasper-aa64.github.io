@@ -1,9 +1,10 @@
 {{/* All posts for the current language. The Chinese site also lists English posts that have no Chinese version yet, so it never looks emptier than the English one. */}}
-{{ $own := where site.RegularPages "Section" "posts" }}
+{{/* Contest-math notes live in the algo section but are blog posts too: an algo page with `categories` is listed here. */}}
+{{ $own := union (where site.RegularPages "Section" "posts") (where (where site.RegularPages "Section" "algo") "Params.categories" "ne" nil) }}
 {{ $res := $own }}
 {{ if ne site.Language.Lang "en" }}
   {{ $other := slice }}
-  {{ range hugo.Sites }}{{ if eq .Language.Lang "en" }}{{ $other = where .RegularPages "Section" "posts" }}{{ end }}{{ end }}
+  {{ range hugo.Sites }}{{ if eq .Language.Lang "en" }}{{ $other = union (where .RegularPages "Section" "posts") (where (where .RegularPages "Section" "algo") "Params.categories" "ne" nil) }}{{ end }}{{ end }}
   {{ $res = partial "merge-lang.html" (dict "own" $own "other" $other) }}
 {{ end }}
 {{ return $res }}

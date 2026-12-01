@@ -3,7 +3,7 @@ title: "Algorithms"
 description: "Study notes for contest and interview algorithms, starting from one map."
 ---
 
-This section follows my second pass through algorithms: partly for the coding rounds of HFT and tech interviews, partly for contests, where the mathematics problems in the second half of a contest are mine. Start with the map; each block gets a post here once it is covered.
+This section follows my second pass through algorithms: partly for the coding rounds of HFT and tech interviews, partly for contests, where the mathematics problems in the second half of a contest are mine. Start with the map. This page lists the interview-algorithm notes; the contest-math posts (deriving formulas, generating functions, linear algebra, number theory, probability, invariants, XOR) are under Algorithms on the [blog](/posts/#algorithms).
 
 ## The map: what to learn, in what order {#map}
 

@@ -7,7 +7,7 @@
 </section>
 <section class="wrap page-body">
   <div class="post-body prose">{{ .Content }}</div>
-  {{ with .Pages.ByWeight }}
+  {{ with where .Pages.ByWeight "Params.categories" "eq" nil }}
     <div class="card-list">{{ range . }}{{ partial "post-card.html" . }}{{ end }}</div>
   {{ end }}
 </section>

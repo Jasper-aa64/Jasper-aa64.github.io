@@ -2,6 +2,8 @@
 title: "L3：线性基"
 date: 2026-11-02
 slug: "l3-xor-basis"
+categories: [Matrix]
+tags: [math, linear-algebra, xor-basis]
 aliases: ["/algo/l2-xor-basis/"]
 description: "异或是 GF(2) 上的加法，任选子集的异或和构成一个线性空间，线性基是它的一组至多 60 个数的基：按最高位插入、2^r 种值每种由 2^(n-r) 个子集得到、最大值贪心、规范化后第 k 小；前缀异或、带权贪心、区间询问留最靠右的数；例题最大 XOR 和路径；两道近年赛题：CCPC Final 2025 L 数不同的区间张成空间，2026 ICPC 网络赛第二场 A 求最小的公共空间。附 8 道练习题。"
 weight: 17

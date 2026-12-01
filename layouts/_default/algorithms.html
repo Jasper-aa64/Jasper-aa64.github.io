@@ -4,7 +4,7 @@
   {{ with .Params.description }}<p class="page-head__lede reveal">{{ . }}</p>{{ end }}
 </section>
 <section class="wrap page-body">
-  {{ range slice "Combinatorics" "Number Theory" "Matrix" }}
+  {{ range slice "Problem Solving" "Combinatorics" "Number Theory" "Matrix" }}
     {{ $posts := where site.RegularPages "Params.categories" "intersect" (slice .) }}
     {{ if $posts }}
       <section class="year-group">

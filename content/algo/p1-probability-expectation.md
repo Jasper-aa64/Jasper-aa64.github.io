@@ -2,6 +2,8 @@
 title: "P1: Probability and Expectation"
 date: 2026-11-26
 slug: "p1-probability-expectation"
+categories: [Combinatorics]
+tags: [math, probability, expectation]
 description: "Expectation is a probability-weighted average and it is linear: the expected count of something splits into indicator variables (CF 1612E, 2026 Jilin Provincial M counting colour runs); the expected maximum comes from the distribution function (CF 453A); expected time until stopping runs backwards from the end (ABC 184D, the self-loop in CF 908D, ABC 144F where removing one edge changes one node); with cycles, write the equations and eliminate by hand when the structure allows (CF 1453D) or with Gaussian elimination (Luogu P2973, CodeChef CHEFONM); when everything changes at once, find a potential that rises by exactly 1 per round in expectation (2025 CCPC Harbin H). It ends with techniques for deriving the formulas: tracking several moments together (Luogu P1654 OSU!), phases, the tail sum, and the traps with products and ratios. With 8 practice problems."
 weight: 18
 math: true
@@ -102,7 +104,7 @@ This post first says what expectation is and why it splits (section 1), then sor
      - **Every fixed point scores 3**: the weights are equal, and the expectation is $n \cdot 3 \cdot \frac1n = 3$.
    - **Equal probabilities come from a process that treats every position alike**: under a random permutation or a uniform shuffle, relabelling the positions leaves the distribution unchanged, so the event at each position has the same probability.
    - **Independence is not needed**: two neighbouring pairs share a number and are dependent, but linearity does not need independence, so the product still holds.
-   - **Example**: for the fixed points above every position has probability $rac{1}{n}$, so only position 1 is computed; for the runs after a shuffle, all $m - 1$ adjacent pairs share one probability, so only one pair is computed (3.2).
+   - **Example**: for the fixed points above every position has probability $\frac{1}{n}$, so only position 1 is computed; for the runs after a shuffle, all $m - 1$ adjacent pairs share one probability, so only one pair is computed (3.2).
 
 ### 1.4 Total Expectation: Look at the First Step, Then Average the Rest
 
@@ -152,9 +154,9 @@ This post first says what expectation is and why it splits (section 1), then sor
    - **Signal**: "the expected number of / pairs / runs".
    - **How**: write the count as a sum of 0/1 variables over candidates, compute the probability each one is counted (1.3), and add. With many candidates, those of the same kind share a probability, so multiply by the size of the kind.
    - **Example: runs after a shuffle**: shuffle `1 1 2 2` uniformly, merge adjacent equal numbers into runs, and find the expected number of runs (the full problem is 3.2).
-     1. **Computing directly means listing every arrangement**: there are only 6 distinct orders, all equally likely: `1122`, `1212`, `1221`, `2112`, `2121`, `2211`, with 2, 4, 3, 3, 4, 2 runs, average $rac{18}{6} = 3$. With more numbers this list is far too long.
+     1. **Computing directly means listing every arrangement**: there are only 6 distinct orders, all equally likely: `1122`, `1212`, `1221`, `2112`, `2121`, `2211`, with 2, 4, 3, 3, 4, 2 runs, average $\frac{18}{6} = 3$. With more numbers this list is far too long.
      2. **Split into indicators**: runs = 1 (the first number starts a run) + the number of adjacent pairs that differ, and each of the 3 adjacent pairs (positions 1–2, 2–3, 3–4) contributes a 0 or 1.
-     3. **Symmetry: compute one pair**: every adjacent pair differs with the same probability, the probability that two numbers drawn in order from the 4 differ. There are $4 	imes 3 = 12$ ordered draws, $2 + 2 = 4$ of them equal, so the pair differs with probability $rac{8}{12} = rac23$.
+     3. **Symmetry: compute one pair**: every adjacent pair differs with the same probability, the probability that two numbers drawn in order from the 4 differ. There are $4 \times 3 = 12$ ordered draws, $2 + 2 = 4$ of them equal, so the pair differs with probability $\frac{8}{12} = \frac23$.
      4. **Tied pairs still add**: pairs 1–2 and 2–3 share the second number, so "1–2 differ" and "2–3 differ" affect each other; linearity only needs each pair's own probability (1.2, point 3).
      5. **Add up**: $1 + \frac23 + \frac23 + \frac23 = 3$, matching the list in step 1.
 2. **The expected maximum or minimum: go through the distribution function**
@@ -1440,4 +1442,4 @@ Each problem lists the sections it uses.
 ## Related Posts
 
 - [L2 Gaussian Elimination](/algo/l2-gaussian-elimination/): how to solve the cyclic systems of section 6; 3.3 is a complete random-walk example, and section 4 is the modular template used in 7.2.
-- [C0 Contest Math Overview](/algo/c0-contest-math-overview/): 3.8 is the one-paragraph version of this post, and min-max inversion at the end of 3.5 gives the expected time until everything has appeared.
+- [C0 How to Attack a Math Problem](/algo/c0-contest-math-overview/): the contribution technique in 2.4 is the counting version of linearity of expectation.

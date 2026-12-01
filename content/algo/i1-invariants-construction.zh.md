@@ -2,6 +2,8 @@
 title: "I1：不变量与构造"
 date: 2026-12-01
 slug: "i1-invariants-construction"
+categories: [Problem Solving]
+tags: [math, invariant, construction]
 description: "操作改不了的量叫不变量：起点和终点的不变量不同就一定到不了，再证明“相同就一定到得了”，判定就从搜索变成比较一个数。常见的不变量从哪找（多重集、逆序对奇偶、和与差、异或和、染色、双重计数、单调量），以及四种考法：八数码判无解、LC 777 刻画可达、2026 吉林 A 染色加构造、2025 吉林 H 转换值加线段树。附练习。"
 weight: 19
 math: true

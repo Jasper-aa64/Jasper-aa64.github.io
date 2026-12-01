@@ -1,5 +1,5 @@
 {{ define "main" }}
-{{ $isPost := eq .Section "posts" }}
+{{ $isPost := or (eq .Section "posts") (and (eq .Section "algo") .Params.categories) }}
 {{ $s := partial "series.html" . }}
 {{ $hasToc := and .Params.toc (gt (len .TableOfContents) 40) }}
 <article class="post{{ if $hasToc }} has-toc{{ end }}">

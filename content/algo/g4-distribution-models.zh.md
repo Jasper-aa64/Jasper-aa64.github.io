@@ -2,6 +2,8 @@
 title: "G4：球盒模型、斯特林数与整数分拆"
 date: 2026-12-01
 slug: "g4-distribution-models"
+categories: [Combinatorics]
+tags: [math, combinatorics, stirling, partition]
 description: "n 个球放进 k 个盒子，先看球和盒有没有标号，就定下了用 OGF 还是 EGF、要不要除以 k!；十二种情况的答案都落在幂、组合数、两类斯特林数、整数分拆上。斯特林数和分拆数讲递推、生成函数和一行一列怎么求。考法：钦定一个元素算贡献（CF 961G）、前缀最大值的个数是第一类斯特林数（CF 960G）、把计数化成整数分拆（CF 2125E）。"
 weight: 25
 math: true
@@ -373,4 +375,3 @@ signed main() {
 - 1.1 的四种生成函数就是 [G2](/zh/algo/g2-ogf-modeling/)（不带标号）和 [G3](/zh/algo/g3-egf-power-series/)（带标号）的建模规则用在“盒子”上；盒数不定时的 exp 是 G3 1.2。
 - 1.3 一行是一次卷积，一列要分治和求逆，一行、一列的 $c(n,k)$ 都要分治乘法，见 [G1](/zh/algo/g1-convolution-ntt/) 2.4。
 - 1.5 的 ln 再 exp 和 [G3](/zh/algo/g3-egf-power-series/) 2.5 完全背包是同一个式子。
-- [C0](/zh/algo/c0-contest-math-overview/) 3.3 的球盒模型是这一篇的提纲。

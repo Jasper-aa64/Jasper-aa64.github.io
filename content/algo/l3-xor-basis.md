@@ -2,6 +2,8 @@
 title: "L3: XOR Basis"
 date: 2026-11-02
 slug: "l3-xor-basis"
+categories: [Matrix]
+tags: [math, linear-algebra, xor-basis]
 aliases: ["/algo/l2-xor-basis/"]
 description: "XOR is addition over GF(2), so all subset XORs form a linear space, and an XOR basis is a basis of it with at most 60 numbers: insertion by highest bit, 2^r values each reached by 2^(n-r) subsets, greedy maximum, k-th smallest after reduction; prefix XORs, weighted greedy, range queries that keep the rightmost number; the maximum XOR path as a worked example; two recent contest problems: CCPC Final 2025 L counts distinct range spans, 2026 ICPC Online II A finds the smallest common space. With 8 practice problems."
 weight: 17

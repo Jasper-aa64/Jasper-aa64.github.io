@@ -2,6 +2,8 @@
 title: "G2：生成函数建模"
 date: 2026-12-01
 slug: "g2-ogf-modeling"
+categories: [Combinatorics]
+tags: [math, combinatorics, generating-function, ogf]
 description: "生成函数的心智模型：一个计数数组就是一个多项式，指数记规模、系数记方案数，互不相交的几部分拼在一起就是相乘。建模按四步走：指数记什么、拆成哪几块、每块的因子、怎么算。考法：带上界的选取写成闭式再按子集展开（CF 451E）、恰好选 k 件是 k 次方（2024 昆明 I，带宽卷积）、系数换成 max（2021 女生赛 E，max-plus 卷积）、树上生成函数和从父亲往下放（2025 EC 网络赛二 K）、按位递归返回多项式（2024 EC 网络赛二 K）。"
 weight: 23
 math: true
@@ -491,7 +493,7 @@ toc: true
 
 ## 和其他文章的连接
 
-- 2.1 生成函数展开出的就是容斥，[C0](/zh/algo/c0-contest-math-overview/) 3.4 用容斥的语言讲同一件事。
+- 2.1 生成函数展开出的就是容斥，[C0](/zh/algo/c0-contest-math-overview/) 2.3 用容斥的语言讲同一件事。
 - 2.2 的快速幂、2.4 的乘法在规模大时都要换成 [G1](/zh/algo/g1-convolution-ntt/) 的 NTT；2.3 的 max-plus 不能换。
 - 2.4 的“往下放”和普通换根 DP 一样，只是放下去的是多项式。
 - 带标号的对象（排列、有编号的点）用指数生成函数，因子求逆、开方、ln、exp 见 [G3](/zh/algo/g3-egf-power-series/)。

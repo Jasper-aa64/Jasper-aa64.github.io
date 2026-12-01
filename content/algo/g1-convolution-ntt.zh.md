@@ -2,6 +2,8 @@
 title: "G1：卷积与 NTT"
 date: 2026-12-01
 slug: "g1-convolution-ntt"
+categories: [Combinatorics]
+tags: [math, combinatorics, convolution, ntt]
 description: "卷积就是多项式乘法，NTT 当黑箱用：正变换 O(n log n)、点乘 O(n)、逆变换 O(n log n)。重点是认出题里的卷积：下标相加（SPOJ TSUM 按值计数）、下标相减（CF 528D 反转一边）、下标模 n（2025 河南 Ring Trick II 复制一遍）、一串多项式相乘（Wannafly 挑选队友，分治 NTT）。另附点值表示的另一个用法：拉格朗日插值（CF 622F）。"
 weight: 22
 math: true
@@ -506,4 +508,3 @@ vector<int> multiply(vector<int> a, vector<int> b) {
 - 1.2 的原根是 [N1](/zh/algo/n1-number-theory-facts/) 1.6 阶的特例：阶等于 $p - 1$ 的数。
 - 按位运算的卷积（$\oplus$、$\mid$、$\&$ 代替 $+$）是 FWT，见后面的 F1；[X1](/zh/algo/x1-xor-patterns/) 的按位拆是它的特例。
 - 卷积之上的建模（每个部分写成什么多项式）见 [G2](/zh/algo/g2-ogf-modeling/)；求逆、ln、exp 都是用 `multiply` 搭出来的，见 [G3](/zh/algo/g3-egf-power-series/)。
-- [C0](/zh/algo/c0-contest-math-overview/) 3.6、3.7 是这三篇的提纲。

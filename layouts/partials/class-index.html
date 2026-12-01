@@ -15,7 +15,7 @@
   {{ end }}
   {{ if eq $k "algorithms" }}
     {{ $ordered := slice }}
-    {{ range slice "combinatorics" "number-theory" "matrix" }}{{ range where $list "sub" . }}{{ $ordered = $ordered | append . }}{{ end }}{{ end }}
+    {{ range slice "problem-solving" "combinatorics" "number-theory" "matrix" }}{{ range where $list "sub" . }}{{ $ordered = $ordered | append . }}{{ end }}{{ end }}
     {{ $list = $ordered }}
   {{ end }}
   {{ $subs = merge $subs (dict $k $list) }}

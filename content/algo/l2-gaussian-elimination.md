@@ -2,6 +2,8 @@
 title: "L2: Gaussian Elimination"
 date: 2026-11-24
 slug: "l2-gaussian-elimination"
+categories: [Matrix]
+tags: [math, linear-algebra, gaussian-elimination]
 aliases: ["/algo/l3-gaussian-elimination/"]
 description: "Gaussian elimination uses row operations that keep the solution set to bring a system into reduced row echelon form, then reads off no solution, a unique solution or free variables. Over the reals pick the largest pivot (P2455 classification, P3232 expectations with cycles); modulo a prime replace division by a modular inverse (P4783 matrix inverse, determinants); mod 2 addition and subtraction are XOR and a row is a bitset (POJ 1222 Lights Out, CF 1344F colors as GF(2) vectors); incremental elimination adds one equation at a time, and an XOR basis is a special case (2024 Kunming E, interactive). With a step-by-step animation and 6 practice problems."
 weight: 16
@@ -75,7 +77,7 @@ An equation that is not linear has to be made linear first. Sphere equations, fo
 
 ### 2.2 Computing a Determinant
 
-The three row operations affect the determinant in known ways: swapping two rows flips its sign, multiplying a row by $k$ multiplies it by $k$, and adding a multiple of another row leaves it unchanged. So reduce the matrix to an upper triangle using only "add a multiple" and "swap"; the determinant is the product of the diagonal, with one sign flip per swap, in $O(n^3)$. In contests determinants mostly appear in the matrix-tree theorem (counting spanning trees) and the LGV lemma (counting non-intersecting path systems). The method is in 4.3, and code mod a prime is in [C0 section 4.6](/algo/c0-contest-math-overview/).
+The three row operations affect the determinant in known ways: swapping two rows flips its sign, multiplying a row by $k$ multiplies it by $k$, and adding a multiple of another row leaves it unchanged. So reduce the matrix to an upper triangle using only "add a multiple" and "swap"; the determinant is the product of the diagonal, with one sign flip per swap, in $O(n^3)$. In contests determinants mostly appear in the matrix-tree theorem (counting spanning trees) and the LGV lemma (counting non-intersecting path systems). The method, the mod-prime code and both theorems are in 4.3.
 
 ### 2.3 Inverting a Matrix
 
@@ -336,7 +338,37 @@ Eliminating the $n \times 2n$ matrix takes about $2 n^3$ multiplications, about 
 
 ### 4.3 Determinant: Clear Only Below, Multiply the Diagonal
 
-How the three row operations affect the determinant: swapping two rows flips the sign; multiplying a row by $k$ multiplies it by $k$; adding a multiple of another row leaves it unchanged. So use only the third operation (plus swaps) to reach an upper triangle; the determinant is the product of the diagonal, with one sign flip per swap. No need to scale pivots to 1 or to clear rows above. The mod-prime code, the matrix-tree theorem and the LGV lemma are in [C0 section 4.6](/algo/c0-contest-math-overview/). Clearing only below takes about $n^3 / 3$ multiplications, plus the inverses, $O(n^3 + n \log p)$ in total.
+How the three row operations affect the determinant: swapping two rows flips the sign; multiplying a row by $k$ multiplies it by $k$; adding a multiple of another row leaves it unchanged. So use only the third operation (plus swaps) to reach an upper triangle; the determinant is the product of the diagonal, with one sign flip per swap. No need to scale pivots to 1 or to clear rows above. Clearing only below takes about $n^3 / 3$ multiplications, plus the inverses, $O(n^3 + n \log p)$ in total.
+
+```cpp
+// uses P and qp from 4.1: determinant mod a prime P, entries in [0, P)
+ll det(vector<vector<ll>> a) {
+    int n = a.size();
+    ll res = 1;
+    for (int c = 0; c < n; c++) {
+        int p = c;
+        while (p < n && a[p][c] == 0) p++;
+        if (p == n) return 0;
+        if (p != c) {
+            swap(a[p], a[c]);
+            res = (P - res) % P;
+        }
+        res = res * a[c][c] % P;
+        ll iv = qp(a[c][c], P - 2);
+        for (int r = c + 1; r < n; r++) {
+            ll f = a[r][c] * iv % P;
+            if (f == 0) continue;
+            for (int j = c; j < n; j++) a[r][j] = (a[r][j] - f * a[c][j] % P + P) % P;
+        }
+    }
+    return res;
+}
+```
+
+In contests the determinant is mostly a counting tool: two kinds of problems that look like graph theory both have a determinant as the answer.
+
+- **Matrix-tree theorem: counting spanning trees**: for an undirected graph (multi-edges allowed) take the Laplacian $L = D - A$, where $D$ is the diagonal matrix of degrees and $A$ the adjacency matrix (multi-edges counted with multiplicity). Delete any row and the column with the same index; the determinant of what remains is the number of spanning trees. For out-trees rooted at $r$ in a directed graph, use the in-degree matrix minus the adjacency matrix and delete row $r$ and column $r$.
+- **LGV lemma: counting non-intersecting path systems**: in a DAG with sources $a_1..a_k$ and sinks $b_1..b_k$, let $e(a_i, b_j)$ be the number of paths between them. Then $\det[e(a_i, b_j)]$ is the signed sum, over pairings, of all pairwise non-intersecting path systems. On a grid where the sources and sinks are both in order, the only possible non-intersecting systems are $a_i \to b_i$, so the determinant is the count directly.
 
 ## 5. Mod 2: Addition and Subtraction Are XOR
 
@@ -723,5 +755,4 @@ Each problem lists the section it uses.
 - [L1 Linear Algebra](/algo/l1-linear-algebra/): section 3 "finding a basis is elimination", section 6 the structure of solutions (image and kernel), section 4.4 mod-2 elimination and the XOR basis as rows and columns of one matrix.
 - [L3 XOR Basis](/algo/l3-xor-basis/): insertion is the incremental Gauss of 6.1 with at most 60 columns (its appendix compares the two), and the count in 1.3 is 5.4.
 - [P1 Probability and Expectation](/algo/p1-probability-expectation/): cyclic expectations produce the systems solved here; its section 6 says when to eliminate by hand and when to run elimination, and 7.2 uses the modular template of section 4.
-- [C0 Contest Math Overview](/algo/c0-contest-math-overview/): 4.4 lists the three kinds of statements that turn into linear systems, and 4.6 has the determinant template and counting uses.
 - The template collection [Matrix #2: Gaussian Elimination](/posts/matrix-2-gaussian-elimination/): full templates for solving, determinants, inverses and rank over the reals, mod $p$ and mod 2, and the incremental version mod $p$.

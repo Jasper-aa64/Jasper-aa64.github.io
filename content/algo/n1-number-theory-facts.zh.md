@@ -2,6 +2,8 @@
 title: "N1：数论小结论"
 date: 2026-12-01
 slug: "n1-number-theory-facts"
+categories: [Number Theory]
+tags: [math, number-theory]
 description: "六条数论小结论，每条给出一个很小的上界：相邻质数离得近（CF 1474B）、10 的幂模 n 一定循环（ABC174 C）、质因子个数不超过 log n（CF 1538D）、枚举倍数是调和级数（ABC162 E）、固定右端点的区间 gcd 只有 log 种（CF 475D）、阶整除 φ(m)（POJ 3696）。每条讲为什么成立、题面上的信号和一道例题。附练习。"
 weight: 21
 math: true
@@ -11,7 +13,7 @@ toc: true
 
 - **结论给的都是上界**：下一个质数不远、余数几步之内就循环、质因子只有几十个、倍数一共只有 $V \ln V$ 个、区间 gcd 只有 $\log V$ 种、阶只能是 $\varphi(m)$ 的约数。
 - **考法是把它藏在题面里**：题目不会说“下一个质数很近”，只会让你构造一个质数、或者在 $10^9$ 范围内找最小的满足条件的数。认出该用哪条结论，做法基本就定了。
-- **这篇不重复两样东西**：exgcd、欧拉定理、线性筛、数论分块见 [C0](/zh/algo/c0-contest-math-overview/) 第 2 节，莫比乌斯反演和杜教筛单独写在后面的 N2。
+- **这篇不讲数论的基础工具**：exgcd、欧拉定理、线性筛、数论分块、莫比乌斯反演和杜教筛，以后整理成 N2。
 
 <style>.chroma .line.hl{background:rgba(56,139,253,.15)}</style>
 
@@ -636,7 +638,7 @@ toc: true
 
 ## 和其他文章的连接
 
-- 1.2 和 1.6 的 $10^k \equiv 1$ 依赖欧拉定理，见 [C0](/zh/algo/c0-contest-math-overview/) 2.3；1.6 是 C0 2.9 表里“原根、BSGS”的前置概念。
-- 1.4 从大到小减倍数，就是莫比乌斯反演在值域上的直接写法，N2 会把它写成 $\mu$ 的公式；C0 2.7 的 gcd 求和也能用它做。
+- 1.2 和 1.6 的 $10^k \equiv 1$ 依赖欧拉定理 $a^{\varphi(m)} \equiv 1$；1.6 的阶也是 NTT 用的原根的前置概念，见 [G1](/zh/algo/g1-convolution-ntt/) 1.2。
+- 1.4 从大到小减倍数，就是莫比乌斯反演在值域上的直接写法，N2 会把它写成 $\mu$ 的公式；[C0](/zh/algo/c0-contest-math-overview/) 2.6 的 gcd 求和也能用它做。
 - 1.5 区间 gcd 的单调性和 [A1](/zh/algo/a1-complexity-binary-search-two-pointers-prefix-sums/) 的双指针、二分是一类：量随区间伸长单调变化，就能移动端点。
 - 1.5 里按位与、按位或只有 $\log V$ 种值，和 [X1](/zh/algo/x1-xor-patterns/) 1.2 的按位独立是同一个原因：每一位最多变一次。
