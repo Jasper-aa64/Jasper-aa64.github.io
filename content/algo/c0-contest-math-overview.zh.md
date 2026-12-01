@@ -317,6 +317,8 @@ min-max 反演是同一类想法用在最大最小值上：$\max(S) = \sum_{\var
 
 ### 3.6 生成函数：把“每类选几个”变成多项式乘法
 
+建模方法和例题见 [G2 生成函数建模](/zh/algo/g2-ogf-modeling/)，带标号的指数生成函数见 [G3](/zh/algo/g3-egf-power-series/)。
+
 普通生成函数（OGF）把数列 $a_0, a_1, \dots$ 写成 $\sum a_n x^n$。它的用处是：有若干类物品，第 $i$ 类可以选的个数在集合 $A_i$ 里，问总共选 $n$ 个的方案数，答案就是 $\prod_i \big( \sum_{a \in A_i} x^a \big)$ 里 $x^n$ 的系数，因为展开乘积时从每个括号里挑一项，指数相加正好是总个数。常用的封闭形式：
 
 $$\frac{1}{1-x} = \sum_{n \ge 0} x^n, \qquad \frac{1}{(1-x)^k} = \sum_{n \ge 0} \binom{n+k-1}{k-1} x^n, \qquad 1 + x + \dots + x^c = \frac{1 - x^{c+1}}{1-x}$$
@@ -326,6 +328,8 @@ $$\frac{1}{1-x} = \sum_{n \ge 0} x^n, \qquad \frac{1}{(1-x)^k} = \sum_{n \ge 0} 
 指数生成函数（EGF）写成 $\sum a_n \frac{x^n}{n!}$，用于有标号的对象。两个 EGF 相乘，系数是 $\sum_i \binom{n}{i} a_i b_{n-i}$，多出来的 $\binom{n}{i}$ 正是“$n$ 个标号里哪 $i$ 个分给第一部分”。所以 $e^x$ 是“一个集合”，$\frac{(e^x - 1)^k}{k!}$ 是分成 $k$ 个非空无序集合，系数就是 $S(n,k)$；错排的 EGF 是 $\frac{e^{-x}}{1-x}$。**拼接两个对象时，要决定标号怎么分给两边就用 EGF，不用决定就用 OGF。** 生成函数本身只是记账方式，项数一多就要用 3.7 的 NTT 去乘。
 
 ### 3.7 卷积与多项式：NTT 是生成函数的计算器
+
+怎么认出卷积见 [G1 卷积与 NTT](/zh/algo/g1-convolution-ntt/)，求逆、ln、exp 的用法见 [G3](/zh/algo/g3-egf-power-series/)。
 
 $c_k = \sum_{i+j=k} a_i b_j$ 就是两个多项式相乘，直接算 $O(n^2)$，FFT 和 NTT 做到 $O(n \log n)$。NTT 在模 998244353 下做，原根是 3，没有浮点误差，比赛里优先用它。在乘法之上还有一套多项式板子：求逆、对数、指数、开根，都是用牛顿迭代套在乘法上，$O(n \log n)$；分治 NTT 处理 $f_n = \sum_{i=0}^{n-1} f_i g_{n-i}$ 这种自己卷自己的递推，$O(n \log^2 n)$。
 
