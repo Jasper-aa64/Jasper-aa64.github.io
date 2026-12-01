@@ -19,8 +19,6 @@ This post is only about method: what to look at first, how to derive a formula, 
 
 ## 1. What to Look at First
 
-> The essence of the constraints: they almost fix the allowed complexity, and the complexity narrows the method down to one or two families.
-
 ### 1.1 The Constraints Fix the Complexity
 
 **C++ does about $10^8$ simple operations per second; work backwards from the bounds to a complexity, then from the complexity to a method.**
@@ -80,7 +78,7 @@ This post is only about method: what to look at first, how to derive a formula, 
 
 ## 2. Five Moves for Deriving a Formula
 
-> The essence of deriving formulas: almost every derivation is a combination of five moves: change what you enumerate, swap the order of summation, rewrite a condition so it expands, count contributions, trade "exactly" for "at least". When stuck, trying the five one by one beats staring at the formula.
+Almost every derivation is a combination of the five moves below. When stuck, trying them one by one beats staring at the formula.
 
 ### 2.1 Change What You Enumerate
 
@@ -171,8 +169,6 @@ Compute $\sum_{i=1}^{n} \sum_{j=1}^{m} \gcd(i, j)$ for $n, m$ up to $10^7$ and m
 3. **The two routes meet**: the same formula, so the derivation is very likely right. What remains is a prefix sum of $\varphi$ (linear sieve) and divisor blocks, $O(\sqrt n)$ per query.
 
 ## 3. How to Check a Derivation
-
-> The essence of checking: the formula must agree with hand calculation and the printed table on small inputs; in contests the errors are mostly edges and signs, not ideas.
 
 1. **Plug in small inputs by hand**: like every example in section 2, take $n = 2, 3$, list every object, and compare with the formula.
 2. **Look at the edges separately**: $n = 1$, $k = 0$, the empty set, all-equal input, a modulus smaller than $n$. **Formulas often need a special case at the edge**; Items in [G2](/algo/g2-ogf-modeling/) and CF 2125E in [G4](/algo/g4-distribution-models/) both special-case $n = 1$.

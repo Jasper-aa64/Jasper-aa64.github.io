@@ -20,8 +20,6 @@ $$c_k = \sum_{i + j = k} a_i \, b_j .$$
 
 ## 1. Convolution and NTT
 
-> The essence of convolution: two independent parts put together, sizes add and counts multiply; written as polynomials, that is multiplication.
-
 ### 1.1 Convolution Is Polynomial Multiplication
 
 **Coefficients are counts and exponents are sizes; multiplying two polynomials adds the exponents and multiplies the coefficients of every pair of terms, which is exactly the count for "size $i$ on the left, size $j$ on the right, size $i + j$ together".**
@@ -213,7 +211,7 @@ vector<int> multiply(vector<int> a, vector<int> b) {
 
 ## 2. Recognising a Convolution
 
-> The essence of recognising a convolution: rewrite the double sum so that "the sum of two indices is fixed"; when that fails, think of reversing, duplicating, or divide and conquer.
+Recognising a convolution means rewriting the double sum so that "the sum of two indices is fixed"; when that fails, think of reversing, duplicating, or divide and conquer.
 
 ### 2.1 Indices That Add: Counting by Value, SPOJ TSUM
 

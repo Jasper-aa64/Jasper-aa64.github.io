@@ -19,8 +19,6 @@ This post first separates the models, then covers recurrences, generating functi
 
 ## 1. The Balls-and-Boxes Model and Its Numbers
 
-> The essence of distribution problems: whether the balls and the boxes are labelled fixes the type of generating function; labelled boxes give a $k$-th power, unlabelled boxes divide by $k!$, and an unrestricted number of boxes is exp or $\dfrac{1}{1 - \cdot}$.
-
 ### 1.1 First Decide Whether Balls and Boxes Are Labelled
 
 **A box holding $i$ balls has $f_i$ possible forms; with labelled balls one box has EGF $E(x) = \sum f_i \dfrac{x^i}{i!}$, with unlabelled balls OGF $F(x) = \sum f_i x^i$.**
