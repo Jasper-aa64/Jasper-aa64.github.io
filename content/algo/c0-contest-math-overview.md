@@ -232,10 +232,13 @@ When "exactly" is hard to count, count an easier relaxed quantity and invert bac
 #### Inclusion–exclusion: subsets
 
 - **Order**: set inclusion, with $\mu(T, S) = (-1)^{|S| - |T|}$.
-- **Inversion formula**: $|A_1 \cup \cdots \cup A_n| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$.
-  - **Symbolic form (none holds)**: $N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$.
-  - **Symbolic form (at least one holds, i.e. the union)**: $N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_n)\big) = N(1) - N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$.
-  - **Symbolic form ($A_1, \dots, A_x$ must hold, none of the rest holds)**: $N\big(A_1 \cdots A_x (1-A_{x+1}) \cdots (1-A_{x+n})\big) = \sum_{i=0}^{n} (-1)^i \sum_{x < j_1 < \cdots < j_i \le x+n} N(A_1 \cdots A_x A_{j_1} \cdots A_{j_i})$.
+- **Inversion formula**: three cases depending on what is counted. Each is written first with sets, with the matching symbolic form below it. In the set form $U$ is the whole set, and $\bigcap_{i \in T} A_i = U$ for $T = \varnothing$. $|\bigcap_{i \in T} A_i|$ is the $N(A_{j_1} \cdots A_{j_i})$ of the symbolic form.
+  - **None holds**: $|U \setminus (A_1 \cup \cdots \cup A_n)| = \sum_{T \subseteq \{1, \dots, n\}} (-1)^{|T|} |\bigcap_{i \in T} A_i|$, where the $T = \varnothing$ term is $|U|$.
+    - **Symbolic form**: $N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$.
+  - **At least one holds, i.e. the union**: $|A_1 \cup \cdots \cup A_n| = \sum_{\varnothing \ne T \subseteq \{1, \dots, n\}} (-1)^{|T|+1} |\bigcap_{i \in T} A_i|$.
+    - **Symbolic form**: $N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_n)\big) = N(1) - N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$.
+  - **$A_1, \dots, A_x$ must hold and none of $A_{x+1}, \dots, A_{x+n}$ holds**: $|(A_1 \cap \cdots \cap A_x) \setminus (A_{x+1} \cup \cdots \cup A_{x+n})| = \sum_{T \subseteq \{x+1, \dots, x+n\}} (-1)^{|T|} |A_1 \cap \cdots \cap A_x \cap \bigcap_{i \in T} A_i|$.
+    - **Symbolic form**: $N\big(A_1 \cdots A_x (1-A_{x+1}) \cdots (1-A_{x+n})\big) = \sum_{i=0}^{n} (-1)^i \sum_{x < j_1 < \cdots < j_i \le x+n} N(A_1 \cdots A_x A_{j_1} \cdots A_{j_i})$.
 - **When to use it**: the union is hard and the intersections are easy. "No bad thing at all" is everything minus the union; see the derangements in 2.3.
 
 #### Binomial inversion: subsets, depending only on size
