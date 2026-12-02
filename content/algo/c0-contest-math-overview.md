@@ -160,7 +160,9 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 
 ### 2.4 Count Contributions
 
-**When the answer is "the sum of some quantity over all objects" and that quantity is a sum over parts, flip it: for each part, count how many objects it appears in.**
+> When the answer is "the sum of some quantity over all objects" and that quantity is a sum over parts, flip it: for each part, count how many objects it appears in.
+>
+> The essence of counting contributions: swap the sum over (object, part) pairs; the objects are too many to count one by one, but how many objects each part appears in is easy to count.
 
 1. **When to use it**
    - **The objects are intervals, subsets or paths, and the quantity is a sum of elements**: there are too many objects, but each element's number of appearances is easy to count.
