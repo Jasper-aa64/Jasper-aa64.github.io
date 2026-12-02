@@ -94,10 +94,11 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 
 ### 2.2 Swap the Order of Summation
 
-**When the inner sum's condition depends on the outer variable, swap the two; the inner sum often becomes a number you can write down.**
+**When the inner sum of a double sum cannot be evaluated, swap the two; the inner sum often becomes a number you can write down, or takes exactly the shape of some identity.** This holds for number theory and binomial sums alike: once you have a double sum, ask whether the other order is easier.
 
 1. **When to use it**
    - **The inner sum runs over "all $d$ with $d \mid i$"**: swapped, it becomes "for each $d$, how many $i$ satisfy the condition", which is usually some $\lfloor n/d \rfloor$.
+   - **In a binomial sum, the problem's condition sits on only one index**: put the constrained index outside to filter, and the free one inside; only then can the inner sum collapse by an identity such as Vandermonde's convolution.
 2. **Example: $\sum_{i=1}^{n} d(i)$, where $d(i)$ is the number of divisors of $i$**
    - **Write it as a double sum and swap**:
 
@@ -105,6 +106,9 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 
      - **Check with $n = 4$**: $d(1..4) = 1, 2, 2, 3$, summing to 8; $\lfloor 4/d \rfloor = 4, 2, 1, 1$, also 8.
    - **The next step**: $\lfloor n/d \rfloor$ takes only $O(\sqrt n)$ distinct values, so summing block by block handles $n$ up to $10^{12}$. This step very often follows a swap.
+3. **Example: the odd-length part of 2.7**
+   - **Following the statement gives the wrong order**: fix the length $2i + 1$ first, then look for the middle position $k$, giving $\sum_i \sum_{k : a_k = x} \binom{k-1}{i} \binom{n-k}{i}$. The inner sum over $k$ is filtered by $a_k = x$, so no identity applies and the derivation stalls here.
+   - **After swapping**: $\sum_{k : a_k = x} \sum_i \binom{k-1}{i} \binom{n-k}{i}$, and the inner sum over $i$ is exactly Vandermonde's convolution, equal to $\binom{n-1}{k-1}$; the derivation is in 2.7.
 
 ### 2.3 Rewrite a Condition So It Expands
 
@@ -181,7 +185,7 @@ Compute $\sum_{i=1}^{n} \sum_{j=1}^{m} \gcd(i, j)$ for $n, m$ up to $10^7$ and m
 2. **Idea**
    - **Sort first**: the median depends only on which values are chosen. Sort $a$ into $a_1 \le \cdots \le a_n$, breaking ties by original index; each index set maps to exactly one set of sorted positions, so we count position sets in the sorted array.
    - **Change what you enumerate (2.1)**: there are $2^n$ subsets, but only $n$ possible middle positions, or one pair of them for even length.
-   - **Odd length $2i + 1$, middle at position $k$, with $a_k = x$**: choose $i$ of the $k - 1$ positions on the left and $i$ of the $n - k$ on the right,
+   - **Odd length $2i + 1$, middle at position $k$, with $a_k = x$**: by 2.2, the constrained $k$ goes outside and the length $i$ inside. Choose $i$ of the $k - 1$ positions on the left and $i$ of the $n - k$ on the right,
 
      $$\sum_i \binom{k-1}{i} \binom{n-k}{i} = \sum_i \binom{k-1}{i} \binom{n-k}{n-k-i} = \binom{n-1}{n-k} = \binom{n-1}{k-1}.$$
 
