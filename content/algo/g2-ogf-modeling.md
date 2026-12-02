@@ -111,7 +111,7 @@ Two more variations:
 
    3. **Expand $A(x)$ over subsets**: each bracket contributes 1 or $-x^{f_i+1}$, so $A(x) = \sum_{T} (-1)^{|T|} x^{\sum_{i \in T} (f_i + 1)}$, at most $2^n$ terms.
    4. **Read the coefficient**: $[x^s] F = \sum_T (-1)^{|T|} \binom{s - \sum_{i \in T}(f_i+1) + n - 1}{n - 1}$, with the binomial 0 when the top is too small. This is exactly inclusion–exclusion, "ignore the bounds, then subtract those exceeding them", derived by the generating function.
-      - **Symbolic form**: $N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$, with $A_i$ meaning the $i$-th exceeds its bound.
+      - **Symbolic form (none holds)**: $N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$, with $A_i$ meaning the $i$-th exceeds its bound.
    5. **A binomial with a huge top**: $\binom{X}{r} = \dfrac{X (X - 1) \cdots (X - r + 1)}{r!}$ with $r = n - 1 \le 19$: multiply $r$ terms and the inverse of $r!$.
 
    ```cpp

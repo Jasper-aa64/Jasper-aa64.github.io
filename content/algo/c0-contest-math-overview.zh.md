@@ -143,7 +143,7 @@ tocEnd: 4
    - **$[\gcd(i, j) = 1] = \sum_{d \mid \gcd(i,j)} \mu(d)$**：莫比乌斯函数的性质，$\gcd = 1$ 时和为 1，否则为 0。
      - **怎么抵消**：$\mu$ 只取 $1, -1, 0$。$\gcd = 6$ 时 $d = 1, 2, 3, 6$ 对应 $1, -1, -1, 1$，和为 0；$\gcd = 1$ 时只有 $\mu(1) = 1$。
    - **“至少一个坏条件成立”用容斥展开**：$|A_1 \cup \cdots \cup A_k| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$，交集往往好数。
-     - **符号形式**：$N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_k)\big) = \sum_{i=1}^{k} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le k} N(A_{j_1} A_{j_2} \cdots A_{j_i})$，记号见第 2 点。
+     - **符号形式（至少满足一个）**：$N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_k)\big) = N(1) - N\big((1-A_1)(1-A_2)\cdots(1-A_k)\big) = \sum_{i=1}^{k} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le k} N(A_{j_1} A_{j_2} \cdots A_{j_i})$，记号见第 2 点。
      - **怎么抵消**：恰好落在 $t$ 个坏集合里的元素，在大小为 $r$ 的 $S$ 里被数 $\binom{t}{r}$ 次，带符号合计 $\sum_{r \ge 1} (-1)^{r+1} \binom{t}{r} = 1$，正好数一次。比如 $t = 3$：$3 - 3 + 1 = 1$。
 2. **容斥的符号形式**
    - **记号**：把条件 $A_i$ 当成可以相乘、相减的符号，$N(\cdot)$ 数满足它的元素个数。
@@ -151,12 +151,20 @@ tocEnd: 4
      - **$N(1 - A_i)$**：不满足 $A_i$ 的元素个数。
      - **$N(A_{i_1} A_{i_2} \cdots A_{i_k})$**：同时满足 $A_{i_1}, \dots, A_{i_k}$ 的元素个数。
      - **$N(a \pm b) = N(a) \pm N(b)$**：$N$ 对加减可以拆开。
-   - **展开式**：把括号乘开，再用上面最后一条逐项拆开，
+   - **展开式**：把括号乘开，再用上面最后一条逐项拆开。按要数的是什么分三种，都是第 1 点的求和式，只是把 $|A_{j_1} \cap \cdots \cap A_{j_i}|$ 记成 $N(A_{j_1} \cdots A_{j_i})$。
+     - **一个都不满足**：$i = 0$ 那项是 $N(1)$，即全部，
 
-     $$N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i}).$$
+       $$N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i}).$$
 
-     这就是第 1 点的求和式，只是把 $|A_{j_1} \cap \cdots \cap A_{j_i}|$ 记成 $N(A_{j_1} \cdots A_{j_i})$。
-   - **例子：$1$ 到 $n$ 中既不是 2 的倍数、也不是 3 的倍数，但是 5 的倍数的数**：$A_1$、$A_2$、$A_3$ 分别是“是 2、3、5 的倍数”。要满足的条件直接乘上，不写成 $1 - A$：
+     - **至少满足一个，也就是并集 $|A_1 \cup \cdots \cup A_n|$**：全部减去一个都不满足的。上一条的 $i = 0$ 项 $N(1)$ 被减掉，所以从 $i = 1$ 起，每项符号翻过来，
+
+       $$N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_n)\big) = N(1) - N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i}).$$
+
+     - **先要求满足 $A_1, \dots, A_x$，其余 $A_{x+1}, \dots, A_{x+n}$ 一个都不满足**：要满足的条件直接乘在前面，每一项都带上它们，
+
+       $$N\big(A_1 \cdots A_x (1-A_{x+1}) \cdots (1-A_{x+n})\big) = \sum_{i=0}^{n} (-1)^i \sum_{x < j_1 < \cdots < j_i \le x+n} N(A_1 \cdots A_x A_{j_1} \cdots A_{j_i}).$$
+
+   - **例子：$1$ 到 $n$ 中既不是 2 的倍数、也不是 3 的倍数，但是 5 的倍数的数**：$A_1$、$A_2$、$A_3$ 分别是“是 2、3、5 的倍数”。用的是上面第三种，要满足的 $A_3$ 直接乘上，不写成 $1 - A$：
 
      $$\begin{aligned} N\big((1-A_1)(1-A_2)A_3\big) &= N(A_3 - A_1A_3 - A_2A_3 + A_1A_2A_3) \\ &= N(A_3) - N(A_1A_3) - N(A_2A_3) + N(A_1A_2A_3) \\ &= \lfloor n/5 \rfloor - \lfloor n/10 \rfloor - \lfloor n/15 \rfloor + \lfloor n/30 \rfloor. \end{aligned}$$
 
@@ -170,12 +178,12 @@ tocEnd: 4
      - **核对 $n = 3$**：9 个数对里只有 $(2, 2)$、$(3, 3)$ 不互质，共 7 个；公式 $9 - 1 - 1 + 0 = 7$（$\mu(1) = 1$，$\mu(2) = \mu(3) = -1$）。
 4. **例子：错排，$1..n$ 的排列中没有一个数在原位的个数**
    - **坏条件**：$A_i$ 是“$i$ 在第 $i$ 位”。要数的是一个坏的都没有，即全部减去 $|A_1 \cup \cdots \cup A_n|$，容斥展开后是 $\sum_{S} (-1)^{|S|} |\bigcap_{i \in S} A_i|$，$S = \varnothing$ 那项就是全部 $n!$。
-     - **符号形式**：$N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$。
+     - **符号形式（一个都不满足）**：$N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$。
    - **交集好数**：钦定 $S$ 里的数都在原位，其余随便排，有 $(n - |S|)!$ 种，只和 $|S|$ 有关。按 $|S| = k$ 合并（2.1）：
 
      $$D_n = \sum_{k=0}^{n} (-1)^k \binom{n}{k} (n-k)!.$$
 
-     - **符号形式**：$N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{k=0}^{n} (-1)^k \binom{n}{k} N(A_1 A_2 \cdots A_k)$，$N(A_1 \cdots A_k) = (n-k)!$。
+     - **符号形式（一个都不满足）**：$N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{k=0}^{n} (-1)^k \binom{n}{k} N(A_1 A_2 \cdots A_k)$，$N(A_1 \cdots A_k) = (n-k)!$。
      - **核对 $n = 3$**：$6 - 3 \cdot 2 + 3 \cdot 1 - 1 = 2$，正是 $231$ 和 $312$。
 
 ### 2.4 贡献法
@@ -225,7 +233,7 @@ tocEnd: 4
 
 - **偏序**：集合的包含关系，$\mu(T, S) = (-1)^{|S| - |T|}$。
 - **反演式**：$|A_1 \cup \cdots \cup A_n| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$。
-  - **符号形式**：$N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$。
+  - **符号形式（至少满足一个）**：$N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_n)\big) = N(1) - N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$。
 - **什么时候用**：并集难数、交集好数。“一个坏的都没有”就是全部减去并集，例子见 2.3 的错排。
 
 #### 二项式反演：子集关系，只依赖大小

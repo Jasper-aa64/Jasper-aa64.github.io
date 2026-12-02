@@ -143,7 +143,7 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
    - **$[\gcd(i, j) = 1] = \sum_{d \mid \gcd(i,j)} \mu(d)$**: a property of the Möbius function, the sum is 1 when the gcd is 1 and 0 otherwise.
      - **How it cancels**: $\mu$ takes only $1, -1, 0$. For $\gcd = 6$, $d = 1, 2, 3, 6$ give $1, -1, -1, 1$, summing to 0; for $\gcd = 1$ there is only $\mu(1) = 1$.
    - **"At least one bad condition holds" expands by inclusion–exclusion**: $|A_1 \cup \cdots \cup A_k| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$, and intersections are usually easy to count.
-     - **Symbolic form**: $N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_k)\big) = \sum_{i=1}^{k} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le k} N(A_{j_1} A_{j_2} \cdots A_{j_i})$, notation in point 2.
+     - **Symbolic form (at least one holds)**: $N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_k)\big) = N(1) - N\big((1-A_1)(1-A_2)\cdots(1-A_k)\big) = \sum_{i=1}^{k} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le k} N(A_{j_1} A_{j_2} \cdots A_{j_i})$, notation in point 2.
      - **How it cancels**: an element in exactly $t$ bad sets is counted $\binom{t}{r}$ times among the $S$ of size $r$, so with signs it is counted $\sum_{r \ge 1} (-1)^{r+1} \binom{t}{r} = 1$ time, exactly once. For $t = 3$: $3 - 3 + 1 = 1$.
 2. **The symbolic form of inclusion–exclusion**
    - **Notation**: treat each condition $A_i$ as a symbol that can be multiplied and subtracted, and let $N(\cdot)$ count the elements satisfying it.
@@ -151,12 +151,20 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
      - **$N(1 - A_i)$**: the number of elements not satisfying $A_i$.
      - **$N(A_{i_1} A_{i_2} \cdots A_{i_k})$**: the number of elements satisfying all of $A_{i_1}, \dots, A_{i_k}$.
      - **$N(a \pm b) = N(a) \pm N(b)$**: $N$ splits over addition and subtraction.
-   - **Expansion**: multiply out the brackets, then split term by term with the last rule,
+   - **Expansion**: multiply out the brackets, then split term by term with the last rule. There are three cases depending on what is counted, each the sum of point 1 with $|A_{j_1} \cap \cdots \cap A_{j_i}|$ written as $N(A_{j_1} \cdots A_{j_i})$.
+     - **None is satisfied**: the $i = 0$ term is $N(1)$, everything,
 
-     $$N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i}).$$
+       $$N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i}).$$
 
-     This is the sum of point 1, with $|A_{j_1} \cap \cdots \cap A_{j_i}|$ written as $N(A_{j_1} \cdots A_{j_i})$.
-   - **Example: numbers from $1$ to $n$ that are multiples of neither 2 nor 3 but are multiples of 5**: $A_1$, $A_2$, $A_3$ are "is a multiple of 2, 3, 5". A condition that must hold is multiplied in directly, not written as $1 - A$:
+     - **At least one is satisfied, i.e. the union $|A_1 \cup \cdots \cup A_n|$**: everything minus those satisfying none. The $i = 0$ term $N(1)$ of the previous line cancels, so the sum starts at $i = 1$ with every sign flipped,
+
+       $$N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_n)\big) = N(1) - N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i}).$$
+
+     - **$A_1, \dots, A_x$ must hold and none of $A_{x+1}, \dots, A_{x+n}$ holds**: the required conditions are multiplied in front and carried into every term,
+
+       $$N\big(A_1 \cdots A_x (1-A_{x+1}) \cdots (1-A_{x+n})\big) = \sum_{i=0}^{n} (-1)^i \sum_{x < j_1 < \cdots < j_i \le x+n} N(A_1 \cdots A_x A_{j_1} \cdots A_{j_i}).$$
+
+   - **Example: numbers from $1$ to $n$ that are multiples of neither 2 nor 3 but are multiples of 5**: $A_1$, $A_2$, $A_3$ are "is a multiple of 2, 3, 5". This is the third case: $A_3$, which must hold, is multiplied in directly, not written as $1 - A$:
 
      $$\begin{aligned} N\big((1-A_1)(1-A_2)A_3\big) &= N(A_3 - A_1A_3 - A_2A_3 + A_1A_2A_3) \\ &= N(A_3) - N(A_1A_3) - N(A_2A_3) + N(A_1A_2A_3) \\ &= \lfloor n/5 \rfloor - \lfloor n/10 \rfloor - \lfloor n/15 \rfloor + \lfloor n/30 \rfloor. \end{aligned}$$
 
@@ -170,12 +178,12 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
      - **Check with $n = 3$**: of the 9 pairs only $(2, 2)$ and $(3, 3)$ are not coprime, leaving 7; the formula gives $9 - 1 - 1 + 0 = 7$ ($\mu(1) = 1$, $\mu(2) = \mu(3) = -1$).
 4. **Example: derangements, the permutations of $1..n$ with no number in its own place**
    - **Bad events**: $A_i$ is "$i$ sits in position $i$". We want no bad event at all, that is everything minus $|A_1 \cup \cdots \cup A_n|$; expanded by inclusion–exclusion this is $\sum_{S} (-1)^{|S|} |\bigcap_{i \in S} A_i|$, where the $S = \varnothing$ term is the full $n!$.
-     - **Symbolic form**: $N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$.
+     - **Symbolic form (none holds)**: $N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$.
    - **Intersections are easy to count**: force every number in $S$ into its own place and arrange the rest freely, $(n - |S|)!$ ways, depending only on $|S|$. Grouping by $|S| = k$ (2.1):
 
      $$D_n = \sum_{k=0}^{n} (-1)^k \binom{n}{k} (n-k)!.$$
 
-     - **Symbolic form**: $N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{k=0}^{n} (-1)^k \binom{n}{k} N(A_1 A_2 \cdots A_k)$, with $N(A_1 \cdots A_k) = (n-k)!$.
+     - **Symbolic form (none holds)**: $N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{k=0}^{n} (-1)^k \binom{n}{k} N(A_1 A_2 \cdots A_k)$, with $N(A_1 \cdots A_k) = (n-k)!$.
      - **Check with $n = 3$**: $6 - 3 \cdot 2 + 3 \cdot 1 - 1 = 2$, which are exactly $231$ and $312$.
 
 ### 2.4 Count Contributions
@@ -225,7 +233,7 @@ When "exactly" is hard to count, count an easier relaxed quantity and invert bac
 
 - **Order**: set inclusion, with $\mu(T, S) = (-1)^{|S| - |T|}$.
 - **Inversion formula**: $|A_1 \cup \cdots \cup A_n| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$.
-  - **Symbolic form**: $N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$.
+  - **Symbolic form (at least one holds)**: $N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_n)\big) = N(1) - N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$.
 - **When to use it**: the union is hard and the intersections are easy. "No bad thing at all" is everything minus the union; see the derangements in 2.3.
 
 #### Binomial inversion: subsets, depending only on size
