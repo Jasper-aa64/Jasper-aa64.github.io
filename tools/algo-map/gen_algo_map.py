@@ -381,11 +381,11 @@ C = [
      ('FWT · SOS', ['AND / OR / XOR convolutions'],
       ['Convolutions where indices combine by a bitwise operation use FWT; sums over all subsets (high-dimensional prefix sums) use SOS DP in O(n·2^n).'])),
     # lane 2: linear algebra
-    ('c_mpow', 2, 0, 0, 'data', [M1], ('矩阵乘法 · 快速幂', ['O(k³ log n) 算线性递推'],
+    ('c_mpow', 2, 0, 0, 'data', [], ('矩阵乘法 · 快速幂', ['O(k³ log n) 算线性递推'],
                                      ['n 到 1e18、每一项只依赖前 k 项的递推（斐波那契、只看前几项的计数 DP），写成 k × k 矩阵做快速幂。']),
      ('Matrix fast power', ['Recurrences in O(k³ log n)'],
       ['A recurrence where each term depends on the previous k (Fibonacci, counting DPs with a short memory) becomes a k × k matrix raised to the n-th power, for n up to 1e18.'])),
-    ('c_semi', 2, 0, 1, 'data', [M1], ('DP 半环', ['(min, +) 矩阵：恰好走 k 步'],
+    ('c_semi', 2, 0, 1, 'data', [], ('DP 半环', ['(min, +) 矩阵：恰好走 k 步'],
                                      ['把乘法换成加法、加法换成取 min，矩阵快速幂就能算“恰好走 k 步的最短路”；布尔矩阵算可达性。']),
      ('DP semirings', ['(min, +): exactly k steps'],
       ['Swap multiplication for addition and addition for min, and matrix power computes shortest walks of exactly k steps; boolean matrices give reachability.'])),
@@ -403,7 +403,7 @@ C = [
                                    ['生成树个数 = 拉普拉斯矩阵去掉一行一列后的行列式；LGV 引理把不相交路径组的计数变成一个行列式。']),
      ('Matrix-tree · LGV', ['Spanning trees; disjoint paths'],
       ['The number of spanning trees is a cofactor of the Laplacian; the LGV lemma turns counting non-intersecting path systems into a determinant.'])),
-    ('c_bm', 2, 1, 0, 'sync', [M1], ('BM · 特征多项式', ['从前几项求递推；Kitamasa'],
+    ('c_bm', 2, 1, 0, 'sync', [], ('BM · 特征多项式', ['从前几项求递推；Kitamasa'],
                                     ['不知道递推式时用 Berlekamp-Massey 从前 2k 项求出来；k 大时用特征多项式（Kitamasa）把 O(k³ log n) 降到 O(k² log n)，再配 NTT 更快。']),
      ('BM · Kitamasa', ['Recover the recurrence'],
       ['When the recurrence is unknown, Berlekamp-Massey recovers it from the first 2k terms; for large k, the characteristic polynomial (Kitamasa) cuts O(k³ log n) to O(k² log n), and NTT goes further.'])),
@@ -421,6 +421,8 @@ for nid, lane, col, row, cls, tags, zh, en in C:
 
 algo_post('c_gauss', 'L2', 'l2-gaussian-elimination', 1)
 algo_post('c_basis', 'L3', 'l3-xor-basis', 1)
+for nid in ('c_mpow', 'c_semi', 'c_bm', 'c_mprob'):
+    algo_post(nid, 'L4', 'l4-matrix-power', 1)
 algo_post('c_prob', 'P1', 'p1-probability-expectation', 1)
 algo_post('c_cnt', 'K1', 'k1-binomial-coefficients', 1)
 for nid in ('c_pow', 'c_inv', 'c_ntfact'):

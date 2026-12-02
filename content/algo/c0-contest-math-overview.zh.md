@@ -16,7 +16,7 @@ tocEnd: 4
 - **看不出该用哪个工具**：定理都背过，题面上却没写“请用莫比乌斯反演”。
 - **知道工具，推不到能写代码的那一步**：式子写了半页，复杂度还是 $O(n^2)$。
 
-这篇只讲做题的方法：拿到题先看什么、式子怎么推、推完怎么查、卡住了怎么办。具体的知识点在各专题里：数论 trick [N1](/zh/algo/n1-number-theory-facts/)，同余和逆元 [N2](/zh/algo/n2-congruences-inverses-crt/)，莫比乌斯反演 [N3](/zh/algo/n3-mobius-inversion/)，杜教筛和大数分解 [N4](/zh/algo/n4-large-n-sieves/)，组合数 [K1](/zh/algo/k1-binomial-coefficients/)，卷积和生成函数 [G1](/zh/algo/g1-convolution-ntt/)–[G4](/zh/algo/g4-distribution-models/)，位运算卷积 [F1](/zh/algo/f1-fwt-sos/)，线性代数 [L1](/zh/algo/l1-linear-algebra/)–[L3](/zh/algo/l3-xor-basis/)，概率期望 [P1](/zh/algo/p1-probability-expectation/)，不变量 [I1](/zh/algo/i1-invariants-construction/)，异或 [X1](/zh/algo/x1-xor-patterns/)。
+这篇只讲做题的方法：拿到题先看什么、式子怎么推、推完怎么查、卡住了怎么办。具体的知识点在各专题里：数论 trick [N1](/zh/algo/n1-number-theory-facts/)，同余和逆元 [N2](/zh/algo/n2-congruences-inverses-crt/)，莫比乌斯反演 [N3](/zh/algo/n3-mobius-inversion/)，杜教筛和大数分解 [N4](/zh/algo/n4-large-n-sieves/)，组合数 [K1](/zh/algo/k1-binomial-coefficients/)，卷积和生成函数 [G1](/zh/algo/g1-convolution-ntt/)–[G4](/zh/algo/g4-distribution-models/)，位运算卷积 [F1](/zh/algo/f1-fwt-sos/)，线性代数 [L1](/zh/algo/l1-linear-algebra/)–[L5](/zh/algo/l5-linear-programming-simplex/)，概率期望 [P1](/zh/algo/p1-probability-expectation/)，不变量 [I1](/zh/algo/i1-invariants-construction/)，异或 [X1](/zh/algo/x1-xor-patterns/)。
 
 ## 1. 拿到题先看什么
 

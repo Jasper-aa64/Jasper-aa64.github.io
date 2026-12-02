@@ -5,7 +5,7 @@ slug: "l2-gaussian-elimination"
 categories: [Matrix]
 tags: [math, linear-algebra, gaussian-elimination]
 aliases: ["/algo/l3-gaussian-elimination/"]
-description: "高斯消元用不改变解集的行变换把方程组化成简化行阶梯形，再读出无解、唯一解或自由元。实数下选绝对值最大的主元（P2455 分类、P3232 期望有环）；模质数下除法换成乘逆元（P4783 矩阵求逆、行列式）；模 2 下加减都是异或，一行存成 bitset（POJ 1222 开关灯、CF 1344F 颜色看成 GF(2) 向量）；增量高斯一条一条加方程，线性基是它的特例（2024 昆明 E 交互题）。附分步动画和 6 道练习。"
+description: "高斯消元用不改变解集的行变换把方程组化成简化行阶梯形，再读出无解、唯一解或自由元。实数下选绝对值最大的主元（P2455 分类、P3232 期望有环）；模质数下除法换成乘逆元（P4783 矩阵求逆、行列式）；模 2 下加减都是异或，一行存成 bitset（POJ 1222 开关灯、CF 1344F 颜色看成 GF(2) 向量，P3631 方格染色是特解加齐次解）；增量高斯一条一条加方程，线性基是它的特例（2024 昆明 E 交互题）。附分步动画和 6 道练习。"
 weight: 16
 math: true
 toc: true
@@ -596,6 +596,80 @@ int main() {
 
 模 2 方程组 $Ax = b$ 有解时，解有 $2^{m - r}$ 个：特解异或上核里的任意一个元素（[L1 第 4.5 节](/zh/algo/l1-linear-algebra/)的“平移”）。[L3 第 1.3 节](/zh/algo/l3-xor-basis/)的“每个值由 $2^{n-r}$ 个子集得到”是同一个结论：把 $n$ 个数当作 $A$ 的 $n$ 列，选哪些数就是 $x$，插入失败的数对应自由元。
 
+### 5.5 例：洛谷 P3631 方格染色，特解加齐次解
+
+**模 2 方程组的全部解是“一个特解异或上齐次方程组的全部解”。方程有特殊结构时，不用真的消元：猜出一个特解，再把齐次解的形状推出来，计数就变成数连通块。**
+
+[洛谷 P3631 [APIO2011] 方格染色](https://www.luogu.com.cn/problem/P3631)
+
+1. **题面**：$n \times m$ 的表格，每格染红或蓝，要求每个 $2 \times 2$ 的方块里有奇数个红格。已经有 $k$ 个格子染好了颜色，求染完剩下格子的方案数，模 $10^9$（$n, m \le 10^5$，$k \le 10^5$）。输入第一行 `n m k`，之后每行 `x y c`，$c = 1$ 是红色。
+   - **样例**：`3 4 3`，已染 `2 2 1`、`1 2 0`、`2 3 1`，输出 `8`。
+2. **思路**
+   - **列成方程**：红记 1、蓝记 0，每个 $2 \times 2$ 方块是一条模 2 方程 $x_{i,j} \oplus x_{i+1,j} \oplus x_{i,j+1} \oplus x_{i+1,j+1} = 1$。$nm$ 个变量太多，不能直接消元。
+   - **猜一个特解**：$T_{i,j} = ij \bmod 2$。四个格子的和是 $ij + (i+1)j + i(j+1) + (i+1)(j+1) = 4ij + 2i + 2j + 1$，模 2 是 1。
+   - **齐次解的形状**：令 $x = T \oplus y$，$y$ 满足每个方块的异或和为 0。固定一行带 $i$，$y_{i,j} \oplus y_{i+1,j}$ 随 $j$ 不变，所以 $y_{i,j} = y_{i,1} \oplus y_{1,j} \oplus y_{1,1}$，写成 $y_{i,j} = r_i \oplus c_j$。
+   - **通解**：$x_{i,j} = T_{i,j} \oplus r_i \oplus c_j$。把所有 $r_i$、$c_j$ 同时翻转，$x$ 不变，所以没有已染格时有 $2^{n+m-1}$ 种。
+   - **已染格变成异或边**：$x_{i,j} = v$ 就是 $r_i \oplus c_j = v \oplus T_{i,j}$。行和列各当一个点，每个已染格连一条带权的边，用带权并查集检查有没有矛盾的环。
+   - **计数**：没有矛盾时，设有 $K$ 个连通块，每块的根自由取 0 或 1，共 $2^K$ 组 $(r, c)$。全部翻转给出同一张表，答案 $2^{K-1}$。
+     - **核对样例**：3 条边把 $r_1, r_2, c_2, c_3$ 连成一块，再加上 $r_3$、$c_1$、$c_4$ 三个孤点，$K = 4$，答案 $2^3 = 8$。
+   - **和 5.4 对上**：$2^{K-1}$ 就是“特解异或齐次解”的个数，自由元个数是 $K - 1$。
+
+   ```cpp
+   #include <bits/stdc++.h>
+   using namespace std;
+   vector<int> fa, par, sz;
+   int find(int v) {
+       if (fa[v] == v) return v;
+       int f = fa[v];
+       int root = find(f);
+       par[v] ^= par[f];
+       fa[v] = root;
+       return root;
+   }
+   int main() {
+       ios::sync_with_stdio(false);
+       cin.tie(nullptr);
+       int n, m, k;
+       cin >> n >> m >> k;
+       fa.resize(n + m);
+       iota(fa.begin(), fa.end(), 0);
+       par.assign(n + m, 0);
+       sz.assign(n + m, 1);
+       int comp = n + m;
+       bool ok = true;
+       for (int i = 0; i < k; i++) {
+           int x, y, c;
+           cin >> x >> y >> c;
+           int u = x - 1, v = n + y - 1, w = c ^ (x & y & 1);
+           int ru = find(u), rv = find(v);
+           int pu = par[u], pv = par[v];
+           if (ru == rv) {
+               if ((pu ^ pv) != w) ok = false;
+           } else {
+               if (sz[ru] < sz[rv]) {
+                   swap(ru, rv);
+                   swap(pu, pv);
+               }
+               fa[rv] = ru;
+               par[rv] = pu ^ pv ^ w;
+               sz[ru] += sz[rv];
+               comp--;
+           }
+       }
+       long long ans = 0;
+       if (ok) {
+           ans = 1;
+           for (int i = 1; i < comp; i++) ans = ans * 2 % 1000000000;
+       }
+       cout << ans << "\n";
+   }
+   ```
+
+3. **复杂度和坑**
+   - **复杂度**：$O((n + m + k) \alpha)$。
+   - **模数 $10^9$ 不是素数**：这里只有乘 2，没有除法，不受影响。
+   - **$T_{i,j}$ 用 `x & y & 1`**：$ij$ 是奇数当且仅当两个都是奇数，不用担心乘法溢出。
+
 ## 6. 增量高斯：一条一条加方程
 
 ### 6.1 每来一条方程就消
@@ -796,6 +870,7 @@ int main() {
 ## 和其他文章的连接
 
 - [L1 线性代数](/zh/algo/l1-linear-algebra/)：第 3 节“求基就是消元”，第 6 节解的结构（像和核），第 4.4 节模 2 消元和线性基是同一个矩阵的行和列。
+- [L5 线性规划与单纯形法](/zh/algo/l5-linear-programming-simplex/)：单纯形的每一次转轴，就是以选出的位置为主元做一次消元。
 - [L3 线性基](/zh/algo/l3-xor-basis/)：插入是 6.1 增量高斯在列数不超过 60 时的特例（两者对照在它的附录），1.3 的计数就是 5.4。
 - [P1 概率与期望](/zh/algo/p1-probability-expectation/)：期望有环时列出来的方程组就用这里解，第 6 节讲什么时候能手消、什么时候要消元，7.2 用到第 4 节的模质数模板。
 - 英文模板合集 [Matrix #2: Gaussian Elimination](/posts/matrix-2-gaussian-elimination/)：实数、模 $p$、模 2 的求解、行列式、求逆、求秩全套模板，以及模 $p$ 的增量版本。

@@ -5,7 +5,7 @@ slug: "l2-gaussian-elimination"
 categories: [Matrix]
 tags: [math, linear-algebra, gaussian-elimination]
 aliases: ["/algo/l3-gaussian-elimination/"]
-description: "Gaussian elimination uses row operations that keep the solution set to bring a system into reduced row echelon form, then reads off no solution, a unique solution or free variables. Over the reals pick the largest pivot (P2455 classification, P3232 expectations with cycles); modulo a prime replace division by a modular inverse (P4783 matrix inverse, determinants); mod 2 addition and subtraction are XOR and a row is a bitset (POJ 1222 Lights Out, CF 1344F colors as GF(2) vectors); incremental elimination adds one equation at a time, and an XOR basis is a special case (2024 Kunming E, interactive). With a step-by-step animation and 6 practice problems."
+description: "Gaussian elimination uses row operations that keep the solution set to bring a system into reduced row echelon form, then reads off no solution, a unique solution or free variables. Over the reals pick the largest pivot (P2455 classification, P3232 expectations with cycles); modulo a prime replace division by a modular inverse (P4783 matrix inverse, determinants); mod 2 addition and subtraction are XOR and a row is a bitset (POJ 1222 Lights Out, CF 1344F colors as GF(2) vectors, P3631 Table Coloring as particular plus homogeneous); incremental elimination adds one equation at a time, and an XOR basis is a special case (2024 Kunming E, interactive). With a step-by-step animation and 6 practice problems."
 weight: 16
 math: true
 toc: true
@@ -553,6 +553,80 @@ int main() {
 
 When the mod-2 system $Ax = b$ is solvable it has $2^{m - r}$ solutions: one particular solution XOR any element of the kernel (the "translate" of [L1 section 4.5](/algo/l1-linear-algebra/)). "Each value is reached by $2^{n-r}$ subsets" in [L3 section 1.3](/algo/l3-xor-basis/) is the same statement: take the $n$ numbers as the $n$ columns of $A$, the choice of numbers is $x$, and the numbers whose insertion fails are the free variables.
 
+### 5.5 Example: Luogu P3631 Table Coloring, Particular Plus Homogeneous
+
+**All solutions of a mod-2 system are "one particular solution XOR every solution of the homogeneous system". When the equations have special structure you need not eliminate at all: guess a particular solution, derive the shape of the homogeneous solutions, and counting becomes counting connected components.**
+
+[Luogu P3631 [APIO2011] Table Coloring](https://www.luogu.com.cn/problem/P3631)
+
+1. **Statement**: an $n \times m$ table, each cell red or blue, with an odd number of red cells in every $2 \times 2$ square. $k$ cells are already colored; count the ways to color the rest, modulo $10^9$ ($n, m \le 10^5$, $k \le 10^5$). The first line is `n m k`, then `x y c` per line, with $c = 1$ for red.
+   - **Sample**: `3 4 3` with colored cells `2 2 1`, `1 2 0`, `2 3 1`; output `8`.
+2. **Idea**
+   - **Write the equations**: red is 1 and blue is 0, so each $2 \times 2$ square gives a mod-2 equation $x_{i,j} \oplus x_{i+1,j} \oplus x_{i,j+1} \oplus x_{i+1,j+1} = 1$. With $nm$ variables, direct elimination is out.
+   - **Guess a particular solution**: $T_{i,j} = ij \bmod 2$. The four cells sum to $ij + (i+1)j + i(j+1) + (i+1)(j+1) = 4ij + 2i + 2j + 1$, which is 1 modulo 2.
+   - **The shape of homogeneous solutions**: let $x = T \oplus y$, where every square of $y$ XORs to 0. Within a row band $i$, $y_{i,j} \oplus y_{i+1,j}$ does not depend on $j$, so $y_{i,j} = y_{i,1} \oplus y_{1,j} \oplus y_{1,1}$, which we write as $y_{i,j} = r_i \oplus c_j$.
+   - **General solution**: $x_{i,j} = T_{i,j} \oplus r_i \oplus c_j$. Flipping every $r_i$ and $c_j$ at once leaves $x$ unchanged, so with no colored cells there are $2^{n+m-1}$ tables.
+   - **Colored cells become XOR edges**: $x_{i,j} = v$ means $r_i \oplus c_j = v \oplus T_{i,j}$. Make a node per row and per column, add a weighted edge per colored cell, and use a weighted union-find to detect a contradictory cycle.
+   - **Counting**: with no contradiction and $K$ components, each root is free to be 0 or 1, giving $2^K$ choices of $(r, c)$. Flipping all of them gives the same table, so the answer is $2^{K-1}$.
+     - **Check the sample**: the 3 edges join $r_1, r_2, c_2, c_3$ into one component, plus the isolated $r_3$, $c_1$, $c_4$, so $K = 4$ and the answer is $2^3 = 8$.
+   - **Matching 5.4**: $2^{K-1}$ is the number of "particular XOR homogeneous" solutions, with $K - 1$ free variables.
+
+   ```cpp
+   #include <bits/stdc++.h>
+   using namespace std;
+   vector<int> fa, par, sz;
+   int find(int v) {
+       if (fa[v] == v) return v;
+       int f = fa[v];
+       int root = find(f);
+       par[v] ^= par[f];
+       fa[v] = root;
+       return root;
+   }
+   int main() {
+       ios::sync_with_stdio(false);
+       cin.tie(nullptr);
+       int n, m, k;
+       cin >> n >> m >> k;
+       fa.resize(n + m);
+       iota(fa.begin(), fa.end(), 0);
+       par.assign(n + m, 0);
+       sz.assign(n + m, 1);
+       int comp = n + m;
+       bool ok = true;
+       for (int i = 0; i < k; i++) {
+           int x, y, c;
+           cin >> x >> y >> c;
+           int u = x - 1, v = n + y - 1, w = c ^ (x & y & 1);
+           int ru = find(u), rv = find(v);
+           int pu = par[u], pv = par[v];
+           if (ru == rv) {
+               if ((pu ^ pv) != w) ok = false;
+           } else {
+               if (sz[ru] < sz[rv]) {
+                   swap(ru, rv);
+                   swap(pu, pv);
+               }
+               fa[rv] = ru;
+               par[rv] = pu ^ pv ^ w;
+               sz[ru] += sz[rv];
+               comp--;
+           }
+       }
+       long long ans = 0;
+       if (ok) {
+           ans = 1;
+           for (int i = 1; i < comp; i++) ans = ans * 2 % 1000000000;
+       }
+       cout << ans << "\n";
+   }
+   ```
+
+3. **Complexity and pitfalls**
+   - **Complexity**: $O((n + m + k) \alpha)$.
+   - **The modulus $10^9$ is not prime**: there is only doubling, no division, so it does not matter.
+   - **Compute $T_{i,j}$ as `x & y & 1`**: $ij$ is odd exactly when both are odd, with no risk of overflow.
+
 ## 6. Incremental Elimination: One Equation at a Time
 
 ### 6.1 Eliminate Each Equation as It Arrives
@@ -753,6 +827,7 @@ Each problem lists the section it uses.
 ## Connections to Other Posts
 
 - [L1 Linear Algebra](/algo/l1-linear-algebra/): section 3 "finding a basis is elimination", section 6 the structure of solutions (image and kernel), section 4.4 mod-2 elimination and the XOR basis as rows and columns of one matrix.
+- [L5 Linear Programming and the Simplex Method](/algo/l5-linear-programming-simplex/): every simplex pivot is one elimination step around the chosen pivot.
 - [L3 XOR Basis](/algo/l3-xor-basis/): insertion is the incremental Gauss of 6.1 with at most 60 columns (its appendix compares the two), and the count in 1.3 is 5.4.
 - [P1 Probability and Expectation](/algo/p1-probability-expectation/): cyclic expectations produce the systems solved here; its section 6 says when to eliminate by hand and when to run elimination, and 7.2 uses the modular template of section 4.
 - The template collection [Matrix #2: Gaussian Elimination](/posts/matrix-2-gaussian-elimination/): full templates for solving, determinants, inverses and rank over the reals, mod $p$ and mod 2, and the incremental version mod $p$.

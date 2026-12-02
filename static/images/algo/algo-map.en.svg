@@ -334,13 +334,13 @@
   <rect x="1080" y="730" width="235" height="92" rx="6" class="data"/>
   <text x="1092" y="754" class="t">Matrix fast power</text>
   <text x="1092" y="772" class="s">Recurrences in O(k³ log n)</text>
-  <text x="1092" y="790" class="tag"><a href="/posts/matrix-1-fast-exponentiation/" target="_blank" rel="noopener"><tspan>M #1 fast power · Kitamasa</tspan></a></text>
+  <text x="1092" y="790" class="tag"><a href="/algo/l4-matrix-power/" target="_blank" rel="noopener"><tspan>L4 §1</tspan></a></text>
   </g>
   <g id="c_semi">
   <rect x="1080" y="848" width="235" height="92" rx="6" class="data"/>
   <text x="1092" y="872" class="t">DP semirings</text>
   <text x="1092" y="890" class="s">(min, +): exactly k steps</text>
-  <text x="1092" y="908" class="tag"><a href="/posts/matrix-1-fast-exponentiation/" target="_blank" rel="noopener"><tspan>M #1 fast power · Kitamasa</tspan></a></text>
+  <text x="1092" y="908" class="tag"><a href="/algo/l4-matrix-power/" target="_blank" rel="noopener"><tspan>L4 §1</tspan></a></text>
   </g>
   <g id="c_gauss">
   <rect x="1080" y="966" width="235" height="92" rx="6" class="data"/>
@@ -363,13 +363,14 @@
   <rect x="1327" y="730" width="235" height="92" rx="6" class="sync"/>
   <text x="1339" y="754" class="t">BM · Kitamasa</text>
   <text x="1339" y="772" class="s">Recover the recurrence</text>
-  <text x="1339" y="790" class="tag"><a href="/posts/matrix-1-fast-exponentiation/" target="_blank" rel="noopener"><tspan>M #1 fast power · Kitamasa</tspan></a></text>
+  <text x="1339" y="790" class="tag"><a href="/algo/l4-matrix-power/" target="_blank" rel="noopener"><tspan>L4 §1</tspan></a></text>
   </g>
   <g id="c_mprob">
   <rect x="1327" y="848" width="235" height="92" rx="6" class="sync"/>
   <text x="1339" y="872" class="t">Matrix problems</text>
   <text x="1339" y="890" class="s">Matrices in segment trees</text>
   <text x="1339" y="908" class="tag"><a href="/posts/matrix-4-problems/" target="_blank" rel="noopener"><tspan>M #4 problems</tspan></a></text>
+  <text x="1339" y="926" class="tag"><a href="/algo/l4-matrix-power/" target="_blank" rel="noopener"><tspan>L4 §1</tspan></a></text>
   </g>
   <g id="c_basis">
   <rect x="1327" y="966" width="235" height="92" rx="6" class="sync"/>

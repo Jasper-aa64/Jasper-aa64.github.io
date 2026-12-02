@@ -346,13 +346,13 @@
   <rect x="1080" y="730" width="235" height="92" rx="6" class="data"/>
   <text x="1092" y="754" class="t">矩阵乘法 · 快速幂</text>
   <text x="1092" y="772" class="s">O(k³ log n) 算线性递推</text>
-  <text x="1092" y="790" class="tag"><a href="/posts/matrix-1-fast-exponentiation/" target="_blank" rel="noopener"><tspan>M #1 fast power · Kitamasa</tspan></a></text>
+  <text x="1092" y="790" class="tag"><a href="/zh/algo/l4-matrix-power/" target="_blank" rel="noopener"><tspan>L4 第 1 节</tspan></a></text>
   </g>
   <g id="c_semi">
   <rect x="1080" y="848" width="235" height="92" rx="6" class="data"/>
   <text x="1092" y="872" class="t">DP 半环</text>
   <text x="1092" y="890" class="s">(min, +) 矩阵：恰好走 k 步</text>
-  <text x="1092" y="908" class="tag"><a href="/posts/matrix-1-fast-exponentiation/" target="_blank" rel="noopener"><tspan>M #1 fast power · Kitamasa</tspan></a></text>
+  <text x="1092" y="908" class="tag"><a href="/zh/algo/l4-matrix-power/" target="_blank" rel="noopener"><tspan>L4 第 1 节</tspan></a></text>
   </g>
   <g id="c_gauss">
   <rect x="1080" y="966" width="235" height="92" rx="6" class="data"/>
@@ -375,13 +375,14 @@
   <rect x="1327" y="730" width="235" height="92" rx="6" class="sync"/>
   <text x="1339" y="754" class="t">BM · 特征多项式</text>
   <text x="1339" y="772" class="s">从前几项求递推；Kitamasa</text>
-  <text x="1339" y="790" class="tag"><a href="/posts/matrix-1-fast-exponentiation/" target="_blank" rel="noopener"><tspan>M #1 fast power · Kitamasa</tspan></a></text>
+  <text x="1339" y="790" class="tag"><a href="/zh/algo/l4-matrix-power/" target="_blank" rel="noopener"><tspan>L4 第 1 节</tspan></a></text>
   </g>
   <g id="c_mprob">
   <rect x="1327" y="848" width="235" height="92" rx="6" class="sync"/>
   <text x="1339" y="872" class="t">矩阵题型</text>
   <text x="1339" y="890" class="s">线段树的节点存矩阵</text>
   <text x="1339" y="908" class="tag"><a href="/posts/matrix-4-problems/" target="_blank" rel="noopener"><tspan>M #4 problems</tspan></a></text>
+  <text x="1339" y="926" class="tag"><a href="/zh/algo/l4-matrix-power/" target="_blank" rel="noopener"><tspan>L4 第 1 节</tspan></a></text>
   </g>
   <g id="c_basis">
   <rect x="1327" y="966" width="235" height="92" rx="6" class="sync"/>
