@@ -78,7 +78,16 @@ This post is only about method: what to look at first, how to derive a formula, 
 
 ## 2. Five Moves for Deriving a Formula
 
-Almost every derivation is a combination of the five moves below. When stuck, trying them one by one beats staring at the formula.
+Almost every derivation is a combination of the five moves below. When stuck, trying them one by one beats staring at the formula. Underneath, the five moves are only two operations:
+
+1. **Group the summation set a different way (2.1, 2.2, 2.4)**: the same sum, grouped by one index before, is regrouped by another.
+   - **Change what you enumerate**: group the objects by a characteristic, for example group subsets by their maximum.
+   - **Swap the order of summation**: pairs $(i, d)$ are regrouped from by $i$ to by $d$.
+   - **Count contributions**: pairs (object, part) are regrouped from by object to by part.
+2. **Write a condition as a sum, then invert (2.3, 2.5)**: both are Möbius inversion on a poset, just on different posets.
+   - **Divisibility**: $[\gcd(i, j) = 1] = \sum_{d \mid \gcd(i,j)} \mu(d)$.
+   - **Subsets**: inclusion–exclusion. When an intersection depends only on $|S|$, grouping by size gives binomial inversion.
+3. **Scope**: these apply when the answer is a sum or a count; optimization, construction and game problems rarely need them. For a systematic treatment see *Concrete Mathematics*, Chapter 2 (sums) and Chapter 5 (binomial coefficients).
 
 ### 2.1 Change What You Enumerate
 
