@@ -124,6 +124,13 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 
      The second step is 2.2: $d \mid \gcd(i, j)$ means $d \mid i$ and $d \mid j$, with $\lfloor n/d \rfloor$ choices each.
      - **Check with $n = 3$**: of the 9 pairs only $(2, 2)$ and $(3, 3)$ are not coprime, leaving 7; the formula gives $9 - 1 - 1 + 0 = 7$ ($\mu(1) = 1$, $\mu(2) = \mu(3) = -1$).
+3. **Example: derangements, the permutations of $1..n$ with no number in its own place**
+   - **Bad events**: $A_i$ is "$i$ sits in position $i$". We want no bad event at all, that is everything minus $|A_1 \cup \cdots \cup A_n|$; expanded by inclusion–exclusion this is $\sum_{S} (-1)^{|S|} |\bigcap_{i \in S} A_i|$, where the $S = \varnothing$ term is the full $n!$.
+   - **Intersections are easy to count**: force every number in $S$ into its own place and arrange the rest freely, $(n - |S|)!$ ways, depending only on $|S|$. Grouping by $|S| = k$ (2.1):
+
+     $$D_n = \sum_{k=0}^{n} (-1)^k \binom{n}{k} (n-k)!.$$
+
+     - **Check with $n = 3$**: $6 - 3 \cdot 2 + 3 \cdot 1 - 1 = 2$, which are exactly $231$ and $312$.
 
 ### 2.4 Count Contributions
 
