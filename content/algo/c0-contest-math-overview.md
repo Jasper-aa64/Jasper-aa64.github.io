@@ -90,7 +90,7 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 2. **Example: the sum of the maximum over all non-empty subsets**
    - **Enumerate the maximum instead**: sort the numbers; the $i$-th smallest, $a_i$, is the maximum exactly when the subset contains it and every other element comes from the first $i - 1$, which gives $2^{i-1}$ subsets.
    - **Answer**: $\sum_i a_i \, 2^{i-1}$, in $O(n \log n)$.
-   - **Check with $a = (1, 2, 3)$**: the 7 subsets have maxima $1, 2, 3, 2, 3, 3, 3$, summing to 17; the formula gives $1 \cdot 1 + 2 \cdot 2 + 3 \cdot 4 = 17$.
+     - **Check with $a = (1, 2, 3)$**: the 7 subsets have maxima $1, 2, 3, 2, 3, 3, 3$, summing to 17; the formula gives $1 \cdot 1 + 2 \cdot 2 + 3 \cdot 4 = 17$.
 
 ### 2.2 Swap the Order of Summation
 
@@ -103,7 +103,7 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 
      $$\sum_{i=1}^{n} \sum_{d \mid i} 1 = \sum_{d=1}^{n} \#\{\, i \le n : d \mid i \,\} = \sum_{d=1}^{n} \left\lfloor \frac{n}{d} \right\rfloor.$$
 
-   - **Check with $n = 4$**: $d(1..4) = 1, 2, 2, 3$, summing to 8; $\lfloor 4/d \rfloor = 4, 2, 1, 1$, also 8.
+     - **Check with $n = 4$**: $d(1..4) = 1, 2, 2, 3$, summing to 8; $\lfloor 4/d \rfloor = 4, 2, 1, 1$, also 8.
    - **The next step**: $\lfloor n/d \rfloor$ takes only $O(\sqrt n)$ distinct values, so summing block by block handles $n$ up to $10^{12}$. This step very often follows a swap.
 
 ### 2.3 Rewrite a Condition So It Expands
@@ -119,7 +119,7 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
      $$\sum_{i,j \le n} \sum_{d \mid \gcd(i,j)} \mu(d) = \sum_{d=1}^{n} \mu(d) \left\lfloor \frac{n}{d} \right\rfloor^2.$$
 
      The second step is 2.2: $d \mid \gcd(i, j)$ means $d \mid i$ and $d \mid j$, with $\lfloor n/d \rfloor$ choices each.
-   - **Check with $n = 3$**: of the 9 pairs only $(2, 2)$ and $(3, 3)$ are not coprime, leaving 7; the formula gives $9 - 1 - 1 + 0 = 7$ ($\mu(1) = 1$, $\mu(2) = \mu(3) = -1$).
+     - **Check with $n = 3$**: of the 9 pairs only $(2, 2)$ and $(3, 3)$ are not coprime, leaving 7; the formula gives $9 - 1 - 1 + 0 = 7$ ($\mu(1) = 1$, $\mu(2) = \mu(3) = -1$).
 
 ### 2.4 Count Contributions
 
@@ -131,7 +131,7 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 2. **Example: the sum of the element sums of all subarrays**
    - **Count the subarrays containing each element**: $a_i$ (1-indexed) lies in $[l, r]$ exactly when $l \le i \le r$, with $i$ choices of $l$ and $n - i + 1$ choices of $r$.
    - **Answer**: $\sum_i a_i \cdot i \cdot (n - i + 1)$, in $O(n)$.
-   - **Check with $a = (1, 2, 3)$**: the 6 subarray sums are $1, 2, 3, 3, 5, 6$, total 20; the formula gives $1 \cdot 1 \cdot 3 + 2 \cdot 2 \cdot 2 + 3 \cdot 3 \cdot 1 = 20$.
+     - **Check with $a = (1, 2, 3)$**: the 6 subarray sums are $1, 2, 3, 3, 5, 6$, total 20; the formula gives $1 \cdot 1 \cdot 3 + 2 \cdot 2 \cdot 2 + 3 \cdot 3 \cdot 1 = 20$.
 
 ### 2.5 Trade "Exactly" for "At Least"
 
@@ -148,8 +148,8 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 
      $$f(m) = \sum_{j=1}^{m} (-1)^{m-j} \binom{m}{j} \, j \, (j-1)^{n-1}.$$
 
-   - **Check the edge $n = 1$**: $f(m) = \sum_j (-1)^{m-j} \binom{m}{j} j$, which is 1 for $m = 1$ and 0 for $m \ge 2$, as it should be since one cell holds one colour.
-   - **Check $n = 2$, $m = 2$**: only "AB" and "BA", 2 ways; the formula gives $-\binom21 \cdot 1 \cdot 0 + \binom22 \cdot 2 \cdot 1 = 2$.
+     - **Check the edge $n = 1$**: $f(m) = \sum_j (-1)^{m-j} \binom{m}{j} j$, which is 1 for $m = 1$ and 0 for $m \ge 2$, as it should be since one cell holds one colour.
+     - **Check $n = 2$, $m = 2$**: only "AB" and "BA", 2 ways; the formula gives $-\binom21 \cdot 1 \cdot 0 + \binom22 \cdot 2 \cdot 1 = 2$.
 
 ### 2.6 Putting the Moves Together: a gcd Sum
 
@@ -186,7 +186,7 @@ Compute $\sum_{i=1}^{n} \sum_{j=1}^{m} \gcd(i, j)$ for $n, m$ up to $10^7$ and m
      $$\sum_i \binom{k-1}{i} \binom{n-k}{i} = \sum_i \binom{k-1}{i} \binom{n-k}{n-k-i} = \binom{n-1}{n-k} = \binom{n-1}{k-1}.$$
 
      The first step replaces "choose $i$ on the right" with "leave out $n - k - i$ on the right". The chosen ones on the left plus the left-out ones on the right are then exactly $n - k$ positions; conversely, any $n - k$ of these $n - 1$ positions decode back, the left ones as chosen and the right ones as left out. That is Vandermonde's convolution $\sum_i \binom{A}{i} \binom{B}{j-i} = \binom{A+B}{j}$.
-   - **Check $n = 5$, $k = 3$**: $i = 0, 1, 2$ give $1 \cdot 1$, $2 \cdot 2$, $1 \cdot 1$, total 6, which is $\binom42$.
+     - **Check $n = 5$, $k = 3$**: $i = 0, 1, 2$ give $1 \cdot 1$, $2 \cdot 2$, $1 \cdot 1$, total 6, which is $\binom42$.
    - **Even length $2i + 2$, middle pair at positions $k_1 < k_2$, with $a_{k_1} + a_{k_2} = 2x$**: nothing between them may be chosen; choose $i$ of the $k_1 - 1$ on the left and $i$ of the $n - k_2$ on the right, which collapses the same way to $\binom{n-1+k_1-k_2}{k_1-1}$.
    - **Enumerating pairs is too slow**: with $x = 3$ and half the values 2, half 4, there are $n^2 / 4$ valid $(k_1, k_2)$.
    - **Fix $k_1$ and sum over a run of $k_2$**: only take $a_{k_1} \le x$ (an $a_{k_1} > x$ was already counted from its partner). The positions with $a_{k_2} = 2x - a_{k_1}$ and $k_2 > k_1$ form one run $[p, q]$ of the sorted array. The upper index $n - 1 + k_1 - k_2$ runs over consecutive integers while the lower index stays fixed, so the hockey-stick identity $\sum_{t=0}^{T} \binom{t}{j} = \binom{T+1}{j+1}$ turns it into a difference of prefix sums:
@@ -194,12 +194,12 @@ Compute $\sum_{i=1}^{n} \sum_{j=1}^{m} \gcd(i, j)$ for $n, m$ up to $10^7$ and m
      $$\sum_{k_2=p}^{q} \binom{n-1+k_1-k_2}{k_1-1} = \binom{n+k_1-p}{k_1} - \binom{n-1+k_1-q}{k_1}.$$
 
      The hockey-stick identity is itself a change of what you enumerate: to choose $j + 1$ numbers from $0..T$, classify by the largest one $t$; the other $j$ come from the $t$ numbers below it.
-   - **Check sample 1**: sorted, it is $1, 2, 3, 3, 5$.
-     - **Odd length**: $k = 3, 4$, $\binom42 + \binom43 = 10$.
-     - **Both middle values 3**: $k_1 = 3$, $[p, q] = [4, 4]$, $\binom{4}{3} - \binom{3}{3} = 3$.
-     - **$1 + 5 = 6$**: $k_1 = 1$, $[p, q] = [5, 5]$, $\binom{1}{1} - \binom{0}{1} = 1$.
-     - **$2$ with $4$**: there is no 4, so 0.
-     - **Total**: $10 + 3 + 1 = 14$.
+     - **Check sample 1**: sorted, it is $1, 2, 3, 3, 5$.
+       - **Odd length**: $k = 3, 4$, $\binom42 + \binom43 = 10$.
+       - **Both middle values 3**: $k_1 = 3$, $[p, q] = [4, 4]$, $\binom{4}{3} - \binom{3}{3} = 3$.
+       - **$1 + 5 = 6$**: $k_1 = 1$, $[p, q] = [5, 5]$, $\binom{1}{1} - \binom{0}{1} = 1$.
+       - **$2$ with $4$**: there is no 4, so 0.
+       - **Total**: $10 + 3 + 1 = 14$.
 3. **Complexity and pitfalls**
    - **Complexity**: sorting plus two binary searches per $k_1$, $O(n \log n)$. Upper indices never exceed $n - 1$, so factorials up to $2 \times 10^5$ suffice.
    - **Equal values occupy different positions**: the problem distinguishes index sets, so do not deduplicate after sorting; when $a_{k_1} = x$, $p$ must be at least $k_1 + 1$ so a position is not paired with itself.
