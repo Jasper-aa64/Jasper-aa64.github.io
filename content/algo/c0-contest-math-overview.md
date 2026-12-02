@@ -246,7 +246,7 @@ When "exactly" is hard to count, count an easier relaxed quantity and invert bac
 - **Partial order**: set inclusion, as for inclusion–exclusion. The two parts of the heading say two different things.
   - **Subsets**: the accumulation runs along inclusion. Summing down over subsets and summing up over supersets each give one inversion formula, the two forms below.
   - **Depending only on size**: this is the extra symmetry over general inclusion–exclusion. $f$ and $g$ depend only on the size of the set, not on which items it holds, so write them $f(i)$ and $g(j)$. Merging the terms of equal size turns the coefficients into binomials. On subsets $\mu(T, S) = (-1)^{|S| - |T|}$ also depends only on size, so the inverted formula is binomials with signs as well.
-- **Form 1 (at most, summing down)**: $f(j)$ counts the ways that use all of some $j$ items, and $g(m)$ the ways that use only items among some $m$, not necessarily all. $g(m)$ does not fix how many items are actually used; the $j$ in the sum appears only when classifying. Group the ways in $g(m)$ by how many items they actually use: for those using exactly $j$, choose which $j$ in $\binom{m}{j}$ ways, then use all of them in $f(j)$ ways, so
+- **Form 1 (at most, summing down)**: $f(j)$ counts the ways that use all of some $j$ items, and $g(m)$ the ways that use only items among some $m$, not necessarily all. The items a way in $g(m)$ actually uses form a subset of those $m$, and there are $\binom{m}{j}$ subsets of size $j$, so
 
   $$g(m) = \sum_{j=0}^{m} \binom{m}{j} f(j),$$
 
@@ -254,8 +254,7 @@ When "exactly" is hard to count, count an easier relaxed quantity and invert bac
 
   $$f(m) = \sum_{j=0}^{m} (-1)^{m-j} \binom{m}{j} g(j).$$
 
-  - **Check: colour 2 cells freely (adjacent cells may match), $m = 2$**: $g(2) = 4$, namely AA, BB, AB, BA. AA and BB actually use 1 colour, $\binom21 f(1) = 2 \cdot 1$. AB and BA use both, $\binom22 f(2) = 1 \cdot 2$. Total $4$.
-  - **Example: colour $n$ cells in a row, adjacent cells differ, using exactly the $m$ given colours**: "use all of them" is hard, so relax to "use only colours among some $j$". There are $j$ choices for the first cell and each later cell differs from the one before, so
+  - **Example (form 1): colour $n$ cells in a row, adjacent cells differ, using exactly the $m$ given colours**: "use all of them" is hard, so relax to "use only colours among some $j$". There are $j$ choices for the first cell and each later cell differs from the one before, so
 
     $$g(j) = j (j-1)^{n-1},$$
 
@@ -274,7 +273,7 @@ When "exactly" is hard to count, count an easier relaxed quantity and invert bac
 
   $$f(k) = \sum_{i=k}^{n} (-1)^{i-k} \binom{i}{k} g(i).$$
 
-  - **Example: permutations of $n$ numbers with exactly $k$ fixed points**: fix $k$ points and arrange the rest freely,
+  - **Example (form 2): permutations of $n$ numbers with exactly $k$ fixed points**: fix $k$ points and arrange the rest freely,
 
     $$g(k) = \binom{n}{k} (n-k)! = \frac{n!}{k!},$$
 
