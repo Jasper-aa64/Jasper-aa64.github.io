@@ -233,7 +233,9 @@ tocEnd: 4
 
 - **偏序**：集合的包含关系，$\mu(T, S) = (-1)^{|S| - |T|}$。
 - **反演式**：$|A_1 \cup \cdots \cup A_n| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$。
-  - **符号形式（至少满足一个）**：$N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_n)\big) = N(1) - N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$。
+  - **符号形式（一个都不满足）**：$N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$。
+  - **符号形式（至少满足一个，也就是并集）**：$N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_n)\big) = N(1) - N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$。
+  - **符号形式（先要求满足 $A_1, \dots, A_x$，其余一个都不满足）**：$N\big(A_1 \cdots A_x (1-A_{x+1}) \cdots (1-A_{x+n})\big) = \sum_{i=0}^{n} (-1)^i \sum_{x < j_1 < \cdots < j_i \le x+n} N(A_1 \cdots A_x A_{j_1} \cdots A_{j_i})$。
 - **什么时候用**：并集难数、交集好数。“一个坏的都没有”就是全部减去并集，例子见 2.3 的错排。
 
 #### 二项式反演：子集关系，只依赖大小
