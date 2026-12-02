@@ -5,7 +5,7 @@ lastmod: 2026-12-01
 slug: "c0-contest-math-overview"
 categories: [Problem Solving]
 tags: [math, problem-solving]
-description: "No theorems here, only method: read the constraints and the modulus to fix the complexity, print a table of small answers; derive formulas with five moves (change what you enumerate, swap the order of summation, rewrite a condition so it expands, count contributions, trade exactly for at-least), each with a hand-checked example, then CCPC 2026 Online M to show how a sum of binomials is closed off with Vandermonde's convolution and the hockey-stick identity; check the result with small cases by hand, the table, edge cases, and two derivations that meet; end with a checklist for when you are stuck."
+description: "No theorems here, only method: read the constraints and the modulus to fix the complexity, print a table of small answers; derive formulas with five moves (change what you enumerate, swap the order of summation, rewrite a condition so it expands, count contributions, relax 'exactly' and invert), each with a hand-checked example, then CCPC 2026 Online M to show how a sum of binomials is closed off with Vandermonde's convolution and the hockey-stick identity; check the result with small cases by hand, the table, edge cases, and two derivations that meet; end with a checklist for when you are stuck."
 weight: 10
 math: true
 toc: true
@@ -190,9 +190,9 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
    - **Answer**: $\sum_i a_i \cdot i \cdot (n - i + 1)$, in $O(n)$.
      - **Check with $a = (1, 2, 3)$**: the 6 subarray sums are $1, 2, 3, 3, 5, 6$, total 20; the formula gives $1 \cdot 1 \cdot 3 + 2 \cdot 2 \cdot 2 + 3 \cdot 3 \cdot 1 = 20$.
 
-### 2.5 Inversion: Trade "Exactly" for "At Least"
+### 2.5 Inversion: Trade "Exactly" for a Relaxed Count
 
-**"Exactly $k$" is hard to count, "these $k$ chosen, the rest unconstrained" is easy; binomial inversion connects the two. When "no bad thing at all" is hard, count everything and subtract the bad ones.**
+**When "exactly" is hard to count, count an easier relaxed quantity and invert back. Depending on the relation along which the relaxed quantity accumulates, there are four kinds: Möbius inversion (divisibility), inclusion–exclusion (subsets), binomial inversion (subsets, size only) and min-max inversion ($\max$ traded for $\min$). What they share is point 1; each one is in points 2–5.**
 
 1. **What they share: Möbius inversion on a poset**
    - **Essence**: when "exactly" is hard to count, count a relaxed quantity first, which is the "exactly" quantity accumulated along some partial order; then subtract the overcount along that order.
@@ -351,7 +351,7 @@ signed main() {
 > **When stuck: try these in order**
 >
 > 1. **Go back to small inputs**: work out $n = 1, 2, 3, 4$ by hand, or print a table, and see what the answers look like.
-> 2. **Try the five moves one by one**: change what you enumerate, swap sums, expand a condition, count contributions per part, relax "exactly" to "at least".
+> 2. **Try the five moves one by one**: change what you enumerate, swap sums, expand a condition, count contributions per part, relax "exactly" and invert.
 > 3. **Write every index and condition as one sum**: write the condition as $[\cdots]$, see which index it sits on, and move that index outside. An inner sum that carries a condition and has no identity to apply usually means the outer index was the wrong choice.
 > 4. **Think backwards**: count the complement, run the operation in reverse, work back from the answer.
 > 5. **Look at it differently**: split by bits, look for an invariant, treat the sequence as a polynomial, treat numbers as vectors.
