@@ -328,7 +328,7 @@ C = [
      ('Handy facts', ["Legendre's formula; divisors"],
       ["Legendre's formula gives the power of p in n!; numbers below 1e9 have at most 1344 divisors and below 1e18 about 1e5, which decides whether enumerating divisors is feasible."])),
     # lane 1: counting
-    ('c_cnt', 1, 0, 0, 'data', [C11, C0], ('排列组合 · 组合数取模', ['预处理阶乘和逆阶乘'],
+    ('c_cnt', 1, 0, 0, 'data', [C0],('排列组合 · 组合数取模', ['预处理阶乘和逆阶乘'],
                                          ['预处理 n! 和它的逆元，组合数 O(1)。先修：逆元（数论那一列）。',
                                           '插板法、多重集排列、错位排列这些模型要能一眼认出来。']),
      ('Binomials mod p', ['Precompute factorials'],
@@ -422,6 +422,7 @@ for nid, lane, col, row, cls, tags, zh, en in C:
 algo_post('c_gauss', 'L2', 'l2-gaussian-elimination', 1)
 algo_post('c_basis', 'L3', 'l3-xor-basis', 1)
 algo_post('c_prob', 'P1', 'p1-probability-expectation', 1)
+algo_post('c_cnt', 'K1', 'k1-binomial-coefficients', 1)
 
 # ---------------------------------------------------------------- lines: learn first → learn next
 CHAINS = [['c_pow', 'c_inv', 'c_sieve', 'c_mult', 'c_mob', 'c_dujiao'],

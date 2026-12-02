@@ -288,8 +288,8 @@
   <rect x="558" y="730" width="235" height="92" rx="6" class="data"/>
   <text x="570" y="754" class="t">排列组合 · 组合数取模</text>
   <text x="570" y="772" class="s">预处理阶乘和逆阶乘</text>
-  <text x="570" y="790" class="tag"><a href="/posts/combinatorics-1-1-permutations-combinations/" target="_blank" rel="noopener"><tspan>C #1.1 binomials</tspan></a></text>
-  <text x="570" y="808" class="tag"><a href="/posts/combinatorics-0-common-formulae-conclusions/" target="_blank" rel="noopener"><tspan>C #0 formulae</tspan></a></text>
+  <text x="570" y="790" class="tag"><a href="/posts/combinatorics-0-common-formulae-conclusions/" target="_blank" rel="noopener"><tspan>C #0 formulae</tspan></a></text>
+  <text x="570" y="808" class="tag"><a href="/zh/algo/k1-binomial-coefficients/" target="_blank" rel="noopener"><tspan>K1 第 1 节</tspan></a></text>
   </g>
   <g id="c_ie">
   <rect x="558" y="848" width="235" height="92" rx="6" class="data"/>

@@ -15,7 +15,7 @@ toc: true
 - **看不出该用哪个工具**：定理都背过，题面上却没写“请用莫比乌斯反演”。
 - **知道工具，推不到能写代码的那一步**：式子写了半页，复杂度还是 $O(n^2)$。
 
-这篇只讲做题的方法：拿到题先看什么、式子怎么推、推完怎么查、卡住了怎么办。具体的知识点在各专题里：数论 trick [N1](/zh/algo/n1-number-theory-facts/)，卷积和生成函数 [G1](/zh/algo/g1-convolution-ntt/)–[G4](/zh/algo/g4-distribution-models/)，位运算卷积 [F1](/zh/algo/f1-fwt-sos/)，线性代数 [L1](/zh/algo/l1-linear-algebra/)–[L3](/zh/algo/l3-xor-basis/)，概率期望 [P1](/zh/algo/p1-probability-expectation/)，不变量 [I1](/zh/algo/i1-invariants-construction/)，异或 [X1](/zh/algo/x1-xor-patterns/)。
+这篇只讲做题的方法：拿到题先看什么、式子怎么推、推完怎么查、卡住了怎么办。具体的知识点在各专题里：数论 trick [N1](/zh/algo/n1-number-theory-facts/)，组合数 [K1](/zh/algo/k1-binomial-coefficients/)，卷积和生成函数 [G1](/zh/algo/g1-convolution-ntt/)–[G4](/zh/algo/g4-distribution-models/)，位运算卷积 [F1](/zh/algo/f1-fwt-sos/)，线性代数 [L1](/zh/algo/l1-linear-algebra/)–[L3](/zh/algo/l3-xor-basis/)，概率期望 [P1](/zh/algo/p1-probability-expectation/)，不变量 [I1](/zh/algo/i1-invariants-construction/)，异或 [X1](/zh/algo/x1-xor-patterns/)。
 
 ## 1. 拿到题先看什么
 
@@ -236,7 +236,7 @@ toc: true
 
 #### 例 2：组合数求和，CCPC 2026 网络赛 M（中位数为 X）
 
-**组合数的式子推到最后，常靠两个恒等式收掉一层求和：范德蒙德卷积把“两边各选 $i$ 个”收成一个组合数，朱世杰恒等式把一列组合数的和收成两个组合数之差。** 这道题先换枚举对象，再把两个恒等式各用一次。
+**组合数的式子推到最后，常靠两个恒等式收掉一层求和：范德蒙德卷积把“两边各选 $i$ 个”收成一个组合数，朱世杰恒等式把一列组合数的和收成两个组合数之差。** 这道题先换枚举对象，再把两个恒等式各用一次。两个恒等式的组合意义和更多变形见 [K1](/zh/algo/k1-binomial-coefficients/) 1.3。
 
 1. **题面**（[QOJ 20727](https://qoj.ac/contest/4128/problem/20727)，1 秒）
    - **要数的东西**：给长为 $n$ 的整数序列 $a$ 和整数 $x$，数有多少个非空子序列的中位数恰好是 $x$，模 $998244353$。子序列按下标集合区分，值相同也算不同。
@@ -332,6 +332,7 @@ signed main() {
 
 做题时先认出题属于哪一类，再去对应的专题找工具。
 
+- **组合数求和**：两边数的是同一批方案，换一种分类就收成一个组合数，见 [K1](/zh/algo/k1-binomial-coefficients/)。
 - **计数**：一个方案能拆成互不影响的几部分，总数就是各部分相乘；写成多项式就是生成函数，见 [G2](/zh/algo/g2-ogf-modeling/)。
 - **带标号的计数**：同样的个数换一种标号算新方案，就用指数生成函数，见 [G3](/zh/algo/g3-egf-power-series/)。
 - **“恰好”**：先数“钦定、其余不管”，再反演或容斥，见 2.5 和 [G4](/zh/algo/g4-distribution-models/) 的斯特林数。

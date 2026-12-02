@@ -15,7 +15,7 @@ In the second half of a contest, a math problem rarely stops you because you do 
 - **You cannot see which tool applies**: you know the theorems, but the statement never says "use Möbius inversion".
 - **You know the tool but cannot reach a formula you can code**: half a page of algebra later the complexity is still $O(n^2)$.
 
-This post is only about method: what to look at first, how to derive a formula, how to check it, and what to do when stuck. The actual topics live in their own posts: number-theory facts in [N1](/algo/n1-number-theory-facts/), convolution and generating functions in [G1](/algo/g1-convolution-ntt/)–[G4](/algo/g4-distribution-models/), bitwise convolution in [F1](/algo/f1-fwt-sos/), linear algebra in [L1](/algo/l1-linear-algebra/)–[L3](/algo/l3-xor-basis/), probability and expectation in [P1](/algo/p1-probability-expectation/), invariants in [I1](/algo/i1-invariants-construction/), XOR in [X1](/algo/x1-xor-patterns/).
+This post is only about method: what to look at first, how to derive a formula, how to check it, and what to do when stuck. The actual topics live in their own posts: number-theory facts in [N1](/algo/n1-number-theory-facts/), binomial coefficients in [K1](/algo/k1-binomial-coefficients/), convolution and generating functions in [G1](/algo/g1-convolution-ntt/)–[G4](/algo/g4-distribution-models/), bitwise convolution in [F1](/algo/f1-fwt-sos/), linear algebra in [L1](/algo/l1-linear-algebra/)–[L3](/algo/l3-xor-basis/), probability and expectation in [P1](/algo/p1-probability-expectation/), invariants in [I1](/algo/i1-invariants-construction/), XOR in [X1](/algo/x1-xor-patterns/).
 
 ## 1. What to Look at First
 
@@ -236,7 +236,7 @@ Compute $\sum_{i=1}^{n} \sum_{j=1}^{m} \gcd(i, j)$ for $n, m$ up to $10^7$ and m
 
 #### Example 2: Sums of Binomials, CCPC 2026 Online M (Median Equals X)
 
-**A binomial derivation usually ends by collapsing one sum with one of two identities: Vandermonde's convolution turns "choose $i$ on each side" into a single binomial, and the hockey-stick identity turns a run of binomials into a difference of two.** This problem changes what it enumerates first, then uses each identity once.
+**A binomial derivation usually ends by collapsing one sum with one of two identities: Vandermonde's convolution turns "choose $i$ on each side" into a single binomial, and the hockey-stick identity turns a run of binomials into a difference of two.** This problem changes what it enumerates first, then uses each identity once. What the two identities count, and more variants, are in 1.3 of [K1](/algo/k1-binomial-coefficients/).
 
 1. **Statement** ([QOJ 20727](https://qoj.ac/contest/4128/problem/20727), 1 second)
    - **What to count**: given an integer sequence $a$ of length $n$ and an integer $x$, count the non-empty subsequences whose median is exactly $x$, modulo $998244353$. Subsequences are distinguished by their index sets, so equal values still count separately.
@@ -332,6 +332,7 @@ signed main() {
 
 First recognise which kind a problem is, then go to that post for the tools.
 
+- **Sums of binomials**: both sides count the same choices, so classifying them another way collapses the sum into one binomial, see [K1](/algo/k1-binomial-coefficients/).
 - **Counting**: if a configuration splits into independent parts, the total is the product of the parts; written as polynomials, that is a generating function, see [G2](/algo/g2-ogf-modeling/).
 - **Labelled counting**: if relabelling the same counts gives a new configuration, use exponential generating functions, see [G3](/algo/g3-egf-power-series/).
 - **"Exactly"**: count "these chosen, the rest free" first, then invert or use inclusion–exclusion, see 2.5 and the Stirling numbers in [G4](/algo/g4-distribution-models/).
