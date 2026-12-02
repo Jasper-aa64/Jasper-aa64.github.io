@@ -347,7 +347,11 @@ Compute $\sum_{i=1}^{n} \sum_{j=1}^{m} \gcd(i, j)$ for $n, m$ up to $10^7$ and m
 
      The first step replaces "choose $i$ on the right" with "leave out $n - k - i$ on the right". The chosen ones on the left plus the left-out ones on the right are then exactly $n - k$ positions; conversely, any $n - k$ of these $n - 1$ positions decode back, the left ones as chosen and the right ones as left out. That is Vandermonde's convolution $\sum_i \binom{A}{i} \binom{B}{j-i} = \binom{A+B}{j}$.
      - **Check $n = 5$, $k = 3$**: $i = 0, 1, 2$ give $1 \cdot 1$, $2 \cdot 2$, $1 \cdot 1$, total 6, which is $\binom42$.
-   - **Even length $2i + 2$, middle pair at positions $k_1 < k_2$, with $a_{k_1} + a_{k_2} = 2x$**: nothing between them may be chosen; choose $i$ of the $k_1 - 1$ on the left and $i$ of the $n - k_2$ on the right, which collapses the same way to $\binom{n-1+k_1-k_2}{k_1-1}$.
+   - **Even length $2i + 2$, middle pair at positions $k_1 < k_2$, with $a_{k_1} + a_{k_2} = 2x$**: the middle pair are the $(i + 1)$-th and $(i + 2)$-th smallest chosen values, so no position between $k_1$ and $k_2$ may be chosen; a chosen one would rank between the two middle values. The rest is as for odd length: choose $i$ of the $k_1 - 1$ positions on the left and $i$ of the $n - k_2$ on the right,
+
+     $$\sum_i \binom{k_1-1}{i} \binom{n-k_2}{i} = \sum_i \binom{k_1-1}{i} \binom{n-k_2}{n-k_2-i} = \binom{n-1+k_1-k_2}{n-k_2} = \binom{n-1+k_1-k_2}{k_1-1}.$$
+
+     The first step again replaces "choose $i$ on the right" with "leave out $n - k_2 - i$ on the right". The second is Vandermonde's convolution with $A = k_1 - 1$, $B = n - k_2$, so $A + B = n - 1 + k_1 - k_2$, the number of positions left after removing $k_1$, $k_2$ and the $k_2 - k_1 - 1$ between them. The third uses $\binom{A+B}{B} = \binom{A+B}{A}$.
    - **Enumerating pairs is too slow**: with $x = 3$ and half the values 2, half 4, there are $n^2 / 4$ valid $(k_1, k_2)$.
    - **Fix $k_1$ and sum over a run of $k_2$**: only take $a_{k_1} \le x$ (an $a_{k_1} > x$ was already counted from its partner). The positions with $a_{k_2} = 2x - a_{k_1}$ and $k_2 > k_1$ form one run $[p, q]$ of the sorted array. The upper index $n - 1 + k_1 - k_2$ runs over consecutive integers while the lower index stays fixed, so the hockey-stick identity $\sum_{t=0}^{T} \binom{t}{j} = \binom{T+1}{j+1}$ turns it into a difference of prefix sums:
 
