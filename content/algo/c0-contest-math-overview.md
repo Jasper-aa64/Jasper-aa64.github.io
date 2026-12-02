@@ -116,10 +116,15 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
      - **Check with $n = 4$**: $d(1..4) = 1, 2, 2, 3$, summing to 8; $\lfloor 4/d \rfloor = 4, 2, 1, 1$, also 8.
    - **The next step**: $\lfloor n/d \rfloor$ takes only $O(\sqrt n)$ distinct values, so summing block by block handles $n$ up to $10^{12}$. This step very often follows a swap.
 3. **Example: $\sum_{m=0}^{n} \binom{n}{m} \binom{m}{k}$, the number of ways to choose a subset $S$ and then $k$ of its elements as $T$**
-   - **With $S$ outside, it does not collapse**: each term $\binom{n}{m} \binom{m}{k}$ is easy to write, but the sum over $m$ has no ready formula. The condition "$|T| = k$" sits on the inner $T$.
-   - **Swap so $T$ is outside**: choose $T$ first, in $\binom{n}{k}$ ways. Then choose $S \supseteq T$: each of the other $n - k$ elements is in or out, so the inner sum runs freely:
+   - **Essence**: a binomial coefficient can always be unfolded into a sum of "1 per choice". Inner and outer then just mean which member of the pair $(S, T)$ you fix first and which you count second.
+   - **Unfold into a double sum**: $\binom{n}{m} = \sum_{|S| = m} 1$ and $\binom{m}{k} = \sum_{T \subseteq S,\ |T| = k} 1$; substituting gives $S$ outside and $T$ inside:
 
-     $$\sum_{m=0}^{n} \binom{n}{m} \binom{m}{k} = \binom{n}{k} \, 2^{n-k}.$$
+     $$\sum_{m=0}^{n} \binom{n}{m} \binom{m}{k} = \sum_{S} \sum_{T \subseteq S,\ |T| = k} 1.$$
+
+   - **With $S$ outside, it does not collapse**: for $|S| = m$ the inner sum is $\binom{m}{k}$, which changes with $m$, and the sum over $m$ has no ready formula. The reason is that $T$, which carries the condition $|T| = k$, is inside and tied to the outer $S$ by $T \subseteq S$.
+   - **Swap so $T$ is outside**: the inner sum only requires $S \supseteq T$; each of the other $n - k$ elements is in or out, giving $2^{n-k}$. That does not depend on which $T$ it is, so the outer sum just multiplies by the number of $T$:
+
+     $$\sum_{|T| = k} \sum_{S \supseteq T} 1 = \binom{n}{k} \, 2^{n-k}.$$
 
      - **Check with $n = 3$, $k = 1$**: $3 \cdot 1 + 3 \cdot 2 + 1 \cdot 3 = 12 = 3 \cdot 4$.
 
