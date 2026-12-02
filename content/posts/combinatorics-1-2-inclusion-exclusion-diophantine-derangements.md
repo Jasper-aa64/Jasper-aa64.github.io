@@ -1,6 +1,6 @@
 ---
 title: "Combinatorics #1.2: Inclusion-Exclusion, Bounded Diophantine Equations, and Derangements"
-date: 2026-04-20
+date: 2026-04-19
 slug: "combinatorics-1-2-inclusion-exclusion-diophantine-derangements"
 description: "Inclusion-exclusion in set and operator form, equal-count subproblems, bounded Diophantine counting, derangements, Stirling numbers, and selected contest problems."
 summary: "Inclusion-exclusion in set and operator form, equal-count subproblems, bounded Diophantine counting, derangements, Stirling numbers, and selected contest problems."

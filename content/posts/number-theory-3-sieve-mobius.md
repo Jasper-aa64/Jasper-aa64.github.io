@@ -1,6 +1,6 @@
 ---
 title: "Number Theory #3: From Eratosthenes to Möbius Inclusion-Exclusion"
-date: 2026-04-28T00:00:00+08:00
+date: 2026-07-02T00:00:00+08:00
 slug: "number-theory-3-sieve-mobius-inclusion-exclusion"
 description: "Computing μ via Eratosthenes sieving; the three-function framework (multiples count g, exact count f, coprime count h); Möbius inclusion-exclusion conclusions with worked examples and CF 803F full solution."
 summary: "Eratosthenes sieve for μ; g/f/h framework; Conclusions 1 and 2 with derivations and tables; GCD table intuition; CF 803F Coprime Subsequences with bottom-up and Möbius approaches."

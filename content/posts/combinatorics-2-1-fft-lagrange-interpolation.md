@@ -1,6 +1,6 @@
 ---
 title: "Combinatorics #2.1: FFT and Lagrange Interpolation"
-date: 2026-04-25
+date: 2026-04-29
 slug: "combinatorics-2-1-fft-lagrange-interpolation"
 description: "Polynomial representations, FFT/DFT over complex numbers, Triple Sums, Fuzzy Search (difference convolution), FFT template, Lagrange interpolation (O(n²) and O(n) equidistant), sum of k-th powers, Assigning Prizes polynomial DP."
 summary: "Polynomial representations, FFT/DFT over complex numbers, Triple Sums, Fuzzy Search (difference convolution), FFT template, Lagrange interpolation (O(n²) and O(n) equidistant), sum of k-th powers, Assigning Prizes polynomial DP."

@@ -1,6 +1,6 @@
 ---
 title: "Number Theory #4: Primality, Factorisation & Residues (Miller-Rabin, Pollard Rho, Tonelli-Shanks)"
-date: 2026-04-28T00:00:00+08:00
+date: 2026-07-10T00:00:00+08:00
 slug: "number-theory-4-primality-factorisation-residues"
 description: "Miller-Rabin deterministic primality test for 64-bit integers; Pollard Rho integer factorisation; Tonelli-Shanks square roots mod p; cubic roots via extension field; N-th residues over composite modulus via CRT."
 summary: "Miller-Rabin primality test, Pollard Rho factorisation, Tonelli-Shanks for quadratic residues, cubic residues via F_p[t]/(t^3-a), quartic residues by double square root, and general k-th residues via primitive root + BSGS, plus N-th residues mod composite."

@@ -1,6 +1,6 @@
 ---
 title: "Matrix #4: Matrix Problems — Fibonacci Subarray Sums, Gaussian Elimination & Expected Value"
-date: 2026-04-28T00:00:00+08:00
+date: 2026-07-30T00:00:00+08:00
 slug: "matrix-4-problems"
 description: "Fibonacci squared sums over all sub-arrays via segment tree with 4-tuple (prod, pre, suf, sum); expected number of random swaps to sort a permutation via cycle-decomposition state space and Gaussian elimination."
 summary: "Hard matrix problems: Fibonacci squared subarray sum with segment-tree 4-tuple and companion matrix; cycle-decomposition partition state space for random-swap sorting, first-step analysis, and Gaussian elimination."

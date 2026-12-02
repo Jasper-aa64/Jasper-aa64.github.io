@@ -1,6 +1,6 @@
 ---
 title: "Combinatorics: Order Theory — Chromatic Polynomials, Chordal Graphs, Order Polynomials, Dilworth & Hall"
-date: 2026-04-26
+date: 2026-06-03
 slug: "combinatorics-order-theory"
 description: "Chromatic polynomial, chordal/interval graphs, PEO product formula, order polynomials (chain/antichain/tree/DAG/divisor lattice), MacMahon formula, Dilworth, Mirsky, Hall's marriage theorem, Erdős–Szekeres, missile interception."
 summary: "Chromatic polynomial, chordal/interval graphs, PEO product formula, order polynomials (chain/antichain/tree/DAG/divisor lattice), MacMahon formula, Dilworth, Mirsky, Hall's marriage theorem, Erdős–Szekeres, missile interception."

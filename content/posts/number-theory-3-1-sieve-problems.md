@@ -1,6 +1,6 @@
 ---
 title: "Number Theory #3.1: Sieve Problems — Coin System DP via Sieve"
-date: 2026-04-28T00:00:00+08:00
+date: 2026-07-06T00:00:00+08:00
 slug: "number-theory-3-1-sieve-problems"
 description: "A sieve-style DP for a coin-system problem where every later denomination is a multiple of a previous one."
 summary: "Greedy optimality for divisibility-chain coin systems, DP over the maximum denomination, and a sieve-style transition by adding one larger coin."

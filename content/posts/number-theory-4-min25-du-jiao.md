@@ -1,6 +1,6 @@
 ---
 title: "Number Theory #4: Min_25 Sieve and Du Jiao Sieve"
-date: 2026-04-28T00:00:00+08:00
+date: 2026-07-14T00:00:00+08:00
 slug: "number-theory-4-min25-du-jiao-sieve"
 description: "Min_25 sieve for prefix sums of multiplicative functions in O(n^{3/4}/log n); Du Jiao sieve for μ and φ prefix sums in O(n^{2/3}) via convolution identities; worked examples including P3768 and 51Nod LCM/GCD sums."
 summary: "Min_25 sieve: theory, two complete examples, Lagrange interpolation for power sums. Du Jiao sieve: template, P3768, GCD sum, LCM sum."

@@ -1,6 +1,6 @@
 ---
 title: "Matrix #2: Gaussian Elimination — Real, Mod, Mod-2, Incremental"
-date: 2026-04-28T00:00:00+08:00
+date: 2026-07-22T00:00:00+08:00
 slug: "matrix-2-gaussian-elimination"
 description: "Gaussian elimination templates for linear systems, determinant, inverse, and rank over reals, modular arithmetic, and GF(2); incremental RREF maintenance; examples including Lights Out, Piet's Palette, and ICPC tree XOR queries."
 summary: "Gauss elimination: real/mod/mod-2 templates (solve, det, inv, rank); incremental online RREF; Extended Lights Out, CF 1344F abstract GF(2) modelling, 2024 ICPC Kunming interactive tree queries."

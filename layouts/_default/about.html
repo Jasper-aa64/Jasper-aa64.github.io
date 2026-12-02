@@ -26,32 +26,7 @@
   <section class="about-sec reveal">
     <h2 class="about-sec__head">{{ i18n "aboutStats" }}</h2>
     <div class="about-stats">
-      {{ $m := newScratch }}
-      {{ range $posts }}{{ $m.Add (.Date.Format "2006-01") 1 }}{{ end }}
-      {{ $months := slice }}{{ $max := 1 }}
-      {{ range $i := seq 11 -1 0 }}
-        {{ $t := now.AddDate 0 (mul -1 $i) 0 }}
-        {{ $n := $m.Get ($t.Format "2006-01") | default 0 }}
-        {{ if gt $n $max }}{{ $max = $n }}{{ end }}
-        {{ $months = $months | append (dict "label" (cond $zh (print ($t.Format "1") "月") ($t.Format "Jan")) "n" $n) }}
-      {{ end }}
-      <figure class="about-chart">
-        <figcaption>{{ i18n "aboutPerMonth" }}</figcaption>
-        <svg viewBox="0 0 600 190" role="img" aria-label="{{ i18n "aboutPerMonth" }}">
-          <path d="M20 160 H590" class="about-chart__axis"/>
-          {{ range $i, $mo := $months }}
-            {{ $x := add 24 (mul $i 48) }}
-            {{ $h := div (mul (float $mo.n) 130) $max }}
-            {{ if gt $mo.n 0 }}
-              <rect x="{{ $x }}" y="{{ sub 160 $h }}" width="32" height="{{ $h }}" rx="4" class="about-chart__bar"/>
-              <text x="{{ add $x 16 }}" y="{{ sub 152 $h }}" class="about-chart__n">{{ $mo.n }}</text>
-            {{ else }}
-              <rect x="{{ $x }}" y="157" width="32" height="3" rx="1.5" class="about-chart__bar about-chart__bar--zero"/>
-            {{ end }}
-            <text x="{{ add $x 16 }}" y="180" class="about-chart__m">{{ $mo.label }}</text>
-          {{ end }}
-        </svg>
-      </figure>
+      {{ partial "month-chart.html" (dict "posts" $posts) }}
       <div class="about-share">
         <p class="about-share__head">{{ i18n "aboutByCategory" }}</p>
         {{/* Second level: low-latency by chapter, algorithms by topic; a category without subcategories stays whole.

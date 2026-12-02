@@ -1,6 +1,6 @@
 ---
 title: "Matrix #3: Linear Basis (XOR Basis) & Simplex Method"
-date: 2026-04-28T00:00:00+08:00
+date: 2026-07-26T00:00:00+08:00
 slug: "matrix-3-linear-basis"
 description: "XOR linear basis over GF(2): construction, max/min XOR, k-th value, range basis; examples including median of XOR subsets, zero-XOR partitioning (CF 1101G), and XOR-divisibility counting; Simplex method for linear programming."
 summary: "XOR linear basis: full template with kth, range basis, normalisation; Nowcoder median example; CF 1101G prefix-XOR rank; gym 104768 C XOR-divisibility; Simplex LP solver."

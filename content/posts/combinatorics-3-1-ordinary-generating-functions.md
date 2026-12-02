@@ -1,6 +1,6 @@
 ---
 title: "Combinatorics #3.1: Ordinary Generating Functions"
-date: 2026-04-25
+date: 2026-05-22
 slug: "combinatorics-3-1-ordinary-generating-functions"
 description: "Formal power series basics, ordinary generating functions, inversion identities, generalized binomial expansions, bounded counting examples, and recurrence-to-closed-form examples such as Fibonacci and Catalan."
 summary: "Formal power series basics, ordinary generating functions, inversion identities, generalized binomial expansions, bounded counting examples, and recurrence-to-closed-form examples such as Fibonacci and Catalan."

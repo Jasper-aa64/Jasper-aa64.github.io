@@ -1,6 +1,6 @@
 ---
 title: "Combinatorics #1.2：容斥原理、不定方程、错排"
-date: 2026-04-20
+date: 2026-04-19
 slug: "combinatorics-1-2-cn"
 description: "容斥原理的集合与算子形式、有上下界不定方程计数（前缀和DP与分治NTT）、错排公式与第二类斯特林数。"
 summary: "容斥原理的集合与算子形式、有上下界不定方程计数（前缀和DP与分治NTT）、错排公式与第二类斯特林数。"

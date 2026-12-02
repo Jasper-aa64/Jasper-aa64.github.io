@@ -2662,3 +2662,23 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--rule-str
 .prose :is(h2, h3):hover .heading-anchor, .heading-anchor:focus-visible { opacity: 1; }
 .heading-anchor:hover { color: var(--accent); }
 @media (max-width: 760px) { .heading-anchor { display: none; } }
+
+/* ==========================================================================
+   Home hero, left column: posts per month (same chart as the About page) instead of a self-introduction.
+   ========================================================================== */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.hero__copy { width: clamp(300px, 40vw, 520px); }
+.hero__chart-wrap { width: 100%; }
+.hero__chart .about-chart__m, .hero__chart .about-chart__n { font-size: 18px; }
+@media (min-width: 1200px) {
+  .hero__copy { width: auto; }
+  .hero__chart-wrap { flex: 1; display: flex; }
+  .hero__chart { flex: 1; display: flex; flex-direction: column; }
+  .hero__chart svg { margin-top: auto; margin-bottom: auto; }
+}
+@media (max-width: 900px) {
+  .hero__copy { width: 100%; max-width: 620px; }
+}
+@media (max-width: 760px) {
+  .hero__chart .about-chart__m, .hero__chart .about-chart__n { font-size: 18px; }
+}

@@ -1,6 +1,6 @@
 ---
 title: "Combinatorics #0: Common Formulae & Conclusions"
-date: 2026-04-20
+date: 2026-04-06
 slug: "combinatorics-0-common-formulae-conclusions"
 description: "A compact toolkit of geometric sums, floor-sum transformations, XOR facts, Fibonacci identities, and perfect-square patterns."
 summary: "A compact toolkit of geometric sums, floor-sum transformations, XOR facts, Fibonacci identities, and perfect-square patterns."

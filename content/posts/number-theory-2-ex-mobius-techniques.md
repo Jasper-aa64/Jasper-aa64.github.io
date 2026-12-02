@@ -1,6 +1,6 @@
 ---
 title: "Number Theory #2-ex: Möbius Techniques"
-date: 2026-04-28T00:00:00+08:00
+date: 2026-06-24T00:00:00+08:00
 slug: "number-theory-2-ex-mobius-techniques"
 description: "Seven core Möbius-inversion manipulation techniques: loop shortening, gcd-to-divisor conversion, reduction to coprimality indicator, Dirichlet convolution substitution, divisor symmetry, triangle-to-full-matrix, and value-domain inversion."
 summary: "Seven core techniques for Möbius inversion problems: loop shortening, gcd indicator expansion, coprimality reduction, Dirichlet convolution via T=dk, divisor symmetry, diagonal symmetry, and value-domain cnt[] tricks."

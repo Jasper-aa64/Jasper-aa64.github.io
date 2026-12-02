@@ -1,6 +1,6 @@
 ---
 title: "Number Theory #1: Elementary Number Theory — GCD, LCM, Euler, CRT"
-date: 2026-04-28T00:00:00+08:00
+date: 2026-06-12T00:00:00+08:00
 slug: "number-theory-1-elementary"
 description: "GCD/LCM properties and subarray difference identity; Bézout's theorem and Frobenius; Euler's theorem, Fermat's little theorem, modular inverse; power-tower reduction via φ-chain; congruence systems and CRT; Legendre's formula for n!."
 summary: "GCD/LCM properties, Bézout/Frobenius, Euler's theorem with power-tower reduction and φ-chain technique, congruence system merging via exGCD, CRT, and n! prime factorisation via Legendre's formula."

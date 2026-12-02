@@ -1,6 +1,6 @@
 ---
 title: "Matrix #1: Matrix Fast Power — Linear Recurrence, DP Semirings & Kitamasa"
-date: 2026-04-28T00:00:00+08:00
+date: 2026-07-18T00:00:00+08:00
 slug: "matrix-1-fast-exponentiation"
 description: "Matrix multiplication and fast power; four patterns for encoding linear recurrences; four DP semirings (counting, boolean, min-plus, max-plus) with full templates; matrix + segment tree; Kitamasa algorithm."
 summary: "Matrix fast power for linear recurrences (4 patterns), 4 semiring templates (count/bool/min-plus/max-plus), matrix+segment tree for range-add Fibonacci queries, Kitamasa O(k²logn) and NTT O(k log²k logn)."

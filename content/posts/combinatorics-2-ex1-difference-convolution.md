@@ -1,6 +1,6 @@
 ---
 title: "Combinatorics #2-ex1: Difference (Correlation) Convolution"
-date: 2026-04-25
+date: 2026-05-12
 slug: "combinatorics-2-ex1-difference-convolution"
 description: "Cross-correlation via ordinary convolution: reverse-A and reverse-B extraction methods, derivation, and Ring Trick II (cyclic shift score maximisation via difference convolution)."
 summary: "Cross-correlation via ordinary convolution: reverse-A and reverse-B extraction methods, derivation, and Ring Trick II (cyclic shift score maximisation via difference convolution)."

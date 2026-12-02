@@ -1,6 +1,6 @@
 ---
 title: "Combinatorics #0.1: 计数中常用的结论"
-date: 2026-04-20
+date: 2026-04-10
 slug: "combinatorics-1-counting-conclusions"
 description: "常见计数结论、Lucas 定理、不定方程解计数、平面分拆、DAG 路径计数、多项式平移、XOR 均匀性与若干竞赛常用结论。"
 summary: "常见计数结论、Lucas 定理、不定方程解计数、平面分拆、DAG 路径计数、多项式平移、XOR 均匀性与若干竞赛常用结论。"

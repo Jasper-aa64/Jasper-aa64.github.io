@@ -1,6 +1,6 @@
 ---
 title: "Combinatorics #3.2: More Operations on Formal Power Series"
-date: 2026-04-25
+date: 2026-05-28
 slug: "combinatorics-3-2-more-operations-on-formal-power-series"
 description: "Newton iteration for polynomial inverse and square root, derivative/integral/composition of formal power series, logarithm and exponential of series, and worked examples including CF438E and a bad-modulus complete-knapsack generating function."
 summary: "Newton iteration for polynomial inverse and square root, derivative/integral/composition of formal power series, logarithm and exponential of series, and worked examples including CF438E and a bad-modulus complete-knapsack generating function."

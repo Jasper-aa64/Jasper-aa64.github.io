@@ -1,6 +1,6 @@
 ---
 title: "Number Theory #1.1: Divisibility Blocking (Floor-Division Decomposition)"
-date: 2026-04-28T00:00:00+08:00
+date: 2026-06-16T00:00:00+08:00
 slug: "number-theory-1-1-divisibility-blocking"
 description: "O(sqrt n) evaluation of floor-division sums by blocking; single-variable, two-variable, and multi-variable cases; ceiling-division variant; CSES 1082 example."
 summary: "Divisibility blocking for O(sqrt n) floor-sum evaluation: lemma, single-variable loop, O(1) interval sum requirements, two-variable min-trick, multi-variable pseudocode, and ceiling-division blocking."

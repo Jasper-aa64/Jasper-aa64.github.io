@@ -1,6 +1,6 @@
 ---
 title: "Combinatorics #1.1: Permutations and Combinations"
-date: 2026-04-24
+date: 2026-04-14
 slug: "combinatorics-1-1-permutations-combinations"
 description: "Hockey Stick identity, addition/multiplication principles, binomial identities, example problems: bitonic sequences, multiset permutations, multi-layer coloring DP, CCPC Subpermutation."
 summary: "Hockey Stick identity, addition/multiplication principles, binomial identities, example problems: bitonic sequences, multiset permutations, multi-layer coloring DP, CCPC Subpermutation."

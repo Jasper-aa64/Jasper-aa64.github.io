@@ -1,0 +1,32 @@
+{{/* Posts per month over the last 12 months, as a bar chart. Used on the About page and in the home hero.
+     Call with (dict "posts" $posts "class" "extra-class" "h" 190); h is the height of the 600-wide viewBox. */}}
+{{ $zh := eq site.Language.Lang "zh" }}
+{{ $H := .h | default 190 }}
+{{ $base := sub $H 30 }}
+{{ $top := sub $H 60 }}
+{{ $m := newScratch }}
+{{ range .posts }}{{ $m.Add (.Date.Format "2006-01") 1 }}{{ end }}
+{{ $months := slice }}{{ $max := 1 }}
+{{ range $i := seq 11 -1 0 }}
+  {{ $t := now.AddDate 0 (mul -1 $i) 0 }}
+  {{ $n := $m.Get ($t.Format "2006-01") | default 0 }}
+  {{ if gt $n $max }}{{ $max = $n }}{{ end }}
+  {{ $months = $months | append (dict "label" (cond $zh (print ($t.Format "1") "月") ($t.Format "Jan")) "n" $n) }}
+{{ end }}
+<figure class="about-chart{{ with .class }} {{ . }}{{ end }}">
+  <figcaption>{{ i18n "aboutPerMonth" }}</figcaption>
+  <svg viewBox="0 0 600 {{ $H }}" role="img" aria-label="{{ i18n "aboutPerMonth" }}">
+    <path d="M20 {{ $base }} H590" class="about-chart__axis"/>
+    {{ range $i, $mo := $months }}
+      {{ $x := add 24 (mul $i 48) }}
+      {{ $h := div (mul (float $mo.n) $top) $max }}
+      {{ if gt $mo.n 0 }}
+        <rect x="{{ $x }}" y="{{ sub $base $h }}" width="32" height="{{ $h }}" rx="4" class="about-chart__bar"/>
+        <text x="{{ add $x 16 }}" y="{{ sub (sub $base $h) 8 }}" class="about-chart__n">{{ $mo.n }}</text>
+      {{ else }}
+        <rect x="{{ $x }}" y="{{ sub $base 3 }}" width="32" height="3" rx="1.5" class="about-chart__bar about-chart__bar--zero"/>
+      {{ end }}
+      <text x="{{ add $x 16 }}" y="{{ sub $H 10 }}" class="about-chart__m">{{ $mo.label }}</text>
+    {{ end }}
+  </svg>
+</figure>

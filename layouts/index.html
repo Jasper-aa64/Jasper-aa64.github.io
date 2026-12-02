@@ -5,14 +5,9 @@
 
 <section class="hero wrap">
   <div class="hero__copy">
-    <p class="eyebrow reveal">{{ $p.kicker }}</p>
-    <div class="hero__intro">
-    <h1 class="hero__title reveal">
-      <span class="hero__hello">{{ $p.hello }}</span>
-      <em class="hero__name">{{ $p.name }}</em>
-    </h1>
-    <p class="hero__lede hero__topics reveal">{{ range $i, $t := $p.topics }}{{ if $i }}<span class="hero__sep" aria-hidden="true">|</span>{{ end }}<span>{{ $t }}</span>{{ end }}</p>
-    </div>
+    <h1 class="sr-only">{{ site.Title }}</h1>
+    {{/* The left column shows writing activity (posts per month) instead of a self-introduction. */}}
+    <div class="reveal hero__chart-wrap">{{ partial "month-chart.html" (dict "posts" $posts "class" "hero__chart" "h" 400) }}</div>
     <div class="hero__actions reveal">
       <a class="btn btn--solid" href="{{ "posts/" | relLangURL }}">{{ i18n "catAll" }} <span aria-hidden="true">→</span></a>
       <a class="btn" href="{{ site.Params.github }}" rel="me">GitHub <span aria-hidden="true">↗</span></a>

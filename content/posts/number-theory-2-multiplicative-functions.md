@@ -1,6 +1,6 @@
 ---
 title: "Number Theory #2: Multiplicative Functions, Möbius Inversion & Dirichlet Convolution"
-date: 2026-04-28T00:00:00+08:00
+date: 2026-06-20T00:00:00+08:00
 slug: "number-theory-2-multiplicative-functions"
 description: "Multiplicative functions and linear sieve; Möbius function and inversion in divisor and multiple forms; Dirichlet convolution; Du Jiao sieve for prefix sums of μ and φ; generalized Möbius inversion on posets."
 summary: "Multiplicative functions, single-point and linear-sieve evaluation; Möbius function, both forms of Möbius inversion with full derivations and examples; Dirichlet convolution, key identities, Du Jiao sieve; generalized Möbius inversion on posets."

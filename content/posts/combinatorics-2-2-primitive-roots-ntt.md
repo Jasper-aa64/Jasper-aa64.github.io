@@ -1,6 +1,6 @@
 ---
 title: "Combinatorics #2.2: Primitive Roots, Discrete Logarithm, NTT, Divide-and-Conquer NTT"
-date: 2026-04-25
+date: 2026-05-07
 slug: "combinatorics-2-2-primitive-roots-ntt"
 description: "Order and primitive roots (Euler's theorem, BSGS, exBSGS), discrete index as logarithm analogue, SGU 261 Discrete Roots, NTT theory and templates, divide-and-conquer NTT (product tree), Wannafly D team selection, Nowcoder 50F generating functions."
 summary: "Order and primitive roots (Euler's theorem, BSGS, exBSGS), discrete index as logarithm analogue, SGU 261 Discrete Roots, NTT theory and templates, divide-and-conquer NTT (product tree), Wannafly D team selection, Nowcoder 50F generating functions."
