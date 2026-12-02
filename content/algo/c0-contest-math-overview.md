@@ -228,11 +228,13 @@ When "exactly" is hard to count, count an easier relaxed quantity and invert bac
 
 #### Binomial inversion: subsets, depending only on size
 
-- **The relation**: let $g(j)$ count the ways that use only some $j$ given items without having to use all of them, and $f(i)$ the ways that use all of exactly $i$ items. Then $g(j) = \sum_{i \le j} \binom{j}{i} f(i)$, so
+- **Partial order**: set inclusion, as for inclusion–exclusion. The two parts of the heading say two different things.
+  - **Subsets**: the accumulation runs along subsets. Let $f(T)$ count the ways that use every item of $T$, and $g(S)$ the ways that use only items of $S$, not necessarily all. The items a way in $g(S)$ actually uses form some subset $T$ of $S$, so classifying by $T$ gives $g(S) = \sum_{T \subseteq S} f(T)$.
+  - **Depending only on size**: this is the extra symmetry over general inclusion–exclusion. $f(T)$ and $g(S)$ depend only on $|T|$ and $|S|$, not on which items they are, so write them $f(i)$ and $g(j)$. For $|S| = j$ there are $\binom{j}{i}$ subsets of size $i$, and merging them gives $g(j) = \sum_{i=0}^{j} \binom{j}{i} f(i)$.
+- **Inversion formula**: on subsets $\mu(T, S) = (-1)^{|S| - |T|}$ also depends only on size, and merging the same way gives
 
   $$f(m) = \sum_{j=0}^{m} (-1)^{m-j} \binom{m}{j} g(j).$$
 
-- **Relation to inclusion–exclusion**: when every term depends only on the size of the set, merging the $\binom{m}{j}$ terms of size $j$ gives the formula above.
 - **Example: colour $n$ cells in a row, adjacent cells differ, using exactly the $m$ given colours**: "use all of them" is hard, so relax to "use only colours among some $j$". There are $j$ choices for the first cell and each later cell differs from the one before, so $g(j) = j (j-1)^{n-1}$, and inverting gives
 
   $$f(m) = \sum_{j=1}^{m} (-1)^{m-j} \binom{m}{j} \, j \, (j-1)^{n-1}.$$
@@ -242,6 +244,7 @@ When "exactly" is hard to count, count an easier relaxed quantity and invert bac
 
 #### Min-max inversion: trading the maximum for minima
 
+- **Partial order**: subsets of $S$ under inclusion, the same order as inclusion–exclusion. $\max$ and $\min$ are not counts by themselves; fixing a threshold $x$ turns them into a union and an intersection of events, see the derivation below.
 - **Formula**: $\max(S) = \sum_{\varnothing \ne T \subseteq S} (-1)^{|T|+1} \min(T)$.
   - **Check with $S = \{1, 3\}$**: $1 + 3 - \min(1, 3) = 3 = \max$.
 - **Derivation**: fix $x$. "$\max(S) \ge x$" means "at least one is $\ge x$", the union of the events "$a_i \ge x$"; "$\min(T) \ge x$" means "all of $T$ are $\ge x$", their intersection. Apply inclusion–exclusion to the union, then sum over $x$ (for a non-negative integer, $a = \sum_{x \ge 1} [a \ge x]$).
