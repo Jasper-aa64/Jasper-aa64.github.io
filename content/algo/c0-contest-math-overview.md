@@ -103,11 +103,15 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 
 ### 2.2 Swap the Order of Summation
 
-**When the inner sum of a double sum cannot be evaluated, swap the two.** Why the swapped order is easier has a different reason in number theory and in binomial sums.
+**When the inner sum of a double sum $\sum_x \sum_{y \sim x}$ is hard, switch to $\sum_y \sum_{x \sim y}$.** The essence of swapping: when counting related pairs, fix the other coordinate first; it pays off because the relation is more regular in the reverse direction.
 
-1. **Two cases**
-   - **The essence of the number-theory swap (inner condition depends on the outer variable, such as $d \mid i$)**: replace "divisors of $i$" by "multiples of $d$", whose count is simply $\lfloor n/d \rfloor$.
-   - **The essence of the binomial swap (the condition sits on only one index)**: put the constrained index outside; only an unconstrained inner sum collapses to a closed form.
+| Relation | Forward (the original inner sum) | Reverse (the inner sum after swapping) |
+|---|---|---|
+| Divisibility | divisors of $i$: their number $d(i)$ jumps around with no pattern | multiples of $d$: evenly spaced, exactly $\lfloor n/d \rfloor$ of them |
+| Inclusion | subsets of size $k$ inside $S$: their number $\binom{m}{k}$ changes with $m = \lvert S \rvert$ | sets $S$ containing $T$: each other element is in or out, exactly $2^{n-k}$ of them |
+
+1. **A condition on a single index travels with that index**
+   - **Example**: $|T| = k$, or $a_k = x$ in Example 2 of 2.6. Once that index moves outside, the condition becomes a filter on the outer sum and never enters the inner one.
 2. **Example: $\sum_{i=1}^{n} d(i)$, where $d(i)$ is the number of divisors of $i$**
    - **Write it as a double sum and swap**:
 
