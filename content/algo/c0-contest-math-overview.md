@@ -84,7 +84,7 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
    - **Change what you enumerate**: group the objects by a characteristic, for example group subsets by their maximum.
    - **Swap the order of summation**: pairs $(i, d)$ are regrouped from by $i$ to by $d$.
    - **Count contributions**: pairs (object, part) are regrouped from by object to by part.
-2. **Write a 0/1 condition as a signed sum, then invert (2.3, 2.5)**: Möbius inversion, inclusion–exclusion, binomial inversion and min-max inversion are all Möbius inversion on a poset, just on different posets; 2.5 covers them one by one.
+2. **Write a 0/1 condition as a sum whose signs cancel, then invert (2.3, 2.5)**: Möbius inversion, inclusion–exclusion, binomial inversion and min-max inversion are all Möbius inversion on a poset, just on different posets; 2.5 covers them one by one.
 3. **Scope**: these apply when the answer is a sum or a count; optimization, construction and game problems rarely need them. For a systematic treatment see *Concrete Mathematics*, Chapter 2 (sums) and Chapter 5 (binomial coefficients).
 
 ### 2.1 Change What You Enumerate
@@ -125,11 +125,13 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 
 ### 2.3 Rewrite a Condition So It Expands
 
-**An indicator $[\cdots]$ or an "at least one bad thing" cannot be summed directly; write it as a sum, expand, and then you can swap the order.**
+**An indicator $[\cdots]$ or an "at least one bad thing" cannot be summed directly; write it as a sum whose signs cancel, expand, and then you can swap the order.** Signs cancelling means the terms are added and subtracted so that they total 1 when the condition holds and cancel exactly to 0 when it does not.
 
 1. **Two common expansions**
    - **$[\gcd(i, j) = 1] = \sum_{d \mid \gcd(i,j)} \mu(d)$**: a property of the Möbius function, the sum is 1 when the gcd is 1 and 0 otherwise.
+     - **How it cancels**: $\mu$ takes only $1, -1, 0$. For $\gcd = 6$, $d = 1, 2, 3, 6$ give $1, -1, -1, 1$, summing to 0; for $\gcd = 1$ there is only $\mu(1) = 1$.
    - **"At least one bad condition holds" expands by inclusion–exclusion**: $|A_1 \cup \cdots \cup A_k| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$, and intersections are usually easy to count.
+     - **How it cancels**: an element in exactly $t$ bad sets is counted $\binom{t}{k}$ times among the $S$ of size $k$, so with signs it is counted $\sum_{k \ge 1} (-1)^{k+1} \binom{t}{k} = 1$ time, exactly once. For $t = 3$: $3 - 3 + 1 = 1$.
 2. **Example: the number of coprime pairs with $1 \le i, j \le n$**
    - **Expand, then swap**:
 
