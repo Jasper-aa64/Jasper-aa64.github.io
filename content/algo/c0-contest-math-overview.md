@@ -84,9 +84,12 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
    - **Change what you enumerate**: group the objects by a characteristic, for example group subsets by their maximum.
    - **Swap the order of summation**: pairs $(i, d)$ are regrouped from by $i$ to by $d$.
    - **Count contributions**: pairs (object, part) are regrouped from by object to by part.
-2. **Write a condition as a sum, then invert (2.3, 2.5)**: both are Möbius inversion on a poset, just on different posets.
-   - **Divisibility**: $[\gcd(i, j) = 1] = \sum_{d \mid \gcd(i,j)} \mu(d)$.
-   - **Subsets**: inclusion–exclusion. When an intersection depends only on $|S|$, grouping by size gives binomial inversion.
+2. **Write a condition as a sum, then invert (2.3, 2.5)**: the inversions below are all Möbius inversion on a poset, just on different posets.
+   - **Möbius inversion: divisibility**: $[\gcd(i, j) = 1] = \sum_{d \mid \gcd(i,j)} \mu(d)$.
+   - **Inclusion–exclusion: subsets**: $|A_1 \cup \cdots \cup A_n| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$.
+   - **Binomial inversion: subsets, with intersections depending only on size**: group inclusion–exclusion by $|S|$ and the coefficients become $\binom{n}{k}$.
+   - **Min-max inversion: subsets, applied to the events "the $i$-th number is $\ge x$"**: $\max(S) = \sum_{\varnothing \ne T \subseteq S} (-1)^{|T|+1} \min(T)$. For each $x$, "$\max \ge x$" means "at least one is $\ge x$" and "$\min(T) \ge x$" means "all of $T$ are $\ge x$"; apply inclusion–exclusion and sum over $x$. It is mostly used for expectations, when $E[\max]$ is hard and $E[\min]$ is easy.
+     - **Check with $S = \{1, 3\}$**: $1 + 3 - \min(1, 3) = 3 = \max$.
 3. **Scope**: these apply when the answer is a sum or a count; optimization, construction and game problems rarely need them. For a systematic treatment see *Concrete Mathematics*, Chapter 2 (sums) and Chapter 5 (binomial coefficients).
 
 ### 2.1 Change What You Enumerate
