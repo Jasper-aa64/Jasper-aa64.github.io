@@ -1,7 +1,8 @@
 {{ define "main" }}
 {{ $isPost := or (eq .Section "posts") (and (eq .Section "algo") .Params.categories) }}
 {{ $s := partial "series.html" . }}
-{{ $hasToc := and .Params.toc (gt (len .TableOfContents) 40) }}
+{{ $toc := .TableOfContents }}{{ with .Params.tocend }}{{ $toc = $.Fragments.ToHTML 1 . false }}{{ end }}
+{{ $hasToc := and .Params.toc (gt (len $toc) 40) }}
 <article class="post{{ if $hasToc }} has-toc{{ end }}">
   <header class="post-head post-frame">
     {{ if $isPost }}
@@ -44,7 +45,7 @@
     {{ if $hasToc }}
       <details class="toc-mobile">
         <summary>{{ i18n "onThisPage" }}</summary>
-        <nav class="toc" aria-label="{{ i18n "onThisPage" }}">{{ .TableOfContents }}</nav>
+        <nav class="toc" aria-label="{{ i18n "onThisPage" }}">{{ $toc }}</nav>
       </details>
     {{ end }}
 
@@ -57,7 +58,7 @@
         <button class="toc-rail" type="button" aria-label="{{ i18n "onThisPage" }}" aria-expanded="false"></button>
         <div class="toc-side__panel">
           <p class="toc-side__label">{{ i18n "onThisPage" }}</p>
-          <nav class="toc">{{ .TableOfContents }}</nav>
+          <nav class="toc">{{ $toc }}</nav>
         </div>
       </aside>
     {{ end }}

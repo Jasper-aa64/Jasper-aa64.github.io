@@ -9,6 +9,7 @@ description: "No theorems here, only method: read the constraints and the modulu
 weight: 10
 math: true
 toc: true
+tocEnd: 4
 ---
 In the second half of a contest, a math problem rarely stops you because you do not know a theorem. It stops you in one of two ways:
 
@@ -192,45 +193,60 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 
 ### 2.5 Inversion: Trade "Exactly" for a Relaxed Count
 
-**When "exactly" is hard to count, count an easier relaxed quantity and invert back. Depending on the relation along which the relaxed quantity accumulates, there are four kinds: Möbius inversion (divisibility), inclusion–exclusion (subsets), binomial inversion (subsets, size only) and min-max inversion ($\max$ traded for $\min$). What they share is point 1; each one is in points 2–5.**
+When "exactly" is hard to count, count an easier relaxed quantity and invert back. Depending on the relation along which the relaxed quantity accumulates, there are four kinds:
 
-1. **What they share: Möbius inversion on a poset**
-   - **Essence**: when "exactly" is hard to count, count a relaxed quantity first, which is the "exactly" quantity accumulated along some partial order; then subtract the overcount along that order.
-   - **Form**: the wanted $f$ ("exactly") and the easy $g$ (some items forced, not "exactly") satisfy $g(y) = \sum_{x \le y} f(x)$, and inverting gives $f(y) = \sum_{x \le y} \mu(x, y) \, g(x)$. $\mu$ depends only on the partial order; each choice of order gives one of the inversions below.
-   - **How to recognise it**
-     - **The problem asks for "exactly"**: use exactly all $m$ colours, $\gcd$ exactly 1, no bad thing at all.
-     - **The relaxed version can be written down directly**: force some conditions and ignore the rest, or only require divisibility by $d$; the result is a product, a binomial coefficient or a $\lfloor n/d \rfloor$.
-     - **The maximum is hard, the minimum is easy**: you want the expectation or sum of a $\max$, and the $\min$ over any subset is easy.
-   - **How to use it**
-     - **Fix $f$ and $g$**: $f$ is the "exactly" quantity the problem wants, $g$ the relaxed one; write down which $f$ values add up to each $g$.
-     - **Identify the order, pick the inversion**: accumulation along divisibility gives Möbius inversion, along subsets gives inclusion–exclusion, depending only on size gives binomial inversion, trading $\max$ for $\min$ gives min-max inversion.
-     - **Plug in**: compute each $g$ and apply the matching $\mu$.
-2. **Möbius inversion: divisibility**
-   - **Order**: $d \le n$ means $d \mid n$; then $\mu(d, n) = \mu(n/d)$, the number-theoretic Möbius function.
-   - **Inversion formula**: $g(n) = \sum_{d \mid n} f(d)$ if and only if $f(n) = \sum_{d \mid n} \mu(n/d) \, g(d)$.
-   - **The step used most**: $[\gcd(i, j) = 1] = \sum_{d \mid \gcd(i,j)} \mu(d)$; see the coprime pairs in 2.3.
-3. **Inclusion–exclusion: subsets**
-   - **Order**: set inclusion, with $\mu(T, S) = (-1)^{|S| - |T|}$.
-   - **Inversion formula**: $|A_1 \cup \cdots \cup A_n| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$ (symbolic form: $N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$).
-   - **When to use it**: the union is hard and the intersections are easy. "No bad thing at all" is everything minus the union; see the derangements in 2.3.
-4. **Binomial inversion: subsets, depending only on size**
-   - **The relation**: let $g(j)$ count the ways that use only some $j$ given items without having to use all of them, and $f(i)$ the ways that use all of exactly $i$ items. Then $g(j) = \sum_{i \le j} \binom{j}{i} f(i)$, so
+- Möbius inversion: divisibility
+- Inclusion–exclusion: subsets
+- Binomial inversion: subsets, size only
+- Min-max inversion: $\max$ traded for $\min$
 
-     $$f(m) = \sum_{j=0}^{m} (-1)^{m-j} \binom{m}{j} g(j).$$
+#### What they share: Möbius inversion on a poset
 
-   - **Relation to inclusion–exclusion**: when every term depends only on the size of the set, merging the $\binom{m}{j}$ terms of size $j$ gives the formula above.
-   - **Example: colour $n$ cells in a row, adjacent cells differ, using exactly the $m$ given colours**: "use all of them" is hard, so relax to "use only colours among some $j$". There are $j$ choices for the first cell and each later cell differs from the one before, so $g(j) = j (j-1)^{n-1}$, and inverting gives
+- **Essence**: when "exactly" is hard to count, count a relaxed quantity first, which is the "exactly" quantity accumulated along some partial order; then subtract the overcount along that order.
+- **Form**: the wanted $f$ ("exactly") and the easy $g$ (some items forced, not "exactly") satisfy $g(y) = \sum_{x \le y} f(x)$, and inverting gives $f(y) = \sum_{x \le y} \mu(x, y) \, g(x)$. $\mu$ depends only on the partial order; each choice of order gives one of the inversions below.
+- **How to recognise it**
+  - **The problem asks for "exactly"**: use exactly all $m$ colours, $\gcd$ exactly 1, no bad thing at all.
+  - **The relaxed version can be written down directly**: force some conditions and ignore the rest, or only require divisibility by $d$; the result is a product, a binomial coefficient or a $\lfloor n/d \rfloor$.
+  - **The maximum is hard, the minimum is easy**: you want the expectation or sum of a $\max$, and the $\min$ over any subset is easy.
+- **How to use it**
+  - **Fix $f$ and $g$**: $f$ is the "exactly" quantity the problem wants, $g$ the relaxed one; write down which $f$ values add up to each $g$.
+  - **Identify the order, pick the inversion**: accumulation along divisibility gives Möbius inversion, along subsets gives inclusion–exclusion, depending only on size gives binomial inversion, trading $\max$ for $\min$ gives min-max inversion.
+  - **Plug in**: compute each $g$ and apply the matching $\mu$.
+- **Relation to prefix sums**: when the partial order is the ordinary order on numbers, $g$ is the prefix sum of $f$ and inversion is just the difference $f(v) = g(v) - g(v-1)$. There $f$ is usually easy to count directly, so no inversion is needed. The four kinds below are all cases where $f$ is hard to count directly and the relaxed $g$ is easy.
 
-     $$f(m) = \sum_{j=1}^{m} (-1)^{m-j} \binom{m}{j} \, j \, (j-1)^{n-1}.$$
+#### Möbius inversion: divisibility
 
-     - **Check the edge $n = 1$**: $f(m) = \sum_j (-1)^{m-j} \binom{m}{j} j$, which is 1 for $m = 1$ and 0 for $m \ge 2$, as it should be since one cell holds one colour.
-     - **Check $n = 2$, $m = 2$**: only "AB" and "BA", 2 ways; the formula gives $-\binom21 \cdot 1 \cdot 0 + \binom22 \cdot 2 \cdot 1 = 2$.
-5. **Min-max inversion: subsets, applied to the events "the $i$-th number is $\ge x$"**
-   - **Formula**: $\max(S) = \sum_{\varnothing \ne T \subseteq S} (-1)^{|T|+1} \min(T)$.
-     - **Check with $S = \{1, 3\}$**: $1 + 3 - \min(1, 3) = 3 = \max$.
-   - **Derivation**: fix $x$. "$\max(S) \ge x$" means "at least one is $\ge x$", the union of the events "$a_i \ge x$"; "$\min(T) \ge x$" means "all of $T$ are $\ge x$", their intersection. Apply inclusion–exclusion to the union, then sum over $x$ (for a non-negative integer, $a = \sum_{x \ge 1} [a \ge x]$).
-   - **When to use it**: for expectations, when $E[\max]$ is hard and $E[\min]$ is easy, take expectations on both sides. For example, each draw is one of $n$ kinds uniformly at random, and we want the expected number of draws to collect all kinds: $\max$ is the time all are collected, $\min(T)$ is the first time some kind in $T$ appears, which is geometric with mean $n / |T|$.
-     - **Check with $n = 2$**: $\binom21 \cdot 2 - \binom22 \cdot 1 = 3$. Directly: the first draw always gives one kind, then the other takes 2 draws on average, 3 in total.
+- **Order**: $d \le n$ means $d \mid n$; then $\mu(d, n) = \mu(n/d)$, the number-theoretic Möbius function.
+- **Inversion formula**: $g(n) = \sum_{d \mid n} f(d)$ if and only if $f(n) = \sum_{d \mid n} \mu(n/d) \, g(d)$.
+- **The step used most**: $[\gcd(i, j) = 1] = \sum_{d \mid \gcd(i,j)} \mu(d)$; see the coprime pairs in 2.3.
+
+#### Inclusion–exclusion: subsets
+
+- **Order**: set inclusion, with $\mu(T, S) = (-1)^{|S| - |T|}$.
+- **Inversion formula**: $|A_1 \cup \cdots \cup A_n| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$ (symbolic form: $N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$).
+- **When to use it**: the union is hard and the intersections are easy. "No bad thing at all" is everything minus the union; see the derangements in 2.3.
+
+#### Binomial inversion: subsets, depending only on size
+
+- **The relation**: let $g(j)$ count the ways that use only some $j$ given items without having to use all of them, and $f(i)$ the ways that use all of exactly $i$ items. Then $g(j) = \sum_{i \le j} \binom{j}{i} f(i)$, so
+
+  $$f(m) = \sum_{j=0}^{m} (-1)^{m-j} \binom{m}{j} g(j).$$
+
+- **Relation to inclusion–exclusion**: when every term depends only on the size of the set, merging the $\binom{m}{j}$ terms of size $j$ gives the formula above.
+- **Example: colour $n$ cells in a row, adjacent cells differ, using exactly the $m$ given colours**: "use all of them" is hard, so relax to "use only colours among some $j$". There are $j$ choices for the first cell and each later cell differs from the one before, so $g(j) = j (j-1)^{n-1}$, and inverting gives
+
+  $$f(m) = \sum_{j=1}^{m} (-1)^{m-j} \binom{m}{j} \, j \, (j-1)^{n-1}.$$
+
+  - **Check the edge $n = 1$**: $f(m) = \sum_j (-1)^{m-j} \binom{m}{j} j$, which is 1 for $m = 1$ and 0 for $m \ge 2$, as it should be since one cell holds one colour.
+  - **Check $n = 2$, $m = 2$**: only "AB" and "BA", 2 ways; the formula gives $-\binom21 \cdot 1 \cdot 0 + \binom22 \cdot 2 \cdot 1 = 2$.
+
+#### Min-max inversion: trading the maximum for minima
+
+- **Formula**: $\max(S) = \sum_{\varnothing \ne T \subseteq S} (-1)^{|T|+1} \min(T)$.
+  - **Check with $S = \{1, 3\}$**: $1 + 3 - \min(1, 3) = 3 = \max$.
+- **Derivation**: fix $x$. "$\max(S) \ge x$" means "at least one is $\ge x$", the union of the events "$a_i \ge x$"; "$\min(T) \ge x$" means "all of $T$ are $\ge x$", their intersection. Apply inclusion–exclusion to the union, then sum over $x$ (for a non-negative integer, $a = \sum_{x \ge 1} [a \ge x]$).
+- **When to use it**: for expectations, when $E[\max]$ is hard and $E[\min]$ is easy, take expectations on both sides. For example, each draw is one of $n$ kinds uniformly at random, and we want the expected number of draws to collect all kinds: $\max$ is the time all are collected, $\min(T)$ is the first time some kind in $T$ appears, which is geometric with mean $n / |T|$.
+  - **Check with $n = 2$**: $\binom21 \cdot 2 - \binom22 \cdot 1 = 3$. Directly: the first draw always gives one kind, then the other takes 2 draws on average, 3 in total.
 
 ### 2.6 Examples: Putting the Moves Together
 
