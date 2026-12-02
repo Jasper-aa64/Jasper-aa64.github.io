@@ -199,15 +199,13 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
      $$f(m) = \sum_{j=0}^{m} (-1)^{m-j} \binom{m}{j} g(j).$$
 
    - **Relation to inclusion–exclusion**: when every term depends only on the size of the set, merging the $\binom{m}{j}$ terms of size $j$ gives the formula above.
-5. **Example (binomial inversion): colour $n$ cells in a row, adjacent cells differ, using exactly the $m$ given colours**
-   - **"Use all of them" is hard; relax to "use only colours among some $j$"**: $j$ choices for the first cell, and each later cell differs from the one before, so $g(j) = j (j-1)^{n-1}$.
-   - **Invert**:
+   - **Example: colour $n$ cells in a row, adjacent cells differ, using exactly the $m$ given colours**: "use all of them" is hard, so relax to "use only colours among some $j$". There are $j$ choices for the first cell and each later cell differs from the one before, so $g(j) = j (j-1)^{n-1}$, and inverting gives
 
      $$f(m) = \sum_{j=1}^{m} (-1)^{m-j} \binom{m}{j} \, j \, (j-1)^{n-1}.$$
 
      - **Check the edge $n = 1$**: $f(m) = \sum_j (-1)^{m-j} \binom{m}{j} j$, which is 1 for $m = 1$ and 0 for $m \ge 2$, as it should be since one cell holds one colour.
      - **Check $n = 2$, $m = 2$**: only "AB" and "BA", 2 ways; the formula gives $-\binom21 \cdot 1 \cdot 0 + \binom22 \cdot 2 \cdot 1 = 2$.
-6. **Min-max inversion: subsets, applied to the events "the $i$-th number is $\ge x$"**
+5. **Min-max inversion: subsets, applied to the events "the $i$-th number is $\ge x$"**
    - **Formula**: $\max(S) = \sum_{\varnothing \ne T \subseteq S} (-1)^{|T|+1} \min(T)$.
      - **Check with $S = \{1, 3\}$**: $1 + 3 - \min(1, 3) = 3 = \max$.
    - **Derivation**: fix $x$. "$\max(S) \ge x$" means "at least one is $\ge x$", the union of the events "$a_i \ge x$"; "$\min(T) \ge x$" means "all of $T$ are $\ge x$", their intersection. Apply inclusion–exclusion to the union, then sum over $x$ (for a non-negative integer, $a = \sum_{x \ge 1} [a \ge x]$).
