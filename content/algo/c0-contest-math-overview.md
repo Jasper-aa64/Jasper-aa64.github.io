@@ -94,11 +94,11 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 
 ### 2.2 Swap the Order of Summation
 
-**When the inner sum of a double sum cannot be evaluated, swap the two; the inner sum often becomes a number you can write down, or takes exactly the shape of some identity.** This holds for number theory and binomial sums alike: once you have a double sum, ask whether the other order is easier.
+**When the inner sum of a double sum cannot be evaluated, swap the two.** Why the swapped order is easier has a different reason in number theory and in binomial sums.
 
-1. **When to use it**
-   - **The inner sum runs over "all $d$ with $d \mid i$"**: swapped, it becomes "for each $d$, how many $i$ satisfy the condition", which is usually some $\lfloor n/d \rfloor$.
-   - **In a binomial sum, the problem's condition sits on only one index**: put the constrained index outside to filter, and the free one inside; only then can the inner sum collapse by an identity such as Vandermonde's convolution.
+1. **Two cases**
+   - **Number theory: the inner sum's condition depends on the outer variable**: for example, the inner sum runs over "all $d$ with $d \mid i$". The essence is to replace "which $d$ go with each $i$" by "which $i$ go with each $d$", so the inner sum turns from a list of conditions into a count, usually some $\lfloor n/d \rfloor$.
+   - **Binomial sums: the problem's condition sits on only one index**: the essence is to filter by the constrained index outside, so the inner sum runs freely over the unconstrained one, which is exactly the shape of an identity such as Vandermonde's convolution.
 2. **Example: $\sum_{i=1}^{n} d(i)$, where $d(i)$ is the number of divisors of $i$**
    - **Write it as a double sum and swap**:
 
