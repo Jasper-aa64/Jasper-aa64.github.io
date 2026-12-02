@@ -150,9 +150,11 @@ Each identity below gives the formula, then what it counts. To recognise one, wa
    - **One step with a slack variable**: let $w = n - (x+y+z) + 1 \ge 1$; four positive integers sum to $n + 1$, giving $\binom{n}{3}$. Both routes give the same formula.
      - **Check with $n = 4$**: sum 3 has only $(1,1,1)$ and sum 4 has 3 solutions, $4 = \binom{4}{3}$ in total.
 3. **Every variable at most $k$: inclusion–exclusion**
-   - **Force $j$ variables over the bound**: subtract $k + 1$ from each of these $j$, leave the rest free, and sum over $j$ with signs (symbolically $N\big(\prod_{i=1}^{n} (1 - A_i)\big)$ with $A_i$ meaning $x_i \ge k + 1$, expanded and grouped by the number $j$ chosen):
+   - **Force $j$ variables over the bound**: subtract $k + 1$ from each of these $j$, leave the rest free, and sum over $j$ with signs:
 
      $$\sum_{j \ge 0} (-1)^j \binom{n}{j} \binom{S - j(k+1) + n - 1}{n - 1}.$$
+
+     (Symbolic form: $N\big(\prod_{i=1}^{n} (1 - A_i)\big) = \sum_{j \ge 0} (-1)^j \binom{n}{j} N(A_1 A_2 \cdots A_j)$, where $A_i$ means $x_i \ge k + 1$ and $N(A_1 \cdots A_j)$ is the $\binom{S - j(k+1) + n - 1}{n - 1}$ above.)
 
      Only terms with $S - j(k+1) \ge 0$ are nonzero, so $j$ stops at $\lfloor S/(k+1) \rfloor$, in $O(S/k)$.
      - **Check with $n = 2$, $k = 1$, $S = 2$**: the only solution is $(1, 1)$. The formula gives $\binom{3}{1} - 2 \binom{1}{1} = 1$.
