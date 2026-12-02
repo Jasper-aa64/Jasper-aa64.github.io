@@ -226,7 +226,23 @@ When "exactly" is hard to count, count an easier relaxed quantity and invert bac
 #### Möbius inversion: divisibility
 
 - **Order**: $d \le n$ means $d \mid n$; then $\mu(d, n) = \mu(n/d)$, the number-theoretic Möbius function.
-- **Inversion formula**: $g(n) = \sum_{d \mid n} f(d)$ if and only if $f(n) = \sum_{d \mid n} \mu(n/d) \, g(d)$.
+- **Inversion formula**: two forms.
+  - **Divisor form (summing over divisors)**:
+
+    $$g(n) = \sum_{d \mid n} f(d),$$
+
+    and inverting gives
+
+    $$f(n) = \sum_{d \mid n} \mu(n/d) \, g(d).$$
+
+  - **Multiple form (summing over multiples)**:
+
+    $$g(n) = \sum_{n \mid m} f(m),$$
+
+    and inverting gives
+
+    $$f(n) = \sum_{n \mid m} \mu(m/n) \, g(m).$$
+
 - **The step used most**: $[\gcd(i, j) = 1] = \sum_{d \mid \gcd(i,j)} \mu(d)$; see the coprime pairs in 2.3.
 
 #### Inclusion–exclusion: subsets
