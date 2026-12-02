@@ -84,7 +84,7 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
    - **Change what you enumerate**: group the objects by a characteristic, for example group subsets by their maximum.
    - **Swap the order of summation**: pairs $(i, d)$ are regrouped from by $i$ to by $d$.
    - **Count contributions**: pairs (object, part) are regrouped from by object to by part.
-2. **Write a condition as a sum, then invert (2.3, 2.5)**: Möbius inversion, inclusion–exclusion, binomial inversion and min-max inversion are all Möbius inversion on a poset, just on different posets; 2.5 covers them one by one.
+2. **Write a 0/1 condition as a signed sum, then invert (2.3, 2.5)**: Möbius inversion, inclusion–exclusion, binomial inversion and min-max inversion are all Möbius inversion on a poset, just on different posets; 2.5 covers them one by one.
 3. **Scope**: these apply when the answer is a sum or a count; optimization, construction and game problems rarely need them. For a systematic treatment see *Concrete Mathematics*, Chapter 2 (sums) and Chapter 5 (binomial coefficients).
 
 ### 2.1 Change What You Enumerate
@@ -161,9 +161,17 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 
 **"Exactly $k$" is hard to count, "these $k$ chosen, the rest unconstrained" is easy; binomial inversion connects the two. When "no bad thing at all" is hard, count everything and subtract the bad ones.**
 
-1. **The common form: Möbius inversion on a poset**
-   - **What is easy and what is wanted**: $g$ is the easy quantity (some items forced, not "exactly"), $f$ is the wanted one ("exactly"). They are related by $g(y) = \sum_{x \le y} f(x)$, where "$\le$" is some partial order.
-   - **Inversion**: $f(y) = \sum_{x \le y} \mu(x, y) \, g(x)$. $\mu$ depends only on the partial order; each choice of order gives one of the inversions below.
+1. **What they share: Möbius inversion on a poset**
+   - **Essence**: when "exactly" is hard to count, count a relaxed quantity first, which is the "exactly" quantity accumulated along some partial order; then subtract the overcount along that order.
+   - **Form**: the wanted $f$ ("exactly") and the easy $g$ (some items forced, not "exactly") satisfy $g(y) = \sum_{x \le y} f(x)$, and inverting gives $f(y) = \sum_{x \le y} \mu(x, y) \, g(x)$. $\mu$ depends only on the partial order; each choice of order gives one of the inversions below.
+   - **How to recognise it**
+     - **The problem asks for "exactly"**: use exactly all $m$ colours, $\gcd$ exactly 1, no bad thing at all.
+     - **The relaxed version can be written down directly**: force some conditions and ignore the rest, or only require divisibility by $d$; the result is a product, a binomial coefficient or a $\lfloor n/d \rfloor$.
+     - **The maximum is hard, the minimum is easy**: you want the expectation or sum of a $\max$, and the $\min$ over any subset is easy.
+   - **How to use it**
+     - **Fix $f$ and $g$**: $f$ is the "exactly" quantity the problem wants, $g$ the relaxed one; write down which $f$ values add up to each $g$.
+     - **Identify the order, pick the inversion**: accumulation along divisibility gives Möbius inversion, along subsets gives inclusion–exclusion, depending only on size gives binomial inversion, trading $\max$ for $\min$ gives min-max inversion.
+     - **Plug in**: compute each $g$ and apply the matching $\mu$.
 2. **Möbius inversion: divisibility**
    - **Order**: $d \le n$ means $d \mid n$; then $\mu(d, n) = \mu(n/d)$, the number-theoretic Möbius function.
    - **Inversion formula**: $g(n) = \sum_{d \mid n} f(d)$ if and only if $f(n) = \sum_{d \mid n} \mu(n/d) \, g(d)$.
