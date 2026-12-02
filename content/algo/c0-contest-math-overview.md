@@ -5,7 +5,7 @@ lastmod: 2026-12-01
 slug: "c0-contest-math-overview"
 categories: [Problem Solving]
 tags: [math, problem-solving]
-description: "No theorems here, only method: read the constraints and the modulus to fix the complexity, print a table of small answers; derive formulas with five moves (change what you enumerate, swap the order of summation, rewrite a condition so it expands, count contributions, trade exactly for at-least), each with a hand-checked example, then CCPC 2026 Online M to show how a sum of binomials is closed off with Vandermonde's convolution and the hockey-stick identity; check the result with small cases by hand, the table, edge cases, and two derivations that meet; end with a one-line essence for each topic and a checklist for when you are stuck."
+description: "No theorems here, only method: read the constraints and the modulus to fix the complexity, print a table of small answers; derive formulas with five moves (change what you enumerate, swap the order of summation, rewrite a condition so it expands, count contributions, trade exactly for at-least), each with a hand-checked example, then CCPC 2026 Online M to show how a sum of binomials is closed off with Vandermonde's convolution and the hockey-stick identity; check the result with small cases by hand, the table, edge cases, and two derivations that meet; end with a checklist for when you are stuck."
 weight: 10
 math: true
 toc: true
@@ -328,23 +328,7 @@ signed main() {
 3. **Make two routes meet**: derive again with a different set of moves (Example 1 of 2.6), or once with generating functions and once with a combinatorial argument (the inclusion–exclusion in [G2](/algo/g2-ogf-modeling/) 2.1).
 4. **Check magnitudes**: whether the answer overflows `long long`, whether a product must be reduced first, whether an exponent must be reduced mod $p - 1$.
 
-## 4. One-Line Essence of Each Kind of Problem
-
-First recognise which kind a problem is, then go to that post for the tools.
-
-- **Sums of binomials**: both sides count the same choices, so classifying them another way collapses the sum into one binomial, see [K1](/algo/k1-binomial-coefficients/).
-- **Counting**: if a configuration splits into independent parts, the total is the product of the parts; written as polynomials, that is a generating function, see [G2](/algo/g2-ogf-modeling/).
-- **Labelled counting**: if relabelling the same counts gives a new configuration, use exponential generating functions, see [G3](/algo/g3-egf-power-series/).
-- **"Exactly"**: count "these chosen, the rest free" first, then invert or use inclusion–exclusion, see 2.5 and the Stirling numbers in [G4](/algo/g4-distribution-models/).
-- **Expectation**: linearity of expectation is contribution counting; split "the expected total" into "the probability of each part", see [P1](/algo/p1-probability-expectation/).
-- **Repeated operations, asking whether a target is reachable**: find what the operation preserves (a necessary condition), then a canonical form to prove sufficiency, see [I1](/algo/i1-invariants-construction/).
-- **XOR**: XOR is addition without carries and also addition over GF(2); splitting by bits, prefix cancellation and the linear basis all come from this, see [X1](/algo/x1-xor-patterns/) and [L3](/algo/l3-xor-basis/).
-- **Number theory where brute force surprisingly passes**: there is a small bound behind it (prime gaps, number of prime factors, the harmonic series, gcd chains), see [N1](/algo/n1-number-theory-facts/).
-- **The $10^{18}$-th term of a linear recurrence**: when designing the state, ask "what does one step to the next term need", put all of it in a vector, and it becomes matrix power, see [L1](/algo/l1-linear-algebra/).
-- **A $\sum_{i+j=k}$ appears**: it is a convolution; for a difference of indices reverse one side, for indices mod $n$ duplicate one side, see [G1](/algo/g1-convolution-ntt/).
-- **A bitmask problem has $\sum_{i \oplus j = S}$, or "sum or best over all subsets"**: it is bitwise convolution or SOS DP, turning $3^n$ into $n 2^n$, see [F1](/algo/f1-fwt-sos/).
-
-## 5. What to Do When Stuck
+## 4. What to Do When Stuck
 
 > **When stuck: try these in order**
 >
