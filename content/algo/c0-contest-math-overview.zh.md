@@ -172,7 +172,7 @@ tocEnd: 4
 3. **例子：$1 \le i, j \le n$ 中互质的数对个数**
    - **展开再交换**：
 
-     $$\sum_{i,j \le n} \sum_{d \mid \gcd(i,j)} \mu(d) = \sum_{d=1}^{n} \mu(d) \left\lfloor \frac{n}{d} \right\rfloor^2.$$
+     $$\sum_{i,j \le n} [\gcd(i,j) = 1] = \sum_{i,j \le n} \sum_{d \mid \gcd(i,j)} \mu(d) = \sum_{d=1}^{n} \mu(d) \left\lfloor \frac{n}{d} \right\rfloor^2.$$
 
      第二步是 2.2：$d \mid \gcd(i, j)$ 等价于 $d \mid i$ 且 $d \mid j$，各有 $\lfloor n/d \rfloor$ 个。
      - **核对 $n = 3$**：9 个数对里只有 $(2, 2)$、$(3, 3)$ 不互质，共 7 个；公式 $9 - 1 - 1 + 0 = 7$（$\mu(1) = 1$，$\mu(2) = \mu(3) = -1$）。

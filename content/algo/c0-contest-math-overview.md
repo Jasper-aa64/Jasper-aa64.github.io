@@ -172,7 +172,7 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 3. **Example: the number of coprime pairs with $1 \le i, j \le n$**
    - **Expand, then swap**:
 
-     $$\sum_{i,j \le n} \sum_{d \mid \gcd(i,j)} \mu(d) = \sum_{d=1}^{n} \mu(d) \left\lfloor \frac{n}{d} \right\rfloor^2.$$
+     $$\sum_{i,j \le n} [\gcd(i,j) = 1] = \sum_{i,j \le n} \sum_{d \mid \gcd(i,j)} \mu(d) = \sum_{d=1}^{n} \mu(d) \left\lfloor \frac{n}{d} \right\rfloor^2.$$
 
      The second step is 2.2: $d \mid \gcd(i, j)$ means $d \mid i$ and $d \mid j$, with $\lfloor n/d \rfloor$ choices each.
      - **Check with $n = 3$**: of the 9 pairs only $(2, 2)$ and $(3, 3)$ are not coprime, leaving 7; the formula gives $9 - 1 - 1 + 0 = 7$ ($\mu(1) = 1$, $\mu(2) = \mu(3) = -1$).
