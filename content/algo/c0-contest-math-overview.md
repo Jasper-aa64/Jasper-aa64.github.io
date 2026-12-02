@@ -99,7 +99,9 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 1. **Common characteristics**
    - **Subsets → maximum**: there are $2^n$ subsets but only $n$ possible maxima.
    - **Pairs → $\gcd$**: there are $n^2$ pairs but only $n$ possible gcds.
-2. **Example: the sum of the maximum over all non-empty subsets**
+2. **When several quantities take few values, pick the one the condition constrains directly**
+   - **Example**: in 2.7 both the length of the subsequence and the middle position take only $n$ values, but "the median is $x$" constrains the middle position. Enumerate the length first and the condition lands in the inner sum, where it cannot be collapsed.
+3. **Example: the sum of the maximum over all non-empty subsets**
    - **Enumerate the maximum instead**: sort the numbers; the $i$-th smallest, $a_i$, is the maximum exactly when the subset contains it and every other element comes from the first $i - 1$, which gives $2^{i-1}$ subsets.
    - **Answer**: $\sum_i a_i \, 2^{i-1}$, in $O(n \log n)$.
      - **Check with $a = (1, 2, 3)$**: the 7 subsets have maxima $1, 2, 3, 2, 3, 3, 3$, summing to 17; the formula gives $1 \cdot 1 + 2 \cdot 2 + 3 \cdot 4 = 17$.
@@ -110,7 +112,7 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 
 1. **Two cases**
    - **Number theory: the inner sum's condition depends on the outer variable**: for example, the inner sum runs over "all $d$ with $d \mid i$". The essence is to replace "which $d$ go with each $i$" by "which $i$ go with each $d$", so the inner sum turns from a list of conditions into a count, usually some $\lfloor n/d \rfloor$.
-   - **Binomial sums: the problem's condition sits on only one index**: the essence is to filter by the constrained index outside, so the inner sum runs freely over the unconstrained one, which is exactly the shape of an identity such as Vandermonde's convolution.
+   - **Binomial sums: the problem's condition sits on only one index**: the essence is to filter by the constrained index outside, so the inner sum runs freely over the unconstrained one, which is often just a power of 2 or the shape of some identity.
 2. **Example: $\sum_{i=1}^{n} d(i)$, where $d(i)$ is the number of divisors of $i$**
    - **Write it as a double sum and swap**:
 
@@ -118,9 +120,13 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 
      - **Check with $n = 4$**: $d(1..4) = 1, 2, 2, 3$, summing to 8; $\lfloor 4/d \rfloor = 4, 2, 1, 1$, also 8.
    - **The next step**: $\lfloor n/d \rfloor$ takes only $O(\sqrt n)$ distinct values, so summing block by block handles $n$ up to $10^{12}$. This step very often follows a swap.
-3. **Example: the odd-length part of 2.7**
-   - **Following the statement gives the wrong order**: fix the length $2i + 1$ first, then look for the middle position $k$, giving $\sum_i \sum_{k : a_k = x} \binom{k-1}{i} \binom{n-k}{i}$. The inner sum over $k$ is filtered by $a_k = x$, so no identity applies and the derivation stalls here.
-   - **After swapping**: $\sum_{k : a_k = x} \sum_i \binom{k-1}{i} \binom{n-k}{i}$, and the inner sum over $i$ is exactly Vandermonde's convolution, equal to $\binom{n-1}{k-1}$; the derivation is in 2.7.
+3. **Example: $\sum_{m=0}^{n} \binom{n}{m} \binom{m}{k}$, the number of ways to choose a subset $S$ and then $k$ of its elements as $T$**
+   - **With $S$ outside, it does not collapse**: each term $\binom{n}{m} \binom{m}{k}$ is easy to write, but the sum over $m$ has no ready formula. The condition "$|T| = k$" sits on the inner $T$.
+   - **Swap so $T$ is outside**: choose $T$ first, in $\binom{n}{k}$ ways. Then choose $S \supseteq T$: each of the other $n - k$ elements is in or out, so the inner sum runs freely:
+
+     $$\sum_{m=0}^{n} \binom{n}{m} \binom{m}{k} = \binom{n}{k} \, 2^{n-k}.$$
+
+     - **Check with $n = 3$, $k = 1$**: $3 \cdot 1 + 3 \cdot 2 + 1 \cdot 3 = 12 = 3 \cdot 4$.
 
 ### 2.3 Rewrite a Condition So It Expands
 
@@ -204,7 +210,7 @@ Compute $\sum_{i=1}^{n} \sum_{j=1}^{m} \gcd(i, j)$ for $n, m$ up to $10^7$ and m
 2. **Idea**
    - **Sort first**: the median depends only on which values are chosen. Sort $a$ into $a_1 \le \cdots \le a_n$, breaking ties by original index; each index set maps to exactly one set of sorted positions, so we count position sets in the sorted array.
    - **Change what you enumerate (2.1)**: there are $2^n$ subsets, but only $n$ possible middle positions, or one pair of them for even length.
-   - **Odd length $2i + 1$, middle at position $k$, with $a_k = x$**: by 2.2, the constrained $k$ goes outside and the length $i$ inside. Choose $i$ of the $k - 1$ positions on the left and $i$ of the $n - k$ on the right,
+   - **Odd length $2i + 1$, middle at position $k$, with $a_k = x$**: enumerate the middle position $k$, which the condition constrains directly, and leave the length $i$ to the inner sum (enumerating the length first gets stuck; see the pitfalls). Choose $i$ of the $k - 1$ positions on the left and $i$ of the $n - k$ on the right,
 
      $$\sum_i \binom{k-1}{i} \binom{n-k}{i} = \sum_i \binom{k-1}{i} \binom{n-k}{n-k-i} = \binom{n-1}{n-k} = \binom{n-1}{k-1}.$$
 
@@ -225,6 +231,7 @@ Compute $\sum_{i=1}^{n} \sum_{j=1}^{m} \gcd(i, j)$ for $n, m$ up to $10^7$ and m
        - **Total**: $10 + 3 + 1 = 14$.
 3. **Complexity and pitfalls**
    - **Complexity**: sorting plus two binary searches per $k_1$, $O(n \log n)$. Upper indices never exceed $n - 1$, so factorials up to $2 \times 10^5$ suffice.
+   - **Enumerating the length first gets stuck**: with the length fixed at $2i + 1$, you still have to sum $\binom{k-1}{i} \binom{n-k}{i}$ over all $k$ with $a_k = x$. That layer is filtered by the condition, so no identity applies and the total is $O(n^2)$; even lengths also need a sum over pairs of positions, which is worse. The length and the middle position both take only $n$ values, but the condition constrains the middle position, so enumerate that first (2.1).
    - **Equal values occupy different positions**: the problem distinguishes index sets, so do not deduplicate after sorting; when $a_{k_1} = x$, $p$ must be at least $k_1 + 1$ so a position is not paired with itself.
    - **$2x - a_{k_1}$ can reach $3 \times 10^9$**: it overflows `int`.
    - **Out-of-range binomials return 0**: $n - 1 + k_1 - q$ can be smaller than $k_1$.
@@ -306,9 +313,10 @@ First recognise which kind a problem is, then go to that post for the tools.
 >
 > 1. **Go back to small inputs**: work out $n = 1, 2, 3, 4$ by hand, or print a table, and see what the answers look like.
 > 2. **Try the five moves one by one**: change what you enumerate, swap sums, expand a condition, count contributions per part, relax "exactly" to "at least".
-> 3. **Think backwards**: count the complement, run the operation in reverse, work back from the answer.
-> 4. **Look at it differently**: split by bits, look for an invariant, treat the sequence as a polynomial, treat numbers as vectors.
-> 5. **Say where you are stuck**: write down the current formula, its complexity, and which step is missing. A teammate often spots the missing move at once.
+> 3. **Write every index and condition as one sum**: write the condition as $[\cdots]$, see which index it sits on, and move that index outside. An inner sum that carries a condition and has no identity to apply usually means the outer index was the wrong choice.
+> 4. **Think backwards**: count the complement, run the operation in reverse, work back from the answer.
+> 5. **Look at it differently**: split by bits, look for an invariant, treat the sequence as a polynomial, treat numbers as vectors.
+> 6. **Say where you are stuck**: write down the current formula, its complexity, and which step is missing. A teammate often spots the missing move at once.
 
 ## Practice
 
