@@ -106,8 +106,8 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 **When the inner sum of a double sum cannot be evaluated, swap the two.** Why the swapped order is easier has a different reason in number theory and in binomial sums.
 
 1. **Two cases**
-   - **Number theory: the inner sum's condition depends on the outer variable**: for example, the inner sum runs over "all $d$ with $d \mid i$". The essence is to replace "which $d$ go with each $i$" by "which $i$ go with each $d$", so the inner sum turns from a list of conditions into a count, usually some $\lfloor n/d \rfloor$.
-   - **Binomial sums: the problem's condition sits on only one index**: the essence is to filter by the constrained index outside, so the inner sum runs freely over the unconstrained one, which is often just a power of 2 or the shape of some identity.
+   - **Number theory: the inner sum's condition depends on the outer variable (such as $d \mid i$)**: the essence is that divisors are hard to enumerate and multiples are easy to count. After the swap the inner sum runs over "multiples of $d$" instead of "divisors of $i$", and there are $\lfloor n/d \rfloor$ of them.
+   - **Binomial sums: the problem's condition sits on only one index**: the essence is that once the condition is inside, the inner sum cannot collapse. Filter by the constrained index outside and let the inner sum run freely; only then does it collapse to a power of 2 or an identity.
 2. **Example: $\sum_{i=1}^{n} d(i)$, where $d(i)$ is the number of divisors of $i$**
    - **Write it as a double sum and swap**:
 
