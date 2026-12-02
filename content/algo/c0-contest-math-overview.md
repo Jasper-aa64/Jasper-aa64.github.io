@@ -84,12 +84,7 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
    - **Change what you enumerate**: group the objects by a characteristic, for example group subsets by their maximum.
    - **Swap the order of summation**: pairs $(i, d)$ are regrouped from by $i$ to by $d$.
    - **Count contributions**: pairs (object, part) are regrouped from by object to by part.
-2. **Write a condition as a sum, then invert (2.3, 2.5)**: the inversions below are all Möbius inversion on a poset, just on different posets.
-   - **Möbius inversion: divisibility**: $[\gcd(i, j) = 1] = \sum_{d \mid \gcd(i,j)} \mu(d)$.
-   - **Inclusion–exclusion: subsets**: $|A_1 \cup \cdots \cup A_n| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$.
-   - **Binomial inversion: subsets, with intersections depending only on size**: group inclusion–exclusion by $|S|$ and the coefficients become $\binom{n}{k}$.
-   - **Min-max inversion: subsets, applied to the events "the $i$-th number is $\ge x$"**: $\max(S) = \sum_{\varnothing \ne T \subseteq S} (-1)^{|T|+1} \min(T)$. For each $x$, "$\max \ge x$" means "at least one is $\ge x$" and "$\min(T) \ge x$" means "all of $T$ are $\ge x$"; apply inclusion–exclusion and sum over $x$. It is mostly used for expectations, when $E[\max]$ is hard and $E[\min]$ is easy.
-     - **Check with $S = \{1, 3\}$**: $1 + 3 - \min(1, 3) = 3 = \max$.
+2. **Write a condition as a sum, then invert (2.3, 2.5)**: Möbius inversion, inclusion–exclusion, binomial inversion and min-max inversion are all Möbius inversion on a poset, just on different posets; 2.5 covers them one by one.
 3. **Scope**: these apply when the answer is a sum or a count; optimization, construction and game problems rarely need them. For a systematic treatment see *Concrete Mathematics*, Chapter 2 (sums) and Chapter 5 (binomial coefficients).
 
 ### 2.1 Change What You Enumerate
@@ -162,16 +157,28 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
    - **Answer**: $\sum_i a_i \cdot i \cdot (n - i + 1)$, in $O(n)$.
      - **Check with $a = (1, 2, 3)$**: the 6 subarray sums are $1, 2, 3, 3, 5, 6$, total 20; the formula gives $1 \cdot 1 \cdot 3 + 2 \cdot 2 \cdot 2 + 3 \cdot 3 \cdot 1 = 20$.
 
-### 2.5 Trade "Exactly" for "At Least"
+### 2.5 Inversion: Trade "Exactly" for "At Least"
 
 **"Exactly $k$" is hard to count, "these $k$ chosen, the rest unconstrained" is easy; binomial inversion connects the two. When "no bad thing at all" is hard, count everything and subtract the bad ones.**
 
-1. **Binomial inversion**
+1. **The common form: Möbius inversion on a poset**
+   - **What is easy and what is wanted**: $g$ is the easy quantity (some items forced, not "exactly"), $f$ is the wanted one ("exactly"). They are related by $g(y) = \sum_{x \le y} f(x)$, where "$\le$" is some partial order.
+   - **Inversion**: $f(y) = \sum_{x \le y} \mu(x, y) \, g(x)$. $\mu$ depends only on the partial order; each choice of order gives one of the inversions below.
+2. **Möbius inversion: divisibility**
+   - **Order**: $d \le n$ means $d \mid n$; then $\mu(d, n) = \mu(n/d)$, the number-theoretic Möbius function.
+   - **Inversion formula**: $g(n) = \sum_{d \mid n} f(d)$ if and only if $f(n) = \sum_{d \mid n} \mu(n/d) \, g(d)$.
+   - **The step used most**: $[\gcd(i, j) = 1] = \sum_{d \mid \gcd(i,j)} \mu(d)$; see the coprime pairs in 2.3.
+3. **Inclusion–exclusion: subsets**
+   - **Order**: set inclusion, with $\mu(T, S) = (-1)^{|S| - |T|}$.
+   - **Inversion formula**: $|A_1 \cup \cdots \cup A_n| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$.
+   - **When to use it**: the union is hard and the intersections are easy. "No bad thing at all" is everything minus the union; see the derangements in 2.3.
+4. **Binomial inversion: subsets, depending only on size**
    - **The relation**: let $g(j)$ count the ways that use only some $j$ given items without having to use all of them, and $f(i)$ the ways that use all of exactly $i$ items. Then $g(j) = \sum_{i \le j} \binom{j}{i} f(i)$, so
 
      $$f(m) = \sum_{j=0}^{m} (-1)^{m-j} \binom{m}{j} g(j).$$
 
-2. **Example: colour $n$ cells in a row, adjacent cells differ, using exactly the $m$ given colours**
+   - **Relation to inclusion–exclusion**: when every term depends only on the size of the set, merging the $\binom{m}{j}$ terms of size $j$ gives the formula above.
+5. **Example (binomial inversion): colour $n$ cells in a row, adjacent cells differ, using exactly the $m$ given colours**
    - **"Use all of them" is hard; relax to "use only colours among some $j$"**: $j$ choices for the first cell, and each later cell differs from the one before, so $g(j) = j (j-1)^{n-1}$.
    - **Invert**:
 
@@ -179,6 +186,12 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 
      - **Check the edge $n = 1$**: $f(m) = \sum_j (-1)^{m-j} \binom{m}{j} j$, which is 1 for $m = 1$ and 0 for $m \ge 2$, as it should be since one cell holds one colour.
      - **Check $n = 2$, $m = 2$**: only "AB" and "BA", 2 ways; the formula gives $-\binom21 \cdot 1 \cdot 0 + \binom22 \cdot 2 \cdot 1 = 2$.
+6. **Min-max inversion: subsets, applied to the events "the $i$-th number is $\ge x$"**
+   - **Formula**: $\max(S) = \sum_{\varnothing \ne T \subseteq S} (-1)^{|T|+1} \min(T)$.
+     - **Check with $S = \{1, 3\}$**: $1 + 3 - \min(1, 3) = 3 = \max$.
+   - **Derivation**: fix $x$. "$\max(S) \ge x$" means "at least one is $\ge x$", the union of the events "$a_i \ge x$"; "$\min(T) \ge x$" means "all of $T$ are $\ge x$", their intersection. Apply inclusion–exclusion to the union, then sum over $x$ (for a non-negative integer, $a = \sum_{x \ge 1} [a \ge x]$).
+   - **When to use it**: for expectations, when $E[\max]$ is hard and $E[\min]$ is easy, take expectations on both sides. For example, each draw is one of $n$ kinds uniformly at random, and we want the expected number of draws to collect all kinds: $\max$ is the time all are collected, $\min(T)$ is the first time some kind in $T$ appears, which is geometric with mean $n / |T|$.
+     - **Check with $n = 2$**: $\binom21 \cdot 2 - \binom22 \cdot 1 = 3$. Directly: the first draw always gives one kind, then the other takes 2 draws on average, 3 in total.
 
 ### 2.6 Putting the Moves Together: a gcd Sum
 
