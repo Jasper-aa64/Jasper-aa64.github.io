@@ -82,10 +82,11 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 
 ### 2.1 Change What You Enumerate
 
-**When enumerating the objects in the statement is too slow, enumerate a quantity with few values instead, and count how many objects have each value.**
+> The essence of changing what you enumerate: when there are too many objects but some characteristic takes few values, enumerate that characteristic instead and count how many objects have each value.
 
-1. **When to use it**
-   - **Many objects, but some characteristic takes few values**: there are $2^n$ subsets but only $n$ possible maxima; there are $n^2$ pairs but only $n$ possible gcds.
+1. **Common characteristics**
+   - **Subsets → maximum**: there are $2^n$ subsets but only $n$ possible maxima.
+   - **Pairs → $\gcd$**: there are $n^2$ pairs but only $n$ possible gcds.
 2. **Example: the sum of the maximum over all non-empty subsets**
    - **Enumerate the maximum instead**: sort the numbers; the $i$-th smallest, $a_i$, is the maximum exactly when the subset contains it and every other element comes from the first $i - 1$, which gives $2^{i-1}$ subsets.
    - **Answer**: $\sum_i a_i \, 2^{i-1}$, in $O(n \log n)$.
