@@ -103,7 +103,11 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 
 ### 2.2 Swap the Order of Summation
 
-**When the inner sum of a double sum $\sum_x \sum_{y \sim x}$ is hard, switch to $\sum_y \sum_{x \sim y}$.** Here $x \sim y$ means the two indices satisfy the relation the problem puts between them, such as $d \mid i$ or $T \subseteq S$. The essence of swapping: when counting related pairs, fix the other coordinate first; it pays off because the relation is more regular in the reverse direction.
+**When the inner sum of a double sum $\sum_x \sum_{y \sim x}$ is hard, switch to $\sum_y \sum_{x \sim y}$.** Here $x \sim y$ means the two indices satisfy the relation the problem puts between them, such as $d \mid i$ or $T \subseteq S$.
+
+> The essence of swapping: when counting related pairs, fix the other coordinate first.
+>
+> It pays off because the relation is more regular in the reverse direction.
 
 | Relation | Forward (the original inner sum) | Reverse (the inner sum after swapping) |
 |---|---|---|
