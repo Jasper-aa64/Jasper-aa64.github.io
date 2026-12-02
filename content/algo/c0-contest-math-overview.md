@@ -95,7 +95,7 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
    - **Subsets → maximum**: there are $2^n$ subsets but only $n$ possible maxima.
    - **Pairs → $\gcd$**: there are $n^2$ pairs but only $n$ possible gcds.
 2. **When several quantities take few values, pick the one the condition constrains directly**
-   - **Example**: in 2.7 both the length of the subsequence and the middle position take only $n$ values, but "the median is $x$" constrains the middle position. Enumerate the length first and the condition lands in the inner sum, where it cannot be collapsed.
+   - **Example**: in Example 2 of 2.6 both the length of the subsequence and the middle position take only $n$ values, but "the median is $x$" constrains the middle position. Enumerate the length first and the condition lands in the inner sum, where it cannot be collapsed.
 3. **Example: the sum of the maximum over all non-empty subsets**
    - **Enumerate the maximum instead**: sort the numbers; the $i$-th smallest, $a_i$, is the maximum exactly when the subset contains it and every other element comes from the first $i - 1$, which gives $2^{i-1}$ subsets.
    - **Answer**: $\sum_i a_i \, 2^{i-1}$, in $O(n \log n)$.
@@ -193,7 +193,9 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
    - **When to use it**: for expectations, when $E[\max]$ is hard and $E[\min]$ is easy, take expectations on both sides. For example, each draw is one of $n$ kinds uniformly at random, and we want the expected number of draws to collect all kinds: $\max$ is the time all are collected, $\min(T)$ is the first time some kind in $T$ appears, which is geometric with mean $n / |T|$.
      - **Check with $n = 2$**: $\binom21 \cdot 2 - \binom22 \cdot 1 = 3$. Directly: the first draw always gives one kind, then the other takes 2 draws on average, 3 in total.
 
-### 2.6 Putting the Moves Together: a gcd Sum
+### 2.6 Examples: Putting the Moves Together
+
+#### Example 1: a gcd Sum
 
 **Real problems chain several moves; when two different routes reach the same formula, the derivation is almost certainly right.**
 
@@ -211,7 +213,7 @@ Compute $\sum_{i=1}^{n} \sum_{j=1}^{m} \gcd(i, j)$ for $n, m$ up to $10^7$ and m
    - **Swap**: this gives $\sum_d \varphi(d) \lfloor n/d \rfloor \lfloor m/d \rfloor$ directly.
 3. **The two routes meet**: the same formula, so the derivation is very likely right. What remains is a prefix sum of $\varphi$ (linear sieve) and divisor blocks, $O(\sqrt n)$ per query.
 
-### 2.7 Sums of Binomials: CCPC 2026 Online M (Median Equals X)
+#### Example 2: Sums of Binomials, CCPC 2026 Online M (Median Equals X)
 
 **A binomial derivation usually ends by collapsing one sum with one of two identities: Vandermonde's convolution turns "choose $i$ on each side" into a single binomial, and the hockey-stick identity turns a run of binomials into a difference of two.** This problem changes what it enumerates first, then uses each identity once.
 
@@ -302,7 +304,7 @@ signed main() {
 
 1. **Plug in small inputs by hand**: like every example in section 2, take $n = 2, 3$, list every object, and compare with the formula.
 2. **Look at the edges separately**: $n = 1$, $k = 0$, the empty set, all-equal input, a modulus smaller than $n$. **Formulas often need a special case at the edge**; Items in [G2](/algo/g2-ogf-modeling/) and CF 2125E in [G4](/algo/g4-distribution-models/) both special-case $n = 1$.
-3. **Make two routes meet**: derive again with a different set of moves (2.6), or once with generating functions and once with a combinatorial argument (the inclusion–exclusion in [G2](/algo/g2-ogf-modeling/) 2.1).
+3. **Make two routes meet**: derive again with a different set of moves (Example 1 of 2.6), or once with generating functions and once with a combinatorial argument (the inclusion–exclusion in [G2](/algo/g2-ogf-modeling/) 2.1).
 4. **Check magnitudes**: whether the answer overflows `long long`, whether a product must be reduced first, whether an exponent must be reduced mod $p - 1$.
 
 ## 4. One-Line Essence of Each Kind of Problem
@@ -337,7 +339,7 @@ Grouped by move; the note after each says which move it mainly uses.
 
 1. [Luogu P2261 Sum of Remainders](https://www.luogu.com.cn/problem/P2261): $k \bmod i = k - i \lfloor k/i \rfloor$, swap and use divisor blocks (2.2).
 2. [Luogu P2158 Honour Guard](https://www.luogu.com.cn/problem/P2158): counting coprime pairs (2.3).
-3. [Luogu P2398 GCD SUM](https://www.luogu.com.cn/problem/P2398): the $n = m$ case of 2.6.
+3. [Luogu P2398 GCD SUM](https://www.luogu.com.cn/problem/P2398): the $n = m$ case of Example 1 in 2.6.
 4. [LC 907 Sum of Subarray Minimums](https://leetcode.com/problems/sum-of-subarray-minimums/): contribution counting, how many subarrays each element is the minimum of (2.4).
 5. [Luogu P1450 Coin Shopping](https://www.luogu.com.cn/problem/P1450): upper bounds by inclusion–exclusion, $2^4$ subsets for four coins (2.3).
 6. [Luogu P4859 Nothing to Fear](https://www.luogu.com.cn/problem/P4859): trading exactly for at least, with a DP for the "at least" part (2.5).
