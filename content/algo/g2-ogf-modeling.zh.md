@@ -110,7 +110,7 @@ toc: true
       $$F(x) = \underbrace{\prod_{i=1}^{n} \bigl(1 - x^{f_i+1}\bigr)}_{A(x)} \cdot \frac{1}{(1 - x)^n}.$$
 
    3. **$A(x)$ 按子集展开**：每个括号取 1 或 $-x^{f_i+1}$，所以 $A(x) = \sum_{T} (-1)^{|T|} x^{\sum_{i \in T} (f_i + 1)}$，最多 $2^n$ 项。
-   4. **读系数**：$[x^s] F = \sum_T (-1)^{|T|} \binom{s - \sum_{i \in T}(f_i+1) + n - 1}{n - 1}$，组合数的上指标是负数时为 0。这就是容斥“先不管上界，再减去超过上界的”（符号形式：$N\big(\prod_{i=1}^{n} (1 - A_i)\big) = \sum_{T} (-1)^{|T|} N\big(\prod_{i \in T} A_i\big)$，$A_i$ 是“第 $i$ 个超过上界”），生成函数把它推了出来。
+   4. **读系数**：$[x^s] F = \sum_T (-1)^{|T|} \binom{s - \sum_{i \in T}(f_i+1) + n - 1}{n - 1}$，组合数的上指标是负数时为 0。这就是容斥“先不管上界，再减去超过上界的”（符号形式：$N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$，$A_i$ 是“第 $i$ 个超过上界”），生成函数把它推了出来。
    5. **大上指标的组合数**：$\binom{X}{r} = \dfrac{X (X - 1) \cdots (X - r + 1)}{r!}$，$r = n - 1 \le 19$，乘 $r$ 项再乘 $r!$ 的逆元。
 
    ```cpp

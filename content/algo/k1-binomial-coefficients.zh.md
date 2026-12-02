@@ -154,7 +154,7 @@ toc: true
 
      $$\sum_{j \ge 0} (-1)^j \binom{n}{j} \binom{S - j(k+1) + n - 1}{n - 1}.$$
 
-     （符号形式：$N\big(\prod_{i=1}^{n} (1 - A_i)\big) = \sum_{j \ge 0} (-1)^j \binom{n}{j} N(A_1 A_2 \cdots A_j)$，$A_i$ 是“$x_i \ge k + 1$”，$N(A_1 \cdots A_j)$ 就是上式里的 $\binom{S - j(k+1) + n - 1}{n - 1}$。）
+     （符号形式：$N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{j \ge 0} (-1)^j \binom{n}{j} N(A_1 A_2 \cdots A_j)$，$A_i$ 是“$x_i \ge k + 1$”，$N(A_1 \cdots A_j)$ 就是上式里的 $\binom{S - j(k+1) + n - 1}{n - 1}$。）
 
      只有 $S - j(k+1) \ge 0$ 的项不为 0，$j$ 到 $\lfloor S/(k+1) \rfloor$ 为止，复杂度 $O(S/k)$。
      - **核对 $n = 2$、$k = 1$、$S = 2$**：只有 $(1, 1)$ 一个解。公式是 $\binom{3}{1} - 2 \binom{1}{1} = 1$。

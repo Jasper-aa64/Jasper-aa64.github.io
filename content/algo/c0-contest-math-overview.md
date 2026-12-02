@@ -141,20 +141,38 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
 1. **Two common expansions**
    - **$[\gcd(i, j) = 1] = \sum_{d \mid \gcd(i,j)} \mu(d)$**: a property of the Möbius function, the sum is 1 when the gcd is 1 and 0 otherwise.
      - **How it cancels**: $\mu$ takes only $1, -1, 0$. For $\gcd = 6$, $d = 1, 2, 3, 6$ give $1, -1, -1, 1$, summing to 0; for $\gcd = 1$ there is only $\mu(1) = 1$.
-   - **"At least one bad condition holds" expands by inclusion–exclusion**: $|A_1 \cup \cdots \cup A_k| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$ (symbolic form: $N\big(1 - \prod_{i} (1 - A_i)\big) = \sum_{S \ne \varnothing} (-1)^{|S|+1} N\big(\prod_{i \in S} A_i\big)$, where $N(A_i A_j)$ counts the elements satisfying both $A_i$ and $A_j$), and intersections are usually easy to count.
+   - **"At least one bad condition holds" expands by inclusion–exclusion**: $|A_1 \cup \cdots \cup A_k| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$ (symbolic form: $N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_k)\big) = \sum_{i=1}^{k} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le k} N(A_{j_1} A_{j_2} \cdots A_{j_i})$, notation in point 2), and intersections are usually easy to count.
      - **How it cancels**: an element in exactly $t$ bad sets is counted $\binom{t}{r}$ times among the $S$ of size $r$, so with signs it is counted $\sum_{r \ge 1} (-1)^{r+1} \binom{t}{r} = 1$ time, exactly once. For $t = 3$: $3 - 3 + 1 = 1$.
-2. **Example: the number of coprime pairs with $1 \le i, j \le n$**
+2. **The symbolic form of inclusion–exclusion**
+   - **Notation**: treat each condition $A_i$ as a symbol that can be multiplied and subtracted, and let $N(\cdot)$ count the elements satisfying it.
+     - **$N(A_i)$**: the number of elements satisfying $A_i$. In particular, $N(1)$ is the number of all elements.
+     - **$N(1 - A_i)$**: the number of elements not satisfying $A_i$.
+     - **$N(A_{i_1} A_{i_2} \cdots A_{i_k})$**: the number of elements satisfying all of $A_{i_1}, \dots, A_{i_k}$.
+     - **$N(a \pm b) = N(a) \pm N(b)$**: $N$ splits over addition and subtraction.
+   - **Expansion**: multiply out the brackets, then split term by term with the last rule,
+
+     $$N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i}).$$
+
+     This is the sum of point 1, with $|A_{j_1} \cap \cdots \cap A_{j_i}|$ written as $N(A_{j_1} \cdots A_{j_i})$.
+   - **Example: numbers from $1$ to $n$ that are multiples of neither 2 nor 3 but are multiples of 5**: $A_1$, $A_2$, $A_3$ are "is a multiple of 2, 3, 5". A condition that must hold is multiplied in directly, not written as $1 - A$:
+
+     $$\begin{aligned} N\big((1-A_1)(1-A_2)A_3\big) &= N(A_3 - A_1A_3 - A_2A_3 + A_1A_2A_3) \\ &= N(A_3) - N(A_1A_3) - N(A_2A_3) + N(A_1A_2A_3) \\ &= \lfloor n/5 \rfloor - \lfloor n/10 \rfloor - \lfloor n/15 \rfloor + \lfloor n/30 \rfloor. \end{aligned}$$
+
+     - **Check with $n = 30$**: only 5 and 25 qualify. The formula gives $6 - 3 - 2 + 1 = 2$.
+3. **Example: the number of coprime pairs with $1 \le i, j \le n$**
    - **Expand, then swap**:
 
      $$\sum_{i,j \le n} \sum_{d \mid \gcd(i,j)} \mu(d) = \sum_{d=1}^{n} \mu(d) \left\lfloor \frac{n}{d} \right\rfloor^2.$$
 
      The second step is 2.2: $d \mid \gcd(i, j)$ means $d \mid i$ and $d \mid j$, with $\lfloor n/d \rfloor$ choices each.
      - **Check with $n = 3$**: of the 9 pairs only $(2, 2)$ and $(3, 3)$ are not coprime, leaving 7; the formula gives $9 - 1 - 1 + 0 = 7$ ($\mu(1) = 1$, $\mu(2) = \mu(3) = -1$).
-3. **Example: derangements, the permutations of $1..n$ with no number in its own place**
-   - **Bad events**: $A_i$ is "$i$ sits in position $i$". We want no bad event at all, that is everything minus $|A_1 \cup \cdots \cup A_n|$; expanded by inclusion–exclusion this is $\sum_{S} (-1)^{|S|} |\bigcap_{i \in S} A_i|$ (symbolic form: $N\big(\prod_{i=1}^{n} (1 - A_i)\big) = \sum_{S} (-1)^{|S|} N\big(\prod_{i \in S} A_i\big)$), where the $S = \varnothing$ term is the full $n!$.
+4. **Example: derangements, the permutations of $1..n$ with no number in its own place**
+   - **Bad events**: $A_i$ is "$i$ sits in position $i$". We want no bad event at all, that is everything minus $|A_1 \cup \cdots \cup A_n|$; expanded by inclusion–exclusion this is $\sum_{S} (-1)^{|S|} |\bigcap_{i \in S} A_i|$ (symbolic form: $N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$), where the $S = \varnothing$ term is the full $n!$.
    - **Intersections are easy to count**: force every number in $S$ into its own place and arrange the rest freely, $(n - |S|)!$ ways, depending only on $|S|$. Grouping by $|S| = k$ (2.1):
 
      $$D_n = \sum_{k=0}^{n} (-1)^k \binom{n}{k} (n-k)!.$$
+
+     (Symbolic form: $N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{k=0}^{n} (-1)^k \binom{n}{k} N(A_1 A_2 \cdots A_k)$, with $N(A_1 \cdots A_k) = (n-k)!$.)
 
      - **Check with $n = 3$**: $6 - 3 \cdot 2 + 3 \cdot 1 - 1 = 2$, which are exactly $231$ and $312$.
 
@@ -193,7 +211,7 @@ Almost every derivation is a combination of the five moves below. When stuck, tr
    - **The step used most**: $[\gcd(i, j) = 1] = \sum_{d \mid \gcd(i,j)} \mu(d)$; see the coprime pairs in 2.3.
 3. **Inclusion–exclusion: subsets**
    - **Order**: set inclusion, with $\mu(T, S) = (-1)^{|S| - |T|}$.
-   - **Inversion formula**: $|A_1 \cup \cdots \cup A_n| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$ (symbolic form: $N\big(1 - \prod_{i} (1 - A_i)\big) = \sum_{S \ne \varnothing} (-1)^{|S|+1} N\big(\prod_{i \in S} A_i\big)$).
+   - **Inversion formula**: $|A_1 \cup \cdots \cup A_n| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$ (symbolic form: $N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$).
    - **When to use it**: the union is hard and the intersections are easy. "No bad thing at all" is everything minus the union; see the derangements in 2.3.
 4. **Binomial inversion: subsets, depending only on size**
    - **The relation**: let $g(j)$ count the ways that use only some $j$ given items without having to use all of them, and $f(i)$ the ways that use all of exactly $i$ items. Then $g(j) = \sum_{i \le j} \binom{j}{i} f(i)$, so
