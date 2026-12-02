@@ -13,7 +13,7 @@ toc: true
 
 - **结论给的都是上界**：下一个质数不远、余数几步之内就循环、质因子只有几十个、倍数一共只有 $V \ln V$ 个、区间 gcd 只有 $\log V$ 种、阶只能是 $\varphi(m)$ 的约数。
 - **考法是把它藏在题面里**：题目不会说“下一个质数很近”，只会让你构造一个质数、或者在 $10^9$ 范围内找最小的满足条件的数。认出该用哪条结论，做法基本就定了。
-- **这篇不讲数论的基础工具**：exgcd、欧拉定理、线性筛、数论分块、莫比乌斯反演和杜教筛，以后整理成 N2。
+- **这篇不讲数论的基础工具**：exgcd、逆元、欧拉定理、CRT 见 [N2](/zh/algo/n2-congruences-inverses-crt/)，线性筛、数论分块、莫比乌斯反演见 [N3](/zh/algo/n3-mobius-inversion/)，杜教筛、min_25、Pollard rho 见 [N4](/zh/algo/n4-large-n-sieves/)。
 
 <style>.chroma .line.hl{background:rgba(56,139,253,.15)}</style>
 
@@ -639,6 +639,6 @@ toc: true
 ## 和其他文章的连接
 
 - 1.2 和 1.6 的 $10^k \equiv 1$ 依赖欧拉定理 $a^{\varphi(m)} \equiv 1$；1.6 的阶也是 NTT 用的原根的前置概念，见 [G1](/zh/algo/g1-convolution-ntt/) 1.2。
-- 1.4 从大到小减倍数，就是莫比乌斯反演在值域上的直接写法，N2 会把它写成 $\mu$ 的公式；[C0](/zh/algo/c0-contest-math-overview/) 2.6 的 gcd 求和也能用它做。
+- 1.4 从大到小减倍数，就是莫比乌斯反演在值域上的直接写法，[N3](/zh/algo/n3-mobius-inversion/) 1.3 把它写成 $\mu$ 的公式；[C0](/zh/algo/c0-contest-math-overview/) 2.6 的 gcd 求和也能用它做。
 - 1.5 区间 gcd 的单调性和 [A1](/zh/algo/a1-complexity-binary-search-two-pointers-prefix-sums/) 的双指针、二分是一类：量随区间伸长单调变化，就能移动端点。
 - 1.5 里按位与、按位或只有 $\log V$ 种值，和 [X1](/zh/algo/x1-xor-patterns/) 1.2 的按位独立是同一个原因：每一位最多变一次。

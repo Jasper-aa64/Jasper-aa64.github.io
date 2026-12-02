@@ -227,38 +227,37 @@
   <rect x="36" y="730" width="235" height="92" rx="6" class="data"/>
   <text x="48" y="754" class="t">快速幂 · gcd · exgcd</text>
   <text x="48" y="772" class="s">所有模运算的起点</text>
-  <text x="48" y="790" class="tag"><a href="/posts/number-theory-1-elementary/" target="_blank" rel="noopener"><tspan>NT #1 GCD · CRT</tspan></a></text>
+  <text x="48" y="790" class="tag"><a href="/zh/algo/n2-congruences-inverses-crt/" target="_blank" rel="noopener"><tspan>N2 第 1 节</tspan></a></text>
   </g>
   <g id="c_inv">
   <rect x="36" y="848" width="235" height="92" rx="6" class="data"/>
   <text x="48" y="872" class="t">逆元 · CRT · 欧拉定理</text>
   <text x="48" y="890" class="s">模意义除法；合并同余</text>
-  <text x="48" y="908" class="tag"><a href="/posts/number-theory-1-elementary/" target="_blank" rel="noopener"><tspan>NT #1 GCD · CRT</tspan></a></text>
+  <text x="48" y="908" class="tag"><a href="/zh/algo/n2-congruences-inverses-crt/" target="_blank" rel="noopener"><tspan>N2 第 1 节</tspan></a></text>
   </g>
   <g id="c_sieve">
   <rect x="36" y="966" width="235" height="92" rx="6" class="data"/>
   <text x="48" y="990" class="t">筛法</text>
   <text x="48" y="1008" class="s">线性筛顺带筛积性函数</text>
-  <text x="48" y="1026" class="tag"><a href="/posts/number-theory-3-sieve-mobius-inclusion-exclusion/" target="_blank" rel="noopener"><tspan>NT #3 sieve → Möbius</tspan></a></text>
+  <text x="48" y="1026" class="tag"><a href="/zh/algo/n3-mobius-inversion/" target="_blank" rel="noopener"><tspan>N3 第 1 节</tspan></a></text>
   </g>
   <g id="c_mult">
   <rect x="36" y="1084" width="235" height="92" rx="6" class="data"/>
   <text x="48" y="1108" class="t">积性函数 · 狄利克雷卷积</text>
   <text x="48" y="1126" class="s">φ、μ、d、σ 之间的关系</text>
-  <text x="48" y="1144" class="tag"><a href="/posts/number-theory-2-multiplicative-functions/" target="_blank" rel="noopener"><tspan>NT #2 multiplicative</tspan></a></text>
+  <text x="48" y="1144" class="tag"><a href="/zh/algo/n3-mobius-inversion/" target="_blank" rel="noopener"><tspan>N3 第 1 节</tspan></a></text>
   </g>
   <g id="c_mob">
   <rect x="36" y="1202" width="235" height="92" rx="6" class="data"/>
   <text x="48" y="1226" class="t">莫比乌斯反演 · 数论分块</text>
   <text x="48" y="1244" class="s">∑ gcd 类式子的标准路线</text>
-  <text x="48" y="1262" class="tag"><a href="/posts/number-theory-2-ex-mobius-techniques/" target="_blank" rel="noopener"><tspan>NT #2-ex Möbius</tspan></a></text>
-  <text x="48" y="1280" class="tag"><a href="/posts/number-theory-1-1-divisibility-blocking/" target="_blank" rel="noopener"><tspan>NT #1.1 floor blocks</tspan></a></text>
+  <text x="48" y="1262" class="tag"><a href="/zh/algo/n3-mobius-inversion/" target="_blank" rel="noopener"><tspan>N3 第 1 节</tspan></a></text>
   </g>
   <g id="c_dujiao">
   <rect x="36" y="1320" width="235" height="92" rx="6" class="data"/>
   <text x="48" y="1344" class="t">杜教筛 · min_25</text>
   <text x="48" y="1362" class="s">n 到 1e10 的前缀和</text>
-  <text x="48" y="1380" class="tag"><a href="/posts/number-theory-4-min25-du-jiao-sieve/" target="_blank" rel="noopener"><tspan>NT #4 Min_25 · Du</tspan></a></text>
+  <text x="48" y="1380" class="tag"><a href="/zh/algo/n4-large-n-sieves/" target="_blank" rel="noopener"><tspan>N4 第 1 节</tspan></a></text>
   </g>
   <g id="c_root">
   <rect x="283" y="848" width="235" height="92" rx="6" class="sync"/>
@@ -270,19 +269,20 @@
   <rect x="283" y="966" width="235" height="92" rx="6" class="sync"/>
   <text x="295" y="990" class="t">Miller-Rabin · rho</text>
   <text x="295" y="1008" class="s">1e18 级的判素和分解</text>
-  <text x="295" y="1026" class="tag"><a href="/posts/number-theory-4-primality-factorisation-residues/" target="_blank" rel="noopener"><tspan>NT #4 Miller-Rabin · rho</tspan></a></text>
+  <text x="295" y="1026" class="tag"><a href="/zh/algo/n4-large-n-sieves/" target="_blank" rel="noopener"><tspan>N4 第 1 节</tspan></a></text>
   </g>
   <g id="c_qr">
   <rect x="283" y="1084" width="235" height="92" rx="6" class="sync"/>
   <text x="295" y="1108" class="t">二次剩余 · Lucas</text>
   <text x="295" y="1126" class="s">模 p 开方；大组合数取模</text>
-  <text x="295" y="1144" class="tag"><a href="/posts/number-theory-4-primality-factorisation-residues/" target="_blank" rel="noopener"><tspan>NT #4 Miller-Rabin · rho</tspan></a></text>
+  <text x="295" y="1144" class="tag"><a href="/zh/algo/n4-large-n-sieves/" target="_blank" rel="noopener"><tspan>N4 第 1 节</tspan></a></text>
   </g>
   <g id="c_ntfact">
   <rect x="283" y="1202" width="235" height="92" rx="6" class="sync"/>
   <text x="295" y="1226" class="t">常用结论</text>
   <text x="295" y="1244" class="s">勒让德公式；约数个数上界</text>
   <text x="295" y="1262" class="tag"><a href="/posts/number-theory-0-common-formulae/" target="_blank" rel="noopener"><tspan>NT #0 common formulae</tspan></a></text>
+  <text x="295" y="1280" class="tag"><a href="/zh/algo/n2-congruences-inverses-crt/" target="_blank" rel="noopener"><tspan>N2 第 1 节</tspan></a></text>
   </g>
   <g id="c_cnt">
   <rect x="558" y="730" width="235" height="92" rx="6" class="data"/>

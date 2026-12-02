@@ -279,33 +279,33 @@ M1, M2, M3, M4 = ('M #1 fast power · Kitamasa', 'matrix-1-fast-exponentiation')
 
 C = [
     # lane 0: number theory
-    ('c_pow', 0, 0, 0, 'data', [NT1], ('快速幂 · gcd · exgcd', ['所有模运算的起点'],
+    ('c_pow', 0, 0, 0, 'data', [], ('快速幂 · gcd · exgcd', ['所有模运算的起点'],
                                      ['快速幂 O(log n)；扩展欧几里得解 ax + by = gcd(a, b)，用来求逆元、解线性同余方程。',
                                       '赛场上要能一分钟写出来。']),
      ('Fast power · gcd · exgcd', ['Where modular work starts'],
       ['Fast power is O(log n); extended Euclid solves ax + by = gcd(a, b), which gives inverses and solves linear congruences.',
        'Be able to write them in a minute.'])),
-    ('c_inv', 0, 0, 1, 'data', [NT1], ('逆元 · CRT · 欧拉定理', ['模意义除法；合并同余'],
+    ('c_inv', 0, 0, 1, 'data', [], ('逆元 · CRT · 欧拉定理', ['模意义除法；合并同余'],
                                      ['模数是质数用费马小定理求逆元，不是就用 exgcd；1 到 n 的逆元能线性求出。',
                                       '中国剩余定理合并几个同余式（模数不互质用扩展 CRT）；扩展欧拉定理把很大的指数降下来。']),
      ('Inverses · CRT · Euler', ['Division mod p; merging'],
       ["Mod a prime, Fermat's little theorem gives the inverse; otherwise exgcd. All inverses of 1..n come out in linear time.",
        "CRT merges congruences (generalised CRT when moduli share factors); the extended Euler theorem reduces huge exponents."])),
-    ('c_sieve', 0, 0, 2, 'data', [NT3], ('筛法', ['线性筛顺带筛积性函数'],
+    ('c_sieve', 0, 0, 2, 'data', [], ('筛法', ['线性筛顺带筛积性函数'],
                                        ['线性筛 O(n) 求出质数，同时筛出 φ、μ、约数个数这些积性函数。n 到 1e7 都靠它预处理。']),
      ('Sieves', ['Linear sieve, plus φ, μ, d'],
       ['The linear sieve finds primes in O(n) and computes multiplicative functions such as φ, μ and the divisor count on the way; it covers precomputation up to about 1e7.'])),
-    ('c_mult', 0, 0, 3, 'data', [NT2], ('积性函数 · 狄利克雷卷积', ['φ、μ、d、σ 之间的关系'],
+    ('c_mult', 0, 0, 3, 'data', [], ('积性函数 · 狄利克雷卷积', ['φ、μ、d、σ 之间的关系'],
                                       ['狄利克雷卷积把这些函数连成一张网：μ * 1 = ε，φ * 1 = id，1 * 1 = d。推式子时靠这些恒等式换元。']),
      ('Multiplicative · Dirichlet', ['How φ, μ, d, σ relate'],
       ['Dirichlet convolution ties these functions together: μ * 1 = ε, φ * 1 = id, 1 * 1 = d. Derivations substitute with these identities.'])),
-    ('c_mob', 0, 0, 4, 'data', [NT2X, NT11], ('莫比乌斯反演 · 数论分块', ['∑ gcd 类式子的标准路线'],
+    ('c_mob', 0, 0, 4, 'data', [], ('莫比乌斯反演 · 数论分块', ['∑ gcd 类式子的标准路线'],
                                             ['看到 ∑∑[gcd(i, j) = 1] 或 ∑ gcd(i, j)，用 [n = 1] = ∑_{d | n} μ(d) 换掉条件，再交换求和顺序。',
                                              '剩下的 ⌊n / d⌋ 只有 O(√n) 种取值，按块算。它本质上是在约数上做容斥（组合计数那一列）。']),
      ('Möbius · floor blocks', ['The route for sums over gcd'],
       ['For ∑∑[gcd(i, j) = 1] or ∑ gcd(i, j), replace the condition with [n = 1] = ∑_{d | n} μ(d) and swap the order of summation.',
        'What remains, ⌊n / d⌋, takes only O(√n) values, so sum block by block. It is inclusion-exclusion over divisors (see the counting lane).'])),
-    ('c_dujiao', 0, 0, 5, 'data', [NT4S], ('杜教筛 · min_25', ['n 到 1e10 的前缀和'],
+    ('c_dujiao', 0, 0, 5, 'data', [], ('杜教筛 · min_25', ['n 到 1e10 的前缀和'],
                                          ['线性筛只够到 1e7。n 再大，杜教筛用狄利克雷卷积把积性函数前缀和递归下去，O(n^{2/3})；min_25 处理在质数处好算的积性函数。']),
      ("Du's sieve · Min_25", ['Prefix sums up to 1e10'],
       ["A linear sieve stops around 1e7. Beyond that, Du's sieve recurses on prefix sums through a Dirichlet convolution in O(n^{2/3}); Min_25 handles multiplicative functions that are easy at primes."])),
@@ -315,11 +315,11 @@ C = [
      ('Primitive roots · BSGS', ['Discrete log; NTT moduli'],
       ['A primitive root turns multiplication into addition of exponents; baby-step giant-step solves a^x ≡ b (mod p) in O(√p).',
        'The primitive root 3 of 998244353 is the one NTT uses.'])),
-    ('c_mr', 0, 1, 2, 'sync', [NT4P], ('Miller-Rabin · rho', ['1e18 级的判素和分解'],
+    ('c_mr', 0, 1, 2, 'sync', [], ('Miller-Rabin · rho', ['1e18 级的判素和分解'],
                                      ['1e18 级别的数判素用 Miller-Rabin（固定 7 个底就是确定性的），分解用 Pollard rho。乘法要用 __int128 防溢出。']),
      ('Miller-Rabin · rho', ['Primality, factoring to 1e18'],
       ['Miller-Rabin tests numbers up to 1e18 (a fixed set of 7 bases makes it deterministic) and Pollard rho factors them; use __int128 for the products.'])),
-    ('c_qr', 0, 1, 3, 'sync', [NT4P], ('二次剩余 · Lucas', ['模 p 开方；大组合数取模'],
+    ('c_qr', 0, 1, 3, 'sync', [], ('二次剩余 · Lucas', ['模 p 开方；大组合数取模'],
                                      ['Cipolla 解 x² ≡ a (mod p)；Lucas 定理算 n 很大、p 不大的组合数取模，扩展 Lucas 处理合数模。']),
      ('Square roots · Lucas', ['√ mod p; big binomials'],
       ["Cipolla solves x² ≡ a (mod p); Lucas's theorem computes binomials mod a small prime when n is huge, and the generalised version handles composite moduli."])),
@@ -423,6 +423,12 @@ algo_post('c_gauss', 'L2', 'l2-gaussian-elimination', 1)
 algo_post('c_basis', 'L3', 'l3-xor-basis', 1)
 algo_post('c_prob', 'P1', 'p1-probability-expectation', 1)
 algo_post('c_cnt', 'K1', 'k1-binomial-coefficients', 1)
+for nid in ('c_pow', 'c_inv', 'c_ntfact'):
+    algo_post(nid, 'N2', 'n2-congruences-inverses-crt', 1)
+for nid in ('c_sieve', 'c_mult', 'c_mob'):
+    algo_post(nid, 'N3', 'n3-mobius-inversion', 1)
+for nid in ('c_dujiao', 'c_mr', 'c_qr'):
+    algo_post(nid, 'N4', 'n4-large-n-sieves', 1)
 
 # ---------------------------------------------------------------- lines: learn first → learn next
 CHAINS = [['c_pow', 'c_inv', 'c_sieve', 'c_mult', 'c_mob', 'c_dujiao'],

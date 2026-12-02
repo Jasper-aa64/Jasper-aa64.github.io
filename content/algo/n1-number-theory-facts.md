@@ -13,7 +13,7 @@ Many number-theory problems need no Möbius inversion and no sieve: knowing that
 
 - **Every fact is an upper bound**: the next prime is not far, remainders cycle within a few steps, there are only a few dozen prime factors, there are only $V \ln V$ multiples in total, a range gcd takes only $\log V$ values, an order can only be a divisor of $\varphi(m)$.
 - **The pattern hides the fact in the statement**: a problem never says "the next prime is close"; it asks you to construct a prime, or to find the smallest number up to $10^9$ satisfying something. Recognise which fact applies and the method is mostly settled.
-- **This post skips the basic tools of number theory**: exgcd, Euler's theorem, linear sieves, divisor blocks, Möbius inversion and Du's sieve will be collected later as N2.
+- **This post skips the basic tools of number theory**: exgcd, inverses, Euler's theorem and CRT are in [N2](/algo/n2-congruences-inverses-crt/); linear sieves, divisor blocks and Möbius inversion in [N3](/algo/n3-mobius-inversion/); Du's sieve, Min_25 and Pollard rho in [N4](/algo/n4-large-n-sieves/).
 
 <style>.chroma .line.hl{background:rgba(56,139,253,.15)}</style>
 
@@ -639,6 +639,6 @@ The note after each problem says which section it uses.
 ## Related Posts
 
 - The $10^k \equiv 1$ of 1.2 and 1.6 rests on Euler's theorem $a^{\varphi(m)} \equiv 1$; the order of 1.6 is also the concept behind the primitive roots used by NTT, see [G1](/algo/g1-convolution-ntt/) 1.2.
-- Subtracting multiples from large to small in 1.4 is Möbius inversion written directly over values; N2 will write it as a formula with $\mu$. The gcd sum of [C0](/algo/c0-contest-math-overview/) 2.6 can also be done this way.
+- Subtracting multiples from large to small in 1.4 is Möbius inversion written directly over values; [N3](/algo/n3-mobius-inversion/) 1.3 writes it as a formula with $\mu$. The gcd sum of [C0](/algo/c0-contest-math-overview/) 2.6 can also be done this way.
 - The monotonicity of range gcds in 1.5 belongs with the two pointers and binary search of A1: a quantity that changes monotonically as the range grows lets you move the ends.
 - The $\log V$ values of AND and OR in 1.5 have the same cause as the bit independence in [X1](/algo/x1-xor-patterns/) 1.2: each bit changes at most once.
