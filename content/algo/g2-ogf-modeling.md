@@ -28,10 +28,7 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
    - **Putting parts together is multiplying**: in the product of two polynomials, the coefficient of $x^n$ is exactly $\sum_{i+j=n} a_i b_j$, the sum we needed to enumerate (1.3 explains why). The whole problem becomes "multiply the parts' polynomials, then read coefficients".
    - **The product holds the answer for every size**: the coefficients of $x^0, x^1, \dots, x^n$ are the counts for total sizes 0 through $n$, all obtained at once. The coefficient of $x^0$ is usually 1, the empty choice. If the problem asks about one $n$ only, read just the $x^n$ term.
    - **Example**: item 1 can be taken at most once, written $1 + x$. Item 2 at most twice, written $1 + x + x^2$. The product $(1 + x)(1 + x + x^2) = 1 + 2x + 2x^2 + x^3$ reads: 1 way to take 0 items, 2 ways to take 1 (item 1 or item 2), 2 ways to take 2, 1 way to take 3.
-3. **Tools that come with polynomials**
-   - **Algebraic simplification**: when each part has a closed form, the product often cancels down to a formula for $[x^n]$, which is $O(1)$ even for $n$ up to $10^{18}$ (1.5).
-   - **Fast multiplication**: NTT cuts one product from $O(n^2)$ to $O(n \log n)$ ([G1](/algo/g1-convolution-ntt/)). Many polynomials multiply by divide and conquer, and the $k$-th power of one polynomial by fast power.
-4. **Which DPs become multiplication**
+3. **Which DPs become multiplication**
    - **Generating functions are not a new counting method**: they only rewrite the transitions of one kind of DP as polynomial multiplication, then borrow polynomial algebra and algorithms to compute it. Not every DP can be rewritten this way.
    - **The condition: the transition is a convolution over sizes**: it has the form $dp'[s] = \sum_i dp[s-i] \cdot a_i$, where the number of ways for the new part depends only on its own size $i$, not on the size $s - i$ already assembled or on the total $s$. Then this transition is multiplication by $A(x) = \sum_i a_i x^i$.
      - **0/1 knapsack counting**: $dp'[s] = dp[s] + dp[s-w]$ is multiplication by $(1 + x^w)$.
@@ -42,6 +39,13 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
      - **Maximum or minimum instead of counting**: the transition is "add, take max", not "multiply, add", so there is no NTT and no closed form. One merge stays $O(n^2)$, the same as one DP step. Merging is still associative, so fast power carries over and saves the number of merges (2.3).
      - **Coefficients that also depend on the total size $s$**: for example $dp'[s] = \sum_i \binom{s}{i} dp[s-i] \cdot a_i$, which ordinary multiplication cannot express. The case where the coefficient is $\binom{s}{i}$ (labelled objects, with labels split between the two parts) becomes multiplication again with exponential generating functions, see [G3](/algo/g3-egf-power-series/).
      - **States that are not an additive size**: interval DP merges with a cost that depends on both endpoints, LIS keeps the last value, bitmask DP keeps a set. None of these states add up like sizes, so there is no corresponding polynomial.
+4. **Where the complexity changes**
+   - **Rewriting alone changes nothing**: multiplying the polynomials by definition computes exactly the original DP. The subtree merging in 2.4, written as polynomials, is still $O(n^2)$.
+   - **Speed comes from three tools, each saving something different**
+     - **NTT: one merge gets faster**: one product drops from $O(n^2)$ to $O(n \log n)$ ([G1](/algo/g1-convolution-ntt/)). Multiplying many polynomials by divide and conquer, with NTT, is $O(n \log^2 n)$. Counting only.
+     - **Fast power: fewer merges**: multiplying by the same factor $k$ times becomes about $2 \log k$ products. It only needs the merge to be associative, so max-plus (2.3) and matrix fast power use it too; it is not specific to generating functions.
+     - **Closed forms: no term-by-term computation**: when each part has a closed form, the product often cancels down to a formula for $[x^n]$, which is $O(1)$ even for $n$ up to $10^{18}$ (1.5). Counting only.
+   - **Generating functions are not more general than DP**: they rewrite only counting DPs that are convolutions (block 3), and fast power comes from associativity, which the DP already has. What they add is NTT and closed forms, so they are faster on counting problems while covering fewer DPs.
 
 ### 1.2 An Array Is a Polynomial
 
