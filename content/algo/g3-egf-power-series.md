@@ -550,6 +550,6 @@ The note after each problem says which section it uses.
 ## Related Posts
 
 - Every operation in 1.4 is built from `multiply` in [G1](/algo/g1-convolution-ntt/).
-- Choosing OGF or EGF in 1.1 is step 3 of [G2](/algo/g2-ogf-modeling/) 1.4, "each part's factor": with labels, the factor is divided by $n!$.
+- Choosing OGF or EGF in 1.1 is question 4 of [G2](/algo/g2-ogf-modeling/) 1.4, "are the objects labelled": with labels, the factor is divided by $n!$.
 - The ln expansion of 2.5 uses the harmonic-series enumeration of multiples from [N1](/algo/n1-number-theory-facts/) 1.4.
 - The Stirling and Bell numbers of 1.2 are treated systematically in [G4](/algo/g4-distribution-models/): the twelvefold way and how to compute a row or a column.

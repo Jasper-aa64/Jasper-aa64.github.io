@@ -37,19 +37,7 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
    - **Generating functions are not a new counting method**: they only rewrite the transitions of one kind of DP as polynomial multiplication, then borrow polynomial algebra and algorithms to compute it. Not every DP can be rewritten this way.
    - **The condition: the transition is a convolution over sizes**: it has the form $dp'[s] = \sum_i dp[s-i] \cdot a_i$, where the number of ways for the new part depends only on its own size $i$, not on the size $s - i$ already assembled or on the total $s$. Then this transition is multiplication by $A(x) = \sum_i a_i x^i$.
    - **What it saves over DP is designing the transition**: a DP needs its own states and transitions. Written as polynomials, the state is always the size and the transition is always multiplication, so only two things need thought: which parts the configuration splits into, and what each part's factor is.
-   - **Common shapes: write the factor on sight**
-     - **Choosing items to reach a total (all knapsacks)**: one factor per item kind. At most 1 is $1 + x^w$, at most $c$ is $\dfrac{1 - x^{(c+1)w}}{1 - x^w}$, unlimited is $\dfrac{1}{1 - x^w}$. The 0/1 knapsack step $dp'[s] = dp[s] + dp[s-w]$ is multiplication by $(1 + x^w)$.
-     - **Integer equations, balls into boxes**: $x_1 + \cdots + x_k = n$, one factor per variable, with bounds and parity written into the factor (1.5 block 2, 2.1).
-     - **Integer partitions, making change**: each denomination $d$ in unlimited supply; the product is $\prod_d \dfrac{1}{1 - x^d}$.
-     - **Cutting a sequence into segments**: if one segment has generating function $S(x)$ (constant term 0), exactly $k$ segments is $S(x)^k$ and any number of segments is $\dfrac{1}{1 - S(x)}$.
-       - **Example**: tiling length $n$ with bricks of length 1 and 2, $S = x + x^2$, and the answer is $[x^n]\dfrac{1}{1 - x - x^2}$, the Fibonacci numbers.
-     - **Connected subsets of a tree by vertex count**: $f_u = x \prod_v (1 + f_v)$; subtree $v$ is either unused or gives a connected set containing $v$ (2.4).
-     - **Constant-coefficient linear recurrences**: $f_n = \sum_i c_i f_{n-i}$ has coefficients depending only on $i$, and the whole sequence is a rational function (1.5 block 3).
-   - **Cases that do not convert directly**
-     - **Parts that constrain each other**: for example, two adjacent items cannot both be taken, so merging a part needs to know what the previous part chose. That needs an extra state dimension: back to DP, or a transfer matrix whose entries are polynomials.
-     - **Maximum or minimum instead of counting**: the transition is "add, take max", not "multiply, add", so there is no NTT and no closed form. One merge stays $O(n^2)$, the same as one DP step. Merging is still associative, so fast power carries over and saves the number of merges (2.3).
-     - **Coefficients that also depend on the total size $s$**: for example $dp'[s] = \sum_i \binom{s}{i} dp[s-i] \cdot a_i$, which ordinary multiplication cannot express. The case where the coefficient is $\binom{s}{i}$ (labelled objects, with labels split between the two parts) becomes multiplication again with exponential generating functions, see [G3](/algo/g3-egf-power-series/).
-     - **States that are not an additive size**: interval DP merges with a cost that depends on both endpoints, LIS keeps the last value, bitmask DP keeps a set. None of these states add up like sizes, so there is no corresponding polynomial.
+   - **How to tell whether a problem converts**: the common shapes and the cases that need another method are organised as six questions asked in order, see 1.4.
 4. **Where the complexity changes**
    - **Rewriting alone changes nothing**: multiplying the polynomials by definition computes exactly the original DP. The subtree merging in 2.4, written as polynomials, is still $O(n^2)$.
    - **Speed comes from three tools, each saving something different**
@@ -85,24 +73,40 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
 
    Each factor handles one kind; expanding the product, each term is one combination of "how many of each kind".
 
-### 1.4 Modelling in Four Steps
+### 1.4 The Checklist: Six Questions in Order
 
-> **Facing a counting problem: write its generating function by answering four questions**
->
-> 1. **What size does the exponent record**: total weight, number of items, vertices, edges, a remainder. If the problem asks "the number of ways for each value", that value is the exponent. After multiplying, the coefficients of $x^0$ through $x^n$ are the counts for every size (1.1).
-> 2. **Does a configuration split into independent parts**: the parts' sizes add to the total. If yes, the total is the product of the parts; if it does not split (say "adjacent ones cannot both be chosen"), find another split or fall back to DP.
-> 3. **What is each part's factor**: list every legal choice for that part by size, $\sum_{\text{choices}} x^{\text{size}}$. Constraints (at most $c$, an even number, at least one) all go into this factor.
-> 4. **How to get the coefficient you need**:
->    - **Every factor has a closed form**: simplify first; often the coefficient can be read off directly (1.5, 2.1).
->    - **Only the first $m$ terms are needed**: truncate after each product; brute-force products cost $O(m^2)$, NTT products $O(m \log m)$.
->    - **Many factors**: multiply by divide and conquer ([G1](/algo/g1-convolution-ntt/) 2.4).
->    - **The $k$-th power of one factor**: fast power (2.2), or ln then exp ([G3](/algo/g3-egf-power-series/)).
->    - **The factors form a tree**: tree knapsack (2.4).
+**Facing a problem, ask six questions in order: the first four decide whether polynomials apply and which kind, the last two decide how to write the factors and how to compute the coefficients. When a question fails, switch methods in the direction that question gives.**
 
-Two more variations:
-
-- **Coefficients need not be counts**: for "can it be reached" use 0/1 (2.2); for "maximum value" replace "add, multiply" with "max, add" (2.3); to track two quantities use two variables $x^{w} y^{v}$.
-- **Labelled objects** (permutations, numbered vertices, numbered people in a row) need factors divided by $n!$, i.e. exponential generating functions, see [G3](/algo/g3-egf-power-series/).
+1. **What is being asked**
+   - **The number of ways**: coefficients record counts; go on.
+   - **Whether something can be reached**: coefficients record only 0/1, and multiplication works as before (2.2).
+   - **A maximum or minimum value**: "multiply, add" becomes "add, take max". There is no NTT and no closed form, one merge is $O(n^2)$ just like one DP step, and only fast power, which comes from associativity, is left (2.3).
+2. **Is there a size that adds up**
+   - **Yes**: total weight, number of items, vertices, edges, a remainder, where the total is the sum over the parts. It is the exponent, and after multiplying, the coefficients of $x^0$ through $x^n$ are the counts for every size (1.1).
+   - **Two sizes must be tracked at once**: use two variables, one term written $x^{w} y^{v}$.
+   - **No**: interval DP merges by both endpoints, LIS keeps the last value, bitmask DP keeps a set. There is no corresponding polynomial; go back to DP.
+3. **Does a configuration split into independent parts**
+   - **Yes**: the total is the product of the parts.
+   - **Parts constrain each other**: for example, two adjacent ones cannot both be chosen. First look for another split that keeps the constraint inside one part. If none exists, add a state dimension and go back to DP, or write a transfer matrix whose entries are polynomials.
+     - **Example**: binary strings of length $n$ with no two adjacent 1s. Splitting by position, adjacent positions constrain each other. Cut into segments instead: the string is a run of segments "0" or "10", possibly followed by one final "1"; segments do not affect each other, and the answer is $[x^n]\dfrac{1 + x}{1 - x - x^2}$.
+4. **Are the objects labelled**
+   - **No** (identical items of a kind, numbers, indistinguishable balls): ordinary generating functions, this post.
+   - **Yes** (permutations, numbered vertices, numbered people in a row): merging two parts also splits the labels between them, so the coefficients gain $\binom{s}{i}$, which ordinary multiplication cannot express. Divide factors by $n!$ and use exponential generating functions, see [G3](/algo/g3-egf-power-series/).
+5. **What is each part's factor**: list every legal choice for the part by size, $\sum_{\text{choices}} x^{\text{size}}$, with constraints (at most $c$, an even number, at least one) written into the factor. Common shapes to apply directly:
+   - **Choosing items to reach a total (all knapsacks)**: one factor per item kind. At most 1 is $1 + x^w$, at most $c$ is $\dfrac{1 - x^{(c+1)w}}{1 - x^w}$, unlimited is $\dfrac{1}{1 - x^w}$.
+   - **Integer equations, balls into boxes**: $x_1 + \cdots + x_k = n$, one factor per variable, with bounds and parity written into the factor (1.5 block 2, 2.1).
+   - **Integer partitions, making change**: each denomination $d$ in unlimited supply; the product is $\prod_d \dfrac{1}{1 - x^d}$.
+   - **Cutting a sequence into segments**: if one segment has generating function $S(x)$ (constant term 0), exactly $k$ segments is $S(x)^k$ and any number of segments is $\dfrac{1}{1 - S(x)}$.
+     - **Example**: tiling length $n$ with bricks of length 1 and 2, $S = x + x^2$, and the answer is $[x^n]\dfrac{1}{1 - x - x^2}$, the Fibonacci numbers.
+   - **Connected subsets of a tree by vertex count**: $f_u = x \prod_v (1 + f_v)$; subtree $v$ is either unused or gives a connected set containing $v$ (2.4).
+   - **Constant-coefficient linear recurrences**: $f_n = \sum_i c_i f_{n-i}$ has coefficients depending only on $i$, and the whole sequence is a rational function (1.5 block 3).
+6. **How to compute the coefficients**: depends on how large $n$ is and what the factors look like.
+   - **$n$ is small and only one value is needed**: run the DP of 1.1 that merges one part at a time; the polynomials just make the transition clear.
+   - **Every factor has a closed form**: simplify first; often the coefficient can be read off directly, even for $n$ up to $10^{18}$ (1.5, 2.1).
+   - **Only the first $m$ terms are needed**: truncate after each product; brute-force products cost $O(m^2)$, NTT products $O(m \log m)$.
+   - **Many factors**: multiply by divide and conquer ([G1](/algo/g1-convolution-ntt/) 2.4).
+   - **The $k$-th power of one factor**: fast power (2.2), or ln then exp ([G3](/algo/g3-egf-power-series/)).
+   - **The factors form a tree**: tree knapsack, truncating each product to the subtree size, $O(n^2)$ (2.4).
 
 ### 1.5 Common Closed Forms
 
