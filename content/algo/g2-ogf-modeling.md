@@ -31,11 +31,17 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
 3. **Which DPs become multiplication**
    - **Generating functions are not a new counting method**: they only rewrite the transitions of one kind of DP as polynomial multiplication, then borrow polynomial algebra and algorithms to compute it. Not every DP can be rewritten this way.
    - **The condition: the transition is a convolution over sizes**: it has the form $dp'[s] = \sum_i dp[s-i] \cdot a_i$, where the number of ways for the new part depends only on its own size $i$, not on the size $s - i$ already assembled or on the total $s$. Then this transition is multiplication by $A(x) = \sum_i a_i x^i$.
-     - **0/1 knapsack counting**: $dp'[s] = dp[s] + dp[s-w]$ is multiplication by $(1 + x^w)$.
-     - **Unbounded knapsack counting**: $dp'[s] = \sum_{k \ge 0} dp[s - kw]$ is multiplication by $\dfrac{1}{1 - x^w}$.
-     - **Merging subtrees**: whether subtree $v$ is used and how many vertices it gives depend only on subtree $v$ itself, so it is multiplication by $(1 + f_v)$ (2.4).
-     - **Constant-coefficient linear recurrences**: $f_n = \sum_i c_i f_{n-i}$ has coefficients depending only on $i$, and the whole sequence is a rational function (1.5).
+   - **What it saves over DP is designing the transition**: a DP needs its own states and transitions. Written as polynomials, the state is always the size and the transition is always multiplication, so only two things need thought: which parts the configuration splits into, and what each part's factor is.
+   - **Common shapes: write the factor on sight**
+     - **Choosing items to reach a total (all knapsacks)**: one factor per item kind. At most 1 is $1 + x^w$, at most $c$ is $\dfrac{1 - x^{(c+1)w}}{1 - x^w}$, unlimited is $\dfrac{1}{1 - x^w}$. The 0/1 knapsack step $dp'[s] = dp[s] + dp[s-w]$ is multiplication by $(1 + x^w)$.
+     - **Integer equations, balls into boxes**: $x_1 + \cdots + x_k = n$, one factor per variable, with bounds and parity written into the factor (1.5 block 2, 2.1).
+     - **Integer partitions, making change**: each denomination $d$ in unlimited supply; the product is $\prod_d \dfrac{1}{1 - x^d}$.
+     - **Cutting a sequence into segments**: if one segment has generating function $S(x)$ (constant term 0), exactly $k$ segments is $S(x)^k$ and any number of segments is $\dfrac{1}{1 - S(x)}$.
+       - **Example**: tiling length $n$ with bricks of length 1 and 2, $S = x + x^2$, and the answer is $[x^n]\dfrac{1}{1 - x - x^2}$, the Fibonacci numbers.
+     - **Connected subsets of a tree by vertex count**: $f_u = x \prod_v (1 + f_v)$; subtree $v$ is either unused or gives a connected set containing $v$ (2.4).
+     - **Constant-coefficient linear recurrences**: $f_n = \sum_i c_i f_{n-i}$ has coefficients depending only on $i$, and the whole sequence is a rational function (1.5 block 3).
    - **Cases that do not convert directly**
+     - **Parts that constrain each other**: for example, two adjacent items cannot both be taken, so merging a part needs to know what the previous part chose. That needs an extra state dimension: back to DP, or a transfer matrix whose entries are polynomials.
      - **Maximum or minimum instead of counting**: the transition is "add, take max", not "multiply, add", so there is no NTT and no closed form. One merge stays $O(n^2)$, the same as one DP step. Merging is still associative, so fast power carries over and saves the number of merges (2.3).
      - **Coefficients that also depend on the total size $s$**: for example $dp'[s] = \sum_i \binom{s}{i} dp[s-i] \cdot a_i$, which ordinary multiplication cannot express. The case where the coefficient is $\binom{s}{i}$ (labelled objects, with labels split between the two parts) becomes multiplication again with exponential generating functions, see [G3](/algo/g3-egf-power-series/).
      - **States that are not an additive size**: interval DP merges with a cost that depends on both endpoints, LIS keeps the last value, bitmask DP keeps a set. None of these states add up like sizes, so there is no corresponding polynomial.
