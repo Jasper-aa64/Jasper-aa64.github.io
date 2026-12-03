@@ -31,7 +31,17 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
 3. **Tools that come with polynomials**
    - **Algebraic simplification**: when each part has a closed form, the product often cancels down to a formula for $[x^n]$, which is $O(1)$ even for $n$ up to $10^{18}$ (1.5).
    - **Fast multiplication**: NTT cuts one product from $O(n^2)$ to $O(n \log n)$ ([G1](/algo/g1-convolution-ntt/)). Many polynomials multiply by divide and conquer, and the $k$-th power of one polynomial by fast power.
-   - **Generating functions are not a new counting method**: they rewrite the "split into parts, sizes add" DP as polynomial multiplication, then borrow polynomial algebra and algorithms to compute it.
+4. **Which DPs become multiplication**
+   - **Generating functions are not a new counting method**: they only rewrite the transitions of one kind of DP as polynomial multiplication, then borrow polynomial algebra and algorithms to compute it. Not every DP can be rewritten this way.
+   - **The condition: the transition is a convolution over sizes**: it has the form $dp'[s] = \sum_i dp[s-i] \cdot a_i$, where the number of ways for the new part depends only on its own size $i$, not on the size $s - i$ already assembled or on the total $s$. Then this transition is multiplication by $A(x) = \sum_i a_i x^i$.
+     - **0/1 knapsack counting**: $dp'[s] = dp[s] + dp[s-w]$ is multiplication by $(1 + x^w)$.
+     - **Unbounded knapsack counting**: $dp'[s] = \sum_{k \ge 0} dp[s - kw]$ is multiplication by $\dfrac{1}{1 - x^w}$.
+     - **Merging subtrees**: whether subtree $v$ is used and how many vertices it gives depend only on subtree $v$ itself, so it is multiplication by $(1 + f_v)$ (2.4).
+     - **Constant-coefficient linear recurrences**: $f_n = \sum_i c_i f_{n-i}$ has coefficients depending only on $i$, and the whole sequence is a rational function (1.5).
+   - **Cases that do not convert directly**
+     - **Maximum or minimum instead of counting**: the transition is "add, take max", not "multiply, add", so there is no NTT and no closed form. Merging is still associative, so fast power carries over (2.3).
+     - **Coefficients that also depend on the total size $s$**: for example $dp'[s] = \sum_i \binom{s}{i} dp[s-i] \cdot a_i$, which ordinary multiplication cannot express. The case where the coefficient is $\binom{s}{i}$ (labelled objects, with labels split between the two parts) becomes multiplication again with exponential generating functions, see [G3](/algo/g3-egf-power-series/).
+     - **States that are not an additive size**: interval DP merges with a cost that depends on both endpoints, LIS keeps the last value, bitmask DP keeps a set. None of these states add up like sizes, so there is no corresponding polynomial.
 
 ### 1.2 An Array Is a Polynomial
 
