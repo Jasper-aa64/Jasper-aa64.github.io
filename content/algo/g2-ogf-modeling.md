@@ -117,7 +117,12 @@ This section answers four things in order: what problem generating functions sol
    - **DP, or multiplying one by one: $O(mn)$**: each factor has only a few non-zero terms, so one part costs $O(n)$.
    - **Divide-and-conquer NTT: $O(D \log n \log m)$**: faster when the weights add up to about $n$ (many light items), giving $O(n \log^2 n)$. With arbitrary weights $D$ can reach $mn$, slower than the DP.
    - **ln then exp: $O(m + n \log n)$**: $\ln(1 + x^w) = \sum_{j \ge 1} \dfrac{(-1)^{j+1}}{j} x^{jw}$ and $\ln \dfrac{1}{1 - x^w} = \sum_{j \ge 1} \dfrac{1}{j} x^{jw}$. Items of equal weight are merged, weight $w$ contributes only $n / w$ terms, the total is a harmonic series $O(n \log n)$, and one exp finishes ([G3](/algo/g3-egf-power-series/) 2.5).
-   - **Which to use**: write the DP when $mn$ is within about $10^8$. When $m$ and $n$ are both $10^5$, the DP is $10^{10}$; switch to ln then exp.
+   - **Bounded knapsacks work the same way**: $\ln \dfrac{1 - x^{(c+1)w}}{1 - x^w} = \ln(1 - x^{(c+1)w}) - \ln(1 - x^w)$, both expanded as above.
+   - **What ln then exp requires**
+     - **Counting only, modulo a prime**: the expansion divides by $j$ ($j \le n$), so the modulus must be a prime larger than $n$ for the inverses to exist.
+     - **Preferably an NTT-friendly modulus**: otherwise three-modulus NTT or coefficient splitting is needed, multiplying the constant several times ([G3](/algo/g3-egf-power-series/) 2.5 does this).
+     - **exp has a large constant**: Newton-iteration exp costs roughly a dozen or more multiplications, and the divide-and-conquer version is $O(n \log^2 n)$.
+   - **Which to use**: write the DP when $mn$ is within about $10^8$; it is shorter and faster. When $m$ and $n$ are both $10^5$, the DP is $10^{10}$, and only ln then exp works.
 4. **For a maximum or minimum only fast power is left**: "add, take max" has no NTT and no closed form, and one merge stays $O(n^2)$, the same as one DP step. The merge is associative, so fast power carries over and saves the number of merges (2.3).
 5. **Generating functions are not more general than DP**: they rewrite only counting DPs that split into independent parts (1.4), and fast power comes from associativity, which the DP already has. What they add is NTT, closed forms, and ln then exp, so they are faster on counting problems while covering fewer DPs.
 
