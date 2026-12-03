@@ -4,24 +4,36 @@ date: 2026-12-01
 slug: "g2-ogf-modeling"
 categories: [Combinatorics]
 tags: [math, combinatorics, generating-function, ogf]
-description: "The mental model of generating functions: a counting array is a polynomial, exponents record sizes and coefficients record counts, and putting disjoint parts together is multiplication. Model in four steps: what the exponent records, which parts the configuration splits into, each part's factor, how to compute. Patterns: bounded choices as a closed form expanded over subsets (CF 451E), exactly k items as a k-th power (2024 Kunming I, banded convolution), coefficients replaced by max (2021 CCPC Girls E, max-plus convolution), tree generating functions pushed down from the parent (2025 EC Online II K), a bitwise recursion returning polynomials (2024 EC Online II K)."
+description: "Generating functions count configurations built from parts whose sizes add up: each part's ways-per-size table is a polynomial, exponents record sizes and coefficients record counts, putting disjoint parts together is multiplication. Model in four steps: what the exponent records, which parts the configuration splits into, each part's factor, how to compute. Patterns: bounded choices as a closed form expanded over subsets (CF 451E), exactly k items as a k-th power (2024 Kunming I, banded convolution), coefficients replaced by max (2021 CCPC Girls E, max-plus convolution), tree generating functions pushed down from the parent (2025 EC Online II K), a bitwise recursion returning polynomials (2024 EC Online II K)."
 weight: 23
 math: true
 toc: true
 ---
-Knapsacks, integer equations, connected subsets of a tree, counting bipartite matchings: four kinds of problem on the surface, one method underneath.
+Knapsacks, integer equations, connected subsets of a tree, counting bipartite matchings: four kinds of problem on the surface, one method underneath. Write each part's "number of ways for each size" as a polynomial, and putting parts together is multiplication. This is the **generating function**; what problem it solves and what it computes is 1.1. This post is about modelling problems with it; computing the product is [G1](/algo/g1-convolution-ntt/), and labelled counting together with inverse, ln and exp is [G3](/algo/g3-egf-power-series/).
 
-- **Every subproblem returns a whole array**: the index is the size (weight, count, vertices, edges) and the value is the number of ways.
-- **Two disjoint parts combine by convolution**: size $i$ on the left and size $j$ on the right give size $i + j$, with the counts multiplied.
-- **Write the arrays as polynomials and convolution becomes multiplication**: then the algebra of polynomials (simplify a closed form, read off a coefficient) and their algorithms (NTT, fast power, divide and conquer) both apply.
+## 1. Understanding Generating Functions
 
-This is the **generating function**. This post is about modelling problems with it; computing the product is [G1](/algo/g1-convolution-ntt/), and labelled counting together with inverse, ln and exp is [G3](/algo/g3-egf-power-series/).
+> The essence of generating functions: write the table "how many ways for each size" as a polynomial, and putting disjoint parts together is multiplying polynomials.
 
-## 1. The Mental Model
+### 1.1 What It Is For: Every Size's Count at Once
 
-> The essence of generating functions: a counting array is a polynomial, exponents record sizes and coefficients record counts; putting disjoint parts together is multiplying polynomials.
+**Generating functions handle counting problems where a configuration is assembled from parts and the total size is the sum of the parts' sizes: write each part as a polynomial, multiply them all, and the coefficients of $x^0$ through $x^n$ in the product are the numbers of ways for total sizes 0 through $n$.**
 
-### 1.1 An Array Is a Polynomial
+1. **The problem being solved**
+   - **A configuration is built from parts whose sizes add up**: a knapsack's total weight is the sum of the items' weights, an integer equation's total is the sum of its variables, a tree subset's vertex count is the sum over the subtrees it uses.
+   - **Counting total size $n$ means enumerating how $n$ is shared among the parts**: with two parts it is $\sum_{i+j=n} a_i b_j$, where $a_i$ and $b_j$ count the ways for each part to have size $i$ and $j$. More parts mean more nested enumeration.
+   - **Done directly, this is a part-by-part DP**: each new part costs $O(n^2)$, since every total size enumerates the new part's share. With many parts that is many rounds, and with $n$ up to $10^{18}$ the array does not even fit.
+2. **How it is solved**
+   - **Write each part as a polynomial**: the part's table "how many ways for size 0, 1, 2, …" becomes $\sum_i a_i x^i$, with the size as exponent and the count as coefficient.
+   - **Putting parts together is multiplying**: in the product of two polynomials, the coefficient of $x^n$ is exactly $\sum_{i+j=n} a_i b_j$, the sum we needed to enumerate (1.3 explains why). The whole problem becomes "multiply the parts' polynomials, then read coefficients".
+   - **The product holds the answer for every size**: the coefficients of $x^0, x^1, \dots, x^n$ are the counts for total sizes 0 through $n$, all obtained at once. The coefficient of $x^0$ is usually 1, the empty choice. If the problem asks about one $n$ only, read just the $x^n$ term.
+   - **Example**: item 1 can be taken at most once, written $1 + x$. Item 2 at most twice, written $1 + x + x^2$. The product $(1 + x)(1 + x + x^2) = 1 + 2x + 2x^2 + x^3$ reads: 1 way to take 0 items, 2 ways to take 1 (item 1 or item 2), 2 ways to take 2, 1 way to take 3.
+3. **Tools that come with polynomials**
+   - **Algebraic simplification**: when each part has a closed form, the product often cancels down to a formula for $[x^n]$, which is $O(1)$ even for $n$ up to $10^{18}$ (1.5).
+   - **Fast multiplication**: NTT cuts one product from $O(n^2)$ to $O(n \log n)$ ([G1](/algo/g1-convolution-ntt/)). Many polynomials multiply by divide and conquer, and the $k$-th power of one polynomial by fast power.
+   - **Generating functions are not a new counting method**: they rewrite the "split into parts, sizes add" DP as polynomial multiplication, then borrow polynomial algebra and algorithms to compute it.
+
+### 1.2 An Array Is a Polynomial
 
 **A sequence $a_0, a_1, \dots$ is written $A(x) = \sum_n a_n x^n$; $x$ is only a placeholder and is never evaluated; $[x^n] A(x)$ denotes the coefficient of $x^n$.**
 
@@ -32,7 +44,7 @@ This is the **generating function**. This post is about modelling problems with 
    - **Pick one from each of two parts, sizes add**: $A(x) B(x)$.
 2. **Convergence never matters**: these are formal power series, used purely as algebraic objects. $\dfrac{1}{1-x}$ is just shorthand for $1 + x + x^2 + \cdots$ and needs no $|x| < 1$.
 
-### 1.2 Disjoint Union Is Multiplication
+### 1.3 Disjoint Union Is Multiplication
 
 **When a configuration splits into independent parts and the total size is the sum of the parts' sizes, the total polynomial is the product of the parts' polynomials.**
 
@@ -48,15 +60,15 @@ This is the **generating function**. This post is about modelling problems with 
 
    Each factor handles one kind; expanding the product, each term is one combination of "how many of each kind".
 
-### 1.3 Modelling in Four Steps
+### 1.4 Modelling in Four Steps
 
 > **Facing a counting problem: write its generating function by answering four questions**
 >
-> 1. **What size does the exponent record**: total weight, number of items, vertices, edges, a remainder. If the problem asks "the number of ways for each value", that value is the exponent.
+> 1. **What size does the exponent record**: total weight, number of items, vertices, edges, a remainder. If the problem asks "the number of ways for each value", that value is the exponent. After multiplying, the coefficients of $x^0$ through $x^n$ are the counts for every size (1.1).
 > 2. **Does a configuration split into independent parts**: the parts' sizes add to the total. If yes, the total is the product of the parts; if it does not split (say "adjacent ones cannot both be chosen"), find another split or fall back to DP.
 > 3. **What is each part's factor**: list every legal choice for that part by size, $\sum_{\text{choices}} x^{\text{size}}$. Constraints (at most $c$, an even number, at least one) all go into this factor.
 > 4. **How to get the coefficient you need**:
->    - **Every factor has a closed form**: simplify first; often the coefficient can be read off directly (1.4, 2.1).
+>    - **Every factor has a closed form**: simplify first; often the coefficient can be read off directly (1.5, 2.1).
 >    - **Only the first $m$ terms are needed**: truncate after each product; brute-force products cost $O(m^2)$, NTT products $O(m \log m)$.
 >    - **Many factors**: multiply by divide and conquer ([G1](/algo/g1-convolution-ntt/) 2.4).
 >    - **The $k$-th power of one factor**: fast power (2.2), or ln then exp ([G3](/algo/g3-egf-power-series/)).
@@ -67,7 +79,7 @@ Two more variations:
 - **Coefficients need not be counts**: for "can it be reached" use 0/1 (2.2); for "maximum value" replace "add, multiply" with "max, add" (2.3); to track two quantities use two variables $x^{w} y^{v}$.
 - **Labelled objects** (permutations, numbered vertices, numbered people in a row) need factors divided by $n!$, i.e. exponential generating functions, see [G3](/algo/g3-egf-power-series/).
 
-### 1.4 Common Closed Forms
+### 1.5 Common Closed Forms
 
 **Write a finite series as "the infinite series minus its tail" and an infinite one as a geometric series; after multiplying, numerators and denominators often cancel.**
 
@@ -544,7 +556,7 @@ Two more variations:
 3. **Complexity and pitfalls**
    - **Complexity**: worst case $O(60 n^4)$; in practice the sets split at every level and the four nested loops are small.
    - **`x + i <= A`**: in the complete bipartite part $(A_1, B_0)$, only the $A - i$ vertices on the left and the $D - j$ on the right not used by the recursion remain.
-   - **Why return a polynomial**: the problem asks for every size, and disjoint blocks multiply by convolution, which is 1.2, item 2.
+   - **Why return a polynomial**: the problem asks for every size, and disjoint blocks multiply by convolution, which is 1.3, item 2.
 
 ## Practice
 

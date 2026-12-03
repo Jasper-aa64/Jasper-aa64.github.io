@@ -501,7 +501,7 @@ vector<int> poly_pow(const vector<int> &f, int k, int m) {
 
 1. **题面**：$f_0 = 0$，$f_1 = 1$，$f_i = a f_{i-1} + b f_{i-2}$，$F(x) = \sum_{i \ge 1} f_i x^i$。求 $\sum_{i \ge 1} F(x)^i$ 的 $x^n$ 系数，模 998244353（$n \le 2 \times 10^6$）。
 2. **思路**
-   1. **$F$ 的闭式**：由 [G2](/zh/algo/g2-ogf-modeling/) 1.4 第 3 块，$F = \dfrac{x}{1 - a x - b x^2}$。
+   1. **$F$ 的闭式**：由 [G2](/zh/algo/g2-ogf-modeling/) 1.5 第 3 块，$F = \dfrac{x}{1 - a x - b x^2}$。
    2. **等比求和**：$\sum_{i \ge 1} F^i = \dfrac{F}{1 - F}$（$F(0) = 0$，形式上成立）。
    3. **代入化简**：
 
@@ -550,6 +550,6 @@ vector<int> poly_pow(const vector<int> &f, int k, int m) {
 ## 和其他文章的连接
 
 - 1.4 的所有运算都由 [G1](/zh/algo/g1-convolution-ntt/) 的 `multiply` 搭出来。
-- 1.1 的 OGF 和 EGF 怎么选，对应 [G2](/zh/algo/g2-ogf-modeling/) 1.3 第 3 步“每部分的因子”：带标号时因子要除以 $n!$。
+- 1.1 的 OGF 和 EGF 怎么选，对应 [G2](/zh/algo/g2-ogf-modeling/) 1.4 第 3 步“每部分的因子”：带标号时因子要除以 $n!$。
 - 2.5 的 ln 展开用到 [N1](/zh/algo/n1-number-theory-facts/) 1.4 的调和级数枚举倍数。
 - 1.2 的斯特林数、贝尔数在 [G4](/zh/algo/g4-distribution-models/) 里系统讲：球盒模型的十二种情况、一行一列怎么求。
