@@ -39,7 +39,7 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
      - **Merging subtrees**: whether subtree $v$ is used and how many vertices it gives depend only on subtree $v$ itself, so it is multiplication by $(1 + f_v)$ (2.4).
      - **Constant-coefficient linear recurrences**: $f_n = \sum_i c_i f_{n-i}$ has coefficients depending only on $i$, and the whole sequence is a rational function (1.5).
    - **Cases that do not convert directly**
-     - **Maximum or minimum instead of counting**: the transition is "add, take max", not "multiply, add", so there is no NTT and no closed form. Merging is still associative, so fast power carries over (2.3).
+     - **Maximum or minimum instead of counting**: the transition is "add, take max", not "multiply, add", so there is no NTT and no closed form. One merge stays $O(n^2)$, the same as one DP step. Merging is still associative, so fast power carries over and saves the number of merges (2.3).
      - **Coefficients that also depend on the total size $s$**: for example $dp'[s] = \sum_i \binom{s}{i} dp[s-i] \cdot a_i$, which ordinary multiplication cannot express. The case where the coefficient is $\binom{s}{i}$ (labelled objects, with labels split between the two parts) becomes multiplication again with exponential generating functions, see [G3](/algo/g3-egf-power-series/).
      - **States that are not an additive size**: interval DP merges with a cost that depends on both endpoints, LIS keeps the last value, bitmask DP keeps a set. None of these states add up like sizes, so there is no corresponding polynomial.
 
@@ -299,7 +299,13 @@ Two more variations:
 
 3. **Complexity and pitfalls**
    - **Complexity**: $O(n^2 \log k)$, about $10^6 \times 60$.
+     - **Compared with direct DP**: the DP buys one item per step, enumerating $n$ item kinds for each of $n$ residues, so one step is $O(n^2)$ and $k$ items cost $O(k n^2)$, impossible for $k = 10^9$.
+     - **The saving is in the number of merges, not in one merge**: one max-plus convolution is also $O(n^2)$, the same as one DP step. Associativity lets fast power turn $k$ merges into about $2 \log k$, and that is where $\log k$ comes from.
    - **Max-plus cannot use NTT**: NTT relies on multiplication distributing over addition and on inverses; max has no inverse, so the convolution is brute-force $O(n^2)$.
+     - **No faster method for general sequences**: no $O(n^{2-\varepsilon})$ algorithm is known for the max-plus convolution of arbitrary sequences, and it is widely believed impossible.
+     - **Both sequences concave**: both difference sequences are non-increasing; merging them like merge sort gives the difference sequence of the result, $O(n)$ (Minkowski sum).
+     - **Only one sequence concave**: the best split point is monotone in $r$, so divide and conquer on monotone decisions gives $O(n \log n)$.
+     - **Not usable here**: this problem is a cyclic convolution mod $n$, and $v$ is arbitrary, so there is no concavity.
    - **Every remainder has a product**: prices $1..n$ cover all remainders, so $a$ has no $-\infty$ entry and sums do not overflow (the minimum is about twice $-10^{18}$).
    - **Remainder of negatives**: in C++ `mf % mv` is still 0 exactly when it divides, so the divisibility test works for negative values.
 
