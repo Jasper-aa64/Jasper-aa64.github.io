@@ -286,15 +286,16 @@ Two more variations:
 **The pattern is "count connected vertex sets of size $k$ in a tree": every vertex returns a polynomial, children are disjoint so combining is multiplication; for "the side outside the subtree", push a polynomial down from the parent.**
 
 1. **Merging upwards: tree knapsack is polynomial multiplication**
-   - **$f_u(z)$**: connected sets inside $u$'s subtree that contain $u$, counted by number of vertices.
-   - **Transition**: each child $v$ is either unused (contributes 1) or contributes a connected set containing $v$ ($f_v$), and $u$ itself is always taken (multiply by $z$):
+   - **$f_u(z)$ counts connected sets inside the subtree that contain $u$**: $[z^k] f_u$ is the number of connected sets in $u$'s subtree that contain $u$ and have exactly $k$ vertices.
+   - **Each child is used or not, independently**: $u$ itself is always taken (multiply by $z$). Each child $v$ is either dropped entirely (contributes 1) or attached through a connected set containing $v$ (contributes $f_v$). Different children's subtrees are disjoint, so the factors multiply:
 
      $$f_u(z) = z \prod_{v \in \text{son}(u)} \bigl(1 + f_v(z)\bigr).$$
 
+   - **Example**: $u$ has two leaf children. A leaf has $f = z$, so $f_u = z(1 + z)^2 = z + 2z^2 + z^3$. Read off: one set of 1 vertex (just $u$), two sets of 2 vertices ($u$ plus one leaf), one set of 3 vertices (everything).
    - **Complexity $O(n^2)$**: truncate every product to the subtree size; any two vertices "meet" only once, at their LCA, so the total is $O(n^2)$. This is the usual tree-knapsack bound, and it holds unchanged when written as polynomial multiplication.
 2. **Pushing down: the polynomial from the parent's side**
-   - **$g_u(z)$**: connected sets that avoid $u$'s subtree but contain $u$'s parent $p$, counted by number of vertices.
-   - **Transition**: $p$ is taken (multiply by $z$); towards $p$'s parent either nothing or $g_p$ (contributes $1 + g_p$); each other child $c$ of $p$ is used or not (contributes $1 + f_c$):
+   - **$g_u(z)$ counts connected sets on the parent's side**: cut the edge $(p, u)$ ($p$ is $u$'s parent); $[z^k] g_u$ is the number of connected sets on $p$'s side that contain $p$ and have exactly $k$ vertices.
+   - **Each neighbour of $p$ other than $u$ is used or not, independently**: $p$ is taken (multiply by $z$). Upwards, either nothing or a set on $p$'s own parent side (contributes $1 + g_p$). Each other child $c$ of $p$ is used or not (contributes $1 + f_c$):
 
      $$g_u(z) = z\,\bigl(1 + g_p(z)\bigr) \prod_{c \in \text{son}(p),\, c \ne u} \bigl(1 + f_c(z)\bigr).$$
 
@@ -302,13 +303,72 @@ Two more variations:
    - **Truncate to the size of $u$'s subtree**: $g_u$ is only ever paired with $f_u$, so higher terms are useless; each product then costs about $\text{size}(u) \cdot (\text{size}(p) - \text{size}(u))$, and the total stays $O(n^2)$.
 3. **This is rerooting DP**: ordinary rerooting pushes a number down; here it pushes a polynomial, with the same structure (prefix and suffix products, plus one on the parent's side).
 
-[Gym 106072 K The Only Heart](https://codeforces.com/gym/106072/problem/K) (2025 ICPC Asia EC Online Contest II)
+[Gym 106072 K The Only Heart](https://codeforces.com/gym/106072/problem/K) (2025 ICPC Asia EC Online Contest II), time limit 3 s
 
-1. **Statement**: a tree with $n$ vertices ($n \le 3000$, multiple tests, $\sum n \le 1.5 \times 10^4$). Count the non-empty connected vertex sets whose induced tree has exactly one centroid, mod 998244353.
+<style>.chroma .line.hl{background:rgba(56,139,253,.15)}</style>
+
+1. **Statement**
+
+   Given a tree with $n$ vertices, delete some vertices so that the rest stays connected (still a tree). A centroid of a tree is a vertex whose removal minimises the largest remaining component; there can be two. Count the non-empty connected vertex sets whose tree has exactly one centroid, mod 998244353.
+
+   - **Input**: the first line has $T$ ($1 \le T \le 10^3$). Each test starts with $n$ ($1 \le n \le 3000$), followed by $n - 1$ edges. The sum of $n$ is at most $1.5 \times 10^4$.
+   - **Output**: one line per test, the answer mod 998244353.
+
+   **Input**
+
+   ```text {hl_lines=["2-6","13-18"]}
+   3
+   5
+   1 2
+   1 3
+   3 4
+   3 5
+   6
+   1 2
+   1 3
+   1 4
+   2 5
+   2 6
+   6
+   1 2
+   2 3
+   2 4
+   3 5
+   4 6
+   ```
+
+   **Output**
+
+   ```text {hl_lines=[1,3]}
+   11
+   18
+   16
+   ```
+
+   From the statement's note: in the first test every 1-vertex set has one centroid and every 2-vertex set has two. The other sets with one centroid are $\{1,2,3\}$, $\{1,3,4\}$, $\{1,3,5\}$, $\{3,4,5\}$, $\{1,3,4,5\}$, $\{1,2,3,4,5\}$, for $5 + 6 = 11$ in total.
 2. **Idea**
-   1. **Two centroids iff some edge splits it in half**: so the answer = all connected sets − connected sets with an edge whose two sides have equal size.
-   2. **All connected sets** $= \sum_u \sum_k [z^k] f_u$: each connected set is counted exactly once, at its vertex closest to the root, $u$.
-   3. **Sets split evenly by the edge $(p, u)$** $= \sum_k [z^k] f_u \cdot [z^k] g_u$: $k$ vertices on $u$'s side and $k$ on $p$'s side. A connected set has at most one such edge (the edge between its two centroids), so nothing is subtracted twice.
+
+   > The core: two centroids is the same as an edge splitting the set in half; cut that edge and the halves are independent, one counted by $f_u$ and one by $g_u$, so pairing equal sizes counts the sets this edge splits.
+
+   1. **Two centroids iff some edge splits the set in half**: let the set have $s$ vertices. Removing a centroid leaves components of at most $s/2$ vertices.
+      - **A splitting edge gives two centroids**: the edge $(p, u)$ has $s/2$ vertices on each side. Removing $p$, the largest component is $u$'s side, exactly $s/2$. Same for $u$. Removing any other vertex $w$ (say on $p$'s side) leaves $u$'s side still joined to $p$, at least $s/2 + 1$ vertices. So the centroids are exactly $p$ and $u$.
+      - **Two centroids give a splitting edge**: take centroids $c_1, c_2$. The component $A$ containing $c_2$ after removing $c_1$, and the component $B$ containing $c_1$ after removing $c_2$, both have at most $s/2$ vertices. $A \cup B$ is everything, so $|A| + |B| \ge s$, which forces both to be $s/2$ and disjoint. Hence $c_1, c_2$ are adjacent and $A$, $B$ are the two sides of that edge.
+      - **Example**: in sample 1, $\{1, 2, 3, 4\}$ is split by the edge $(1, 3)$ into $\{1, 2\}$ and $\{3, 4\}$, and its centroids are 1 and 3. $\{1, 3, 4, 5\}$ is a star centred at 3 with no splitting edge, so its only centroid is 3.
+   2. **Answer = all connected sets − sets split by some edge**: a set has at most one splitting edge (the one between its two centroids), so counting, for each edge, the sets it splits never subtracts a set twice.
+   3. **All connected sets = the sum of the coefficients of every $f_u$**: root the tree at 1 and file each set under its vertex $u$ closest to the root. The set contains $u$ and lies inside $u$'s subtree, so $f_u$ counts it exactly once.
+   4. **Sets split by the edge $(p, u)$ $= \sum_k [z^k] f_u \cdot [z^k] g_u$**: cutting the edge splits the set into two halves.
+      - **$u$'s half**: a connected set inside $u$'s subtree containing $u$, counted by $f_u$.
+      - **$p$'s half**: a connected set outside the subtree containing $p$, counted by $g_u$.
+      - **The halves are independent**: they touch only through the edge $(p, u)$, so each is chosen freely. The number with $k$ vertices on both sides is $[z^k] f_u \cdot [z^k] g_u$; sum over $k$.
+
+      <figure style="margin:1em 0"><svg viewBox="0 0 300 215" width="300" style="max-width:100%;height:auto;color:inherit" font-size="14" xmlns="http://www.w3.org/2000/svg"><g stroke="currentColor" stroke-opacity=".5" stroke-width="2"><line x1="150" y1="40" x2="80" y2="110"/><line x1="220" y1="110" x2="180" y2="180"/><line x1="220" y1="110" x2="260" y2="180"/></g><line x1="150" y1="40" x2="220" y2="110" stroke="rgb(230,120,40)" stroke-width="4"/><g fill="rgb(56,139,253)"><circle cx="150" cy="40" r="15"/><circle cx="80" cy="110" r="15"/><circle cx="220" cy="110" r="15"/><circle cx="180" cy="180" r="15"/></g><circle cx="260" cy="180" r="15" fill="none" stroke="currentColor" stroke-width="2"/><g fill="#fff" text-anchor="middle"><text x="150" y="45">1</text><text x="80" y="115">2</text><text x="220" y="115">3</text><text x="180" y="185">4</text></g><g fill="currentColor" text-anchor="middle"><text x="260" y="185">5</text><text x="62" y="45">p side {1, 2}</text><text x="105" y="190">u side {3, 4}</text></g></svg><figcaption>The tree of sample 1, rooted at 1. Blue vertices form the set {1, 2, 3, 4}; the orange edge (1, 3) splits it in half: the u side {3, 4} is counted by f₃, the p side {1, 2} by g₃.</figcaption></figure>
+
+   5. **Check on sample 1**: root at 1; vertex 3 has children 4 and 5.
+      - **The upward $f$**: $f_2 = f_4 = f_5 = z$. $f_3 = z(1 + z)^2 = z + 2z^2 + z^3$. $f_1 = z(1 + f_2)(1 + f_3) = z + 2z^2 + 3z^3 + 3z^4 + z^5$.
+      - **All connected sets**: the coefficient sums give $1 + 1 + 1 + 4 + 10 = 17$.
+      - **The downward $g$**: $g_3 = z(1 + f_2) = z + z^2$. $g_2 = z(1 + f_3) = z + z^2 + 2z^3 + z^4$. $g_4 = z(1 + g_3)(1 + f_5)$, of which only the $z^1$ coefficient 1 is used. Same for $g_5$.
+      - **Sets split by each edge**: the edge $(1, 3)$ gives $1 \cdot 1 + 2 \cdot 1 = 3$ ($k = 1$ is $\{1, 3\}$; $k = 2$ is $\{1, 2, 3, 4\}$ and $\{1, 2, 3, 5\}$). The other three edges only have $k = 1$, one set each. 6 in total.
+      - **Answer**: $17 - 6 = 11$.
 
    ```cpp
    #include <bits/stdc++.h>
@@ -363,6 +423,8 @@ Two more variations:
    }
 
    signed main() {
+       ios::sync_with_stdio(false);
+       cin.tie(nullptr);
        int T;
        cin >> T;
        while (T--) {
@@ -391,11 +453,16 @@ Two more variations:
    }
    ```
 
+   How the code maps to the idea:
+   - **`f[x]` is $f_x$**: indexed by vertex count; `f[x] = {0, 1}` is $z$, taking only $x$. `dfs1` multiplies by $1 + f_y$ once per child; the length is the sum of both sides' vertex counts, never more than the subtree size.
+   - **`up[x]` stores $1 + g_x$**: the root has no parent side, so `up[0] = {1}`.
+   - **`g` inside `dfs2` is $g_y$**: `{0, 1}` is the $z$ for $p$ itself, `up[x]` is the upward side, and `pre[i]`, `suf[i + 1]` are the products of $1 + f_c$ over the siblings before and after $y$. The result is truncated to `f[y].size()`, since higher terms have no partner in $f_y$.
+   - **Add first, then subtract**: `main` first adds up every coefficient of every `f[x]` (all connected sets); `dfs2` subtracts $\sum_k$ `f[y][k] * g[k]` for each edge $(x, y)$ (the sets that edge splits).
 3. **Complexity and pitfalls**
    - **Complexity**: $O(n^2)$, thanks to truncating every product.
-   - **`up[x]` stores $1 + g_x$**: the root has no parent side, so $1 + g_{\text{root}} = 1$.
-   - **Prefix and suffix products are not truncated**: their length never exceeds the parent's subtree size; truncation to `f[y].size()` happens only when used for a child.
-   - **`plus1` only touches the constant term**: $1 + f$ adds 1 to the constant term, not to every term.
+   - **Prefix and suffix products are not truncated**: the siblings' product never exceeds the parent's subtree size, so no truncation is needed; it is truncated to `f[y].size()` only when handed to a child.
+   - **`plus1` only bumps the constant term**: $1 + f$ adds 1 to the constant term, not to every term.
+   - **The $k = 0$ term is automatically 0**: `f[y][0]` is 0 (a set contains at least $y$), so the empty set is never subtracted.
 
 ### 2.5 A Bitwise Recursion Returning Polynomials: 2024 EC Online II K
 
