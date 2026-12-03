@@ -101,6 +101,10 @@ This section answers four things in order: what problem generating functions sol
    - **A part with only a few non-zero terms costs $O(n)$**: one item has only $a_0$ and $a_w$. Multiplying by $\dfrac{1}{1 - x^w}$ is a single increasing pass of `dp[s] += dp[s - w]`.
    - **Tree structure, truncated to subtree sizes**: $O(n^2)$ in total (2.4), and the same when written as polynomials.
    - **Use this when $n$ is small and only one value is needed**: the polynomials just make the transition clear.
+   - **Done wrong, it is slower than DP**: polynomials are not slow in themselves; the slowness comes from not multiplying the way the DP would.
+     - **No truncation**: the product's degree grows to the sum of the parts' degrees, for a knapsack $\sum w_i$, far beyond $n$.
+     - **Treating a sparse factor as dense**: expanding $\dfrac{1}{1 - x^w}$ into a length-$n$ array and convolving by brute force is $O(n^2)$, while one pass of `dp[s] += dp[s - w]` is $O(n)$.
+     - **NTT on small inputs**: NTT has a large constant, and for lengths of tens to hundreds brute-force multiplication is faster.
 2. **Four tools, each saving something different**
    - **NTT: one merge gets faster**: one product drops from $O(n^2)$ to $O(n \log n)$ ([G1](/algo/g1-convolution-ntt/)).
      - **Many factors by divide and conquer**: let the total degree be $D$ (the sum of the factors' degrees, each capped at $n$). Each level's lengths add up to at most $D$, and there are $\log m$ levels, so $O(D \log n \log m)$; with $D = O(n)$ this is $O(n \log^2 n)$.
