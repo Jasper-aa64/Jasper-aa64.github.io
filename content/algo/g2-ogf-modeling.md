@@ -40,11 +40,19 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
    - **How to tell whether a problem converts**: the common shapes and the cases that need another method are organised as six questions asked in order, see 1.4.
 4. **Where the complexity changes**
    - **Rewriting alone changes nothing**: multiplying the polynomials by definition computes exactly the original DP. The subtree merging in 2.4, written as polynomials, is still $O(n^2)$.
-   - **Speed comes from three tools, each saving something different**
+   - **Speed comes from four tools, each saving something different**
      - **NTT: one merge gets faster**: one product drops from $O(n^2)$ to $O(n \log n)$ ([G1](/algo/g1-convolution-ntt/)). Multiplying many polynomials by divide and conquer, with NTT, is $O(n \log^2 n)$. Counting only.
      - **Fast power: fewer merges**: multiplying by the same factor $k$ times becomes about $2 \log k$ products. It only needs the merge to be associative, so max-plus (2.3) and matrix fast power use it too; it is not specific to generating functions.
      - **Closed forms: no term-by-term computation**: when each part has a closed form, the product often cancels down to a formula for $[x^n]$, which is $O(1)$ even for $n$ up to $10^{18}$ (1.5). Counting only.
-   - **Generating functions are not more general than DP**: they rewrite only counting DPs that are convolutions (block 3), and fast power comes from associativity, which the DP already has. What they add is NTT and closed forms, so they are faster on counting problems while covering fewer DPs.
+     - **ln then exp: a product of many factors becomes a sum**: ln turns $\prod_i F_i$ into $\sum_i \ln F_i$, each $\ln F_i$ often has only a few non-zero terms, and after adding them up, exp brings the product back ([G3](/algo/g3-egf-power-series/) 2.5). Counting only.
+   - **Example: knapsack counting with $m$ item kinds and capacity $n$, the number of ways for every capacity**
+     - **How many parts**: one part per item kind. A 0/1 knapsack has one part per item, with factor $1 + x^{w_i}$. An unbounded knapsack has one part per kind, with factor $\dfrac{1}{1 - x^{w_i}}$.
+     - **DP: $O(mn)$**: each factor has only a few non-zero terms, and multiplying by $\dfrac{1}{1 - x^w}$ is a single increasing pass of `dp[s] += dp[s - w]`, so one part costs $O(n)$.
+     - **Multiplying the polynomials one by one: still $O(mn)$**: that is exactly the DP above.
+     - **ln then exp: $O(m + n \log n)$**: $\ln(1 + x^w) = \sum_{j \ge 1} \dfrac{(-1)^{j+1}}{j} x^{jw}$ and $\ln \dfrac{1}{1 - x^w} = \sum_{j \ge 1} \dfrac{1}{j} x^{jw}$. Items of equal weight are merged, weight $w$ contributes only $n / w$ terms, the total is a harmonic series $O(n \log n)$, and one exp finishes.
+     - **Which to use**: write the DP when $mn$ is within about $10^8$. When $m$ and $n$ are both $10^5$, the DP is $10^{10}$; switch to ln then exp.
+     - **For the maximum value**: there is no polynomial to use; only the DP, $O(mn)$.
+   - **Generating functions are not more general than DP**: they rewrite only counting DPs that are convolutions (block 3), and fast power comes from associativity, which the DP already has. What they add is NTT, closed forms, and ln then exp, so they are faster on counting problems while covering fewer DPs.
 
 ### 1.2 An Array Is a Polynomial
 
@@ -93,7 +101,7 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
    - **No** (identical items of a kind, numbers, indistinguishable balls): ordinary generating functions, this post.
    - **Yes** (permutations, numbered vertices, numbered people in a row): merging two parts also splits the labels between them, so the coefficients gain $\binom{s}{i}$, which ordinary multiplication cannot express. Divide factors by $n!$ and use exponential generating functions, see [G3](/algo/g3-egf-power-series/).
 5. **What is each part's factor**: list every legal choice for the part by size, $\sum_{\text{choices}} x^{\text{size}}$, with constraints (at most $c$, an even number, at least one) written into the factor. Common shapes to apply directly:
-   - **Choosing items to reach a total (all knapsacks)**: one factor per item kind. At most 1 is $1 + x^w$, at most $c$ is $\dfrac{1 - x^{(c+1)w}}{1 - x^w}$, unlimited is $\dfrac{1}{1 - x^w}$.
+   - **Choosing items to reach a total (all knapsacks)**: one factor per item kind, so a 0/1 knapsack has one factor per item. At most 1 is $1 + x^w$, at most $c$ is $\dfrac{1 - x^{(c+1)w}}{1 - x^w}$, unlimited is $\dfrac{1}{1 - x^w}$.
    - **Integer equations, balls into boxes**: $x_1 + \cdots + x_k = n$, one factor per variable, with bounds and parity written into the factor (1.5 block 2, 2.1).
    - **Integer partitions, making change**: each denomination $d$ in unlimited supply; the product is $\prod_d \dfrac{1}{1 - x^d}$.
    - **Cutting a sequence into segments**: if one segment has generating function $S(x)$ (constant term 0), exactly $k$ segments is $S(x)^k$ and any number of segments is $\dfrac{1}{1 - S(x)}$.
@@ -104,7 +112,7 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
    - **$n$ is small and only one value is needed**: run the DP of 1.1 that merges one part at a time; the polynomials just make the transition clear.
    - **Every factor has a closed form**: simplify first; often the coefficient can be read off directly, even for $n$ up to $10^{18}$ (1.5, 2.1).
    - **Only the first $m$ terms are needed**: truncate after each product; brute-force products cost $O(m^2)$, NTT products $O(m \log m)$.
-   - **Many factors**: multiply by divide and conquer ([G1](/algo/g1-convolution-ntt/) 2.4).
+   - **Many factors**: multiply by divide and conquer ([G1](/algo/g1-convolution-ntt/) 2.4). When each factor has only a few non-zero terms (knapsacks, say), take ln to turn the product into a sum, then exp back (the example in block 4 of 1.1).
    - **The $k$-th power of one factor**: fast power (2.2), or ln then exp ([G3](/algo/g3-egf-power-series/)).
    - **The factors form a tree**: tree knapsack, truncating each product to the subtree size, $O(n^2)$ (2.4).
 
