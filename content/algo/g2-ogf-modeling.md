@@ -4,7 +4,7 @@ date: 2026-12-01
 slug: "g2-ogf-modeling"
 categories: [Combinatorics]
 tags: [math, combinatorics, generating-function, ogf]
-description: "Generating functions count configurations built from parts whose sizes add up: each part's ways-per-size table is a polynomial, exponents record sizes and coefficients record counts, putting disjoint parts together is multiplication. Model in four steps: what the exponent records, which parts the configuration splits into, each part's factor, how to compute. Patterns: bounded choices as a closed form expanded over subsets (CF 451E), exactly k items as a k-th power (2024 Kunming I, banded convolution), coefficients replaced by max (2021 CCPC Girls E, max-plus convolution), tree generating functions pushed down from the parent (2025 EC Online II K), a bitwise recursion returning polynomials (2024 EC Online II K)."
+description: "Generating functions count configurations built from parts whose sizes add up: each part's ways-per-size table is a polynomial, exponents record sizes and coefficients record counts, putting disjoint parts together is multiplication. Whether it applies is decided by six questions; it beats DP through four tools: NTT, fast power, closed forms, and ln then exp. Patterns: bounded choices as a closed form expanded over subsets (CF 451E), exactly k items as a k-th power (2024 Kunming I, banded convolution), coefficients replaced by max (2021 CCPC Girls E, max-plus convolution), tree generating functions pushed down from the parent (2025 EC Online II K), a bitwise recursion returning polynomials (2024 EC Online II K)."
 weight: 23
 math: true
 toc: true
@@ -15,6 +15,8 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
 
 > The essence of generating functions: write the table "how many ways for each size" as a polynomial, and putting disjoint parts together is multiplying polynomials.
 
+This section answers four things in order: what problem generating functions solve (1.1), why putting parts together is multiplication (1.2, 1.3), whether a problem fits and how to model it (1.4), and where they beat a direct DP (1.5). 1.6 lists the closed forms used for simplifying.
+
 ### 1.1 What It Is For: Every Size's Count at Once
 
 **Generating functions handle counting problems where a configuration is assembled from parts and the total size is the sum of the parts' sizes: write each part as a polynomial, multiply them all, and the coefficients of $x^0$ through $x^n$ in the product are the numbers of ways for total sizes 0 through $n$.**
@@ -22,40 +24,20 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
 1. **The problem being solved**
    - **A configuration is built from parts whose sizes add up**: a knapsack's total weight is the sum of the items' weights, an integer equation's total is the sum of its variables, a tree subset's vertex count is the sum over the subtrees it uses.
    - **Counting total size $n$ means enumerating how $n$ is shared among the parts**: with two parts it is $\sum_{i+j=n} a_i b_j$, where $a_i$ and $b_j$ count the ways for each part to have size $i$ and $j$. More parts mean more nested enumeration.
-   - **Done directly, this is a DP that adds one part at a time**: number the parts $1, 2, \dots, m$ and merge them in order.
-     - **State**: $dp[j][s]$ is the number of ways for the first $j$ parts to reach total size $s$, with $dp[0][0] = 1$.
-     - **Transition**: when part $j$ is merged, enumerate its size $i$: $dp[j][s] = \sum_i dp[j-1][s-i] \cdot a^{(j)}_i$, where $a^{(j)}_i$ is the number of ways for part $j$ to have size $i$.
-     - **Complexity**: there are $n+1$ values of $s$, each enumerates up to $n+1$ values of $i$, so one part costs $O(n^2)$ and $m$ parts cost $O(m n^2)$. When part $j$ has only a few non-zero entries (one item has only $a_0, a_w$), merging it costs only $O(n)$.
-     - **Example**: the two item kinds below, $a^{(1)} = (1, 1)$ and $a^{(2)} = (1, 1, 1)$. Then $dp[1] = (1, 1)$ and $dp[2][2] = dp[1][2] + dp[1][1] + dp[1][0] = 0 + 1 + 1 = 2$, the same as the coefficient of $x^2$ in the product.
-     - **Too large to run**: with $n$ up to $10^{18}$, the $s$ dimension of the array does not even fit.
-2. **How it is solved**
+2. **Done directly: a DP that adds one part at a time**
+   - **State**: number the parts $1, 2, \dots, m$; $dp[j][s]$ is the number of ways for the first $j$ parts to reach total size $s$, with $dp[0][0] = 1$.
+   - **Transition**: when part $j$ is merged, enumerate its size $i$: $dp[j][s] = \sum_i dp[j-1][s-i] \cdot a^{(j)}_i$, where $a^{(j)}_i$ is the number of ways for part $j$ to have size $i$.
+   - **Example**: item 1 can be taken at most once, $a^{(1)} = (1, 1)$. Item 2 at most twice, $a^{(2)} = (1, 1, 1)$. Then $dp[1] = (1, 1)$ and $dp[2][2] = dp[1][2] + dp[1][1] + dp[1][0] = 0 + 1 + 1 = 2$.
+   - **Too large to run**: with $n$ up to $10^{18}$, the $s$ dimension of the array does not even fit; only closed forms help (1.5).
+3. **As polynomials: one multiplication is one DP step**
    - **Write each part as a polynomial**: the part's table "how many ways for size 0, 1, 2, …" becomes $\sum_i a_i x^i$, with the size as exponent and the count as coefficient.
-   - **Putting parts together is multiplying**: in the product of two polynomials, the coefficient of $x^n$ is exactly $\sum_{i+j=n} a_i b_j$, the sum we needed to enumerate (1.3 explains why). The whole problem becomes "multiply the parts' polynomials, then read coefficients".
-   - **The product holds the answer for every size**: the coefficients of $x^0, x^1, \dots, x^n$ are the counts for total sizes 0 through $n$, all obtained at once. The coefficient of $x^0$ is usually 1, the empty choice. If the problem asks about one $n$ only, read just the $x^n$ term.
-   - **Example**: item 1 can be taken at most once, written $1 + x$. Item 2 at most twice, written $1 + x + x^2$. The product $(1 + x)(1 + x + x^2) = 1 + 2x + 2x^2 + x^3$ reads: 1 way to take 0 items, 2 ways to take 1 (item 1 or item 2), 2 ways to take 2, 1 way to take 3.
-3. **Which DPs become multiplication**
-   - **Generating functions are not a new counting method**: they only rewrite the transitions of one kind of DP as polynomial multiplication, then borrow polynomial algebra and algorithms to compute it. Not every DP can be rewritten this way.
-   - **The condition: the transition is a convolution over sizes**: it has the form $dp'[s] = \sum_i dp[s-i] \cdot a_i$, where the number of ways for the new part depends only on its own size $i$, not on the size $s - i$ already assembled or on the total $s$. Then this transition is multiplication by $A(x) = \sum_i a_i x^i$.
-   - **What it saves over DP is designing the transition**: a DP needs its own states and transitions. Written as polynomials, the state is always the size and the transition is always multiplication, so only two things need thought: which parts the configuration splits into, and what each part's factor is.
-   - **How to tell whether a problem converts**: the common shapes and the cases that need another method are organised as six questions asked in order, see 1.4.
-4. **Where the complexity changes**
-   - **Rewriting alone changes nothing**: multiplying the polynomials by definition computes exactly the original DP. The subtree merging in 2.4, written as polynomials, is still $O(n^2)$.
-   - **Speed comes from four tools, each saving something different**
-     - **NTT: one merge gets faster**: one product drops from $O(n^2)$ to $O(n \log n)$ ([G1](/algo/g1-convolution-ntt/)). Multiplying many polynomials of total degree $n$ by divide and conquer, with NTT, is $O(n \log^2 n)$. Counting only.
-     - **Fast power: fewer merges**: multiplying by the same factor $k$ times becomes about $2 \log k$ products. It only needs the merge to be associative, so max-plus (2.3) and matrix fast power use it too; it is not specific to generating functions.
-     - **Closed forms: no term-by-term computation**: when each part has a closed form, the product often cancels down to a formula for $[x^n]$, which is $O(1)$ even for $n$ up to $10^{18}$ (1.5). Counting only.
-     - **ln then exp: a product of many factors becomes a sum**: ln turns $\prod_i F_i$ into $\sum_i \ln F_i$, each $\ln F_i$ often has only a few non-zero terms, and after adding them up, exp brings the product back ([G3](/algo/g3-egf-power-series/) 2.5). Counting only.
-   - **Example: knapsack counting with $m$ item kinds and capacity $n$, the number of ways for every capacity**
-     - **How many parts**: one part per item kind. A 0/1 knapsack has one part per item, with factor $1 + x^{w_i}$. An unbounded knapsack has one part per kind, with factor $\dfrac{1}{1 - x^{w_i}}$.
-     - **DP: $O(mn)$**: each factor has only a few non-zero terms, and multiplying by $\dfrac{1}{1 - x^w}$ is a single increasing pass of `dp[s] += dp[s - w]`, so one part costs $O(n)$.
-     - **Multiplying the polynomials one by one: still $O(mn)$**: that is exactly the DP above.
-     - **Divide-and-conquer NTT: depends on how large the weights add up to**: let $D = \sum_i \min(w_i, n)$. At each level of the recursion the polynomials' lengths add up to at most $D$, and there are $\log m$ levels, so $O(D \log n \log m)$.
-       - **Faster when the weights add up to about $n$**: many light items, say, give $D = O(n)$ and $O(n \log^2 n)$.
-       - **Slower when the weights are arbitrary**: $D$ can reach $mn$, giving $O(mn \log n \log m)$. NTT does not know that $1 + x^w$ is all zeros in the middle and still pays for length $w$.
-     - **ln then exp: $O(m + n \log n)$**: $\ln(1 + x^w) = \sum_{j \ge 1} \dfrac{(-1)^{j+1}}{j} x^{jw}$ and $\ln \dfrac{1}{1 - x^w} = \sum_{j \ge 1} \dfrac{1}{j} x^{jw}$. Items of equal weight are merged, weight $w$ contributes only $n / w$ terms, the total is a harmonic series $O(n \log n)$, and one exp finishes.
-     - **Which to use**: write the DP when $mn$ is within about $10^8$. When $m$ and $n$ are both $10^5$, the DP is $10^{10}$; switch to ln then exp.
-     - **For the maximum value**: there is no polynomial to use; only the DP, $O(mn)$.
-   - **Generating functions are not more general than DP**: they rewrite only counting DPs that are convolutions (block 3), and fast power comes from associativity, which the DP already has. What they add is NTT, closed forms, and ln then exp, so they are faster on counting problems while covering fewer DPs.
+   - **Putting parts together is multiplying**: in the product of two polynomials, the coefficient of $x^s$ is exactly $\sum_i dp[s-i] \cdot a_i$, the DP transition above (1.3 explains why). The whole problem becomes "multiply the parts' polynomials, then read coefficients".
+   - **The product holds the answer for every size**: the coefficients of $x^0, x^1, \dots, x^n$ are the counts for total sizes 0 through $n$. The coefficient of $x^0$ is usually 1, the empty choice. If the problem asks about one $n$ only, read just the $x^n$ term.
+   - **Example**: the two items above are $1 + x$ and $1 + x + x^2$, and the product is $1 + 2x + 2x^2 + x^3$. The coefficient 2 of $x^2$ is the DP's $dp[2][2]$, and the other terms count taking 0, 1 and 3 items.
+4. **What you gain and what you do not**
+   - **No transition to design**: a DP needs its own states and transitions. Written as polynomials, the state is always the size and the transition is always multiplication, so only two things need thought: which parts the configuration splits into, and what each part's factor is.
+   - **Rewriting alone is not faster**: multiplying the polynomials by definition computes exactly the DP above. Speed needs tools specific to polynomials, see 1.5.
+   - **Not every DP can be written this way**: only counting DPs where a merged part's number of ways depends only on its own size. How to tell is 1.4.
 
 ### 1.2 An Array Is a Polynomial
 
@@ -78,11 +60,6 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
 2. **Why return the whole array**
    - **Problems often ask for every size**: for example "for each $x = 1..n$ print the number of matchings of size $x$". If a subproblem returned only one size, you would redo everything per size.
    - **Return a polynomial and one recursion gives every size**: combining two parts is one convolution, and all sizes are computed together. Sections 2.4 and 2.5 both work like this.
-3. **Example**: choose from 3 kinds, at most 1 of the first, at most 2 of the second, any number of the third. The number of ways to choose $n$ items is
-
-   $$[x^n]\,(1 + x)(1 + x + x^2)\,\frac{1}{1 - x}.$$
-
-   Each factor handles one kind; expanding the product, each term is one combination of "how many of each kind".
 
 ### 1.4 The Checklist: Six Questions in Order
 
@@ -91,12 +68,13 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
 1. **What is being asked**
    - **The number of ways**: coefficients record counts; go on.
    - **Whether something can be reached**: coefficients record only 0/1, and multiplication works as before (2.2).
-   - **A maximum or minimum value**: "multiply, add" becomes "add, take max". There is no NTT and no closed form, one merge is $O(n^2)$ just like one DP step, and only fast power, which comes from associativity, is left (2.3).
+   - **A maximum or minimum value**: "multiply, add" becomes "add, take max". It is still a merge, but of the polynomial tools only fast power is left (1.5, 2.3).
 2. **Is there a size that adds up**
-   - **Yes**: total weight, number of items, vertices, edges, a remainder, where the total is the sum over the parts. It is the exponent, and after multiplying, the coefficients of $x^0$ through $x^n$ are the counts for every size (1.1).
+   - **Yes**: total weight, number of items, vertices, edges, a remainder, where the total is the sum over the parts. It is the exponent.
    - **Two sizes must be tracked at once**: use two variables, one term written $x^{w} y^{v}$.
    - **No**: interval DP merges by both endpoints, LIS keeps the last value, bitmask DP keeps a set. There is no corresponding polynomial; go back to DP.
 3. **Does a configuration split into independent parts**
+   - **What independent means**: when a part is merged, its number of ways depends only on its own size, not on the parts already assembled. Then the DP transition is $dp'[s] = \sum_i dp[s-i] \cdot a_i$, which is multiplication by that part's polynomial.
    - **Yes**: the total is the product of the parts.
    - **Parts constrain each other**: for example, two adjacent ones cannot both be chosen. First look for another split that keeps the constraint inside one part. If none exists, add a state dimension and go back to DP, or write a transfer matrix whose entries are polynomials.
      - **Example**: binary strings of length $n$ with no two adjacent 1s. Splitting by position, adjacent positions constrain each other. Cut into segments instead: the string is a run of segments "0" or "10", possibly followed by one final "1"; segments do not affect each other, and the answer is $[x^n]\dfrac{1 + x}{1 - x - x^2}$.
@@ -105,21 +83,41 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
    - **Yes** (permutations, numbered vertices, numbered people in a row): merging two parts also splits the labels between them, so the coefficients gain $\binom{s}{i}$, which ordinary multiplication cannot express. Divide factors by $n!$ and use exponential generating functions, see [G3](/algo/g3-egf-power-series/).
 5. **What is each part's factor**: list every legal choice for the part by size, $\sum_{\text{choices}} x^{\text{size}}$, with constraints (at most $c$, an even number, at least one) written into the factor. Common shapes to apply directly:
    - **Choosing items to reach a total (all knapsacks)**: one factor per item kind, so a 0/1 knapsack has one factor per item. At most 1 is $1 + x^w$, at most $c$ is $\dfrac{1 - x^{(c+1)w}}{1 - x^w}$, unlimited is $\dfrac{1}{1 - x^w}$.
-   - **Integer equations, balls into boxes**: $x_1 + \cdots + x_k = n$, one factor per variable, with bounds and parity written into the factor (1.5 block 2, 2.1).
+   - **Integer equations, balls into boxes**: $x_1 + \cdots + x_k = n$, one factor per variable, with bounds and parity written into the factor (1.6 block 2, 2.1).
    - **Integer partitions, making change**: each denomination $d$ in unlimited supply; the product is $\prod_d \dfrac{1}{1 - x^d}$.
    - **Cutting a sequence into segments**: if one segment has generating function $S(x)$ (constant term 0), exactly $k$ segments is $S(x)^k$ and any number of segments is $\dfrac{1}{1 - S(x)}$.
      - **Example**: tiling length $n$ with bricks of length 1 and 2, $S = x + x^2$, and the answer is $[x^n]\dfrac{1}{1 - x - x^2}$, the Fibonacci numbers.
    - **Connected subsets of a tree by vertex count**: $f_u = x \prod_v (1 + f_v)$; subtree $v$ is either unused or gives a connected set containing $v$ (2.4).
-   - **Constant-coefficient linear recurrences**: $f_n = \sum_i c_i f_{n-i}$ has coefficients depending only on $i$, and the whole sequence is a rational function (1.5 block 3).
-6. **How to compute the coefficients**: depends on how large $n$ is and what the factors look like.
-   - **$n$ is small and only one value is needed**: run the DP of 1.1 that merges one part at a time; the polynomials just make the transition clear.
-   - **Every factor has a closed form**: simplify first; often the coefficient can be read off directly, even for $n$ up to $10^{18}$ (1.5, 2.1).
-   - **Only the first $m$ terms are needed**: truncate after each product; brute-force products cost $O(m^2)$, NTT products $O(m \log m)$.
-   - **Many factors**: multiply by divide and conquer ([G1](/algo/g1-convolution-ntt/) 2.4). When each factor has only a few non-zero terms (knapsacks, say), take ln to turn the product into a sum, then exp back (the example in block 4 of 1.1).
-   - **The $k$-th power of one factor**: fast power (2.2), or ln then exp ([G3](/algo/g3-egf-power-series/)).
-   - **The factors form a tree**: tree knapsack, truncating each product to the subtree size, $O(n^2)$ (2.4).
+   - **Constant-coefficient linear recurrences**: $f_n = \sum_i c_i f_{n-i}$ has coefficients depending only on $i$, and the whole sequence is a rational function (1.6 block 3).
+6. **How to compute the coefficients**: depending on how large $n$ is and what the factors look like, pick one of the methods in 1.5.
 
-### 1.5 Common Closed Forms
+### 1.5 Complexity: When It Beats DP
+
+**Writing a DP as multiplication does not change its complexity by itself; speed comes from four tools specific to polynomials, each saving something different, chosen by how large $n$ is and what the factors look like.**
+
+1. **Multiplying by definition: the same as DP**
+   - **Truncate when only the first $n$ terms matter**: after each product drop the terms beyond $x^n$, so no polynomial is longer than $n+1$.
+   - **A general part costs $O(n^2)$**: $n+1$ values of $s$, each enumerating up to $n+1$ values of $i$; $m$ parts cost $O(mn^2)$.
+   - **A part with only a few non-zero terms costs $O(n)$**: one item has only $a_0$ and $a_w$. Multiplying by $\dfrac{1}{1 - x^w}$ is a single increasing pass of `dp[s] += dp[s - w]`.
+   - **Tree structure, truncated to subtree sizes**: $O(n^2)$ in total (2.4), and the same when written as polynomials.
+   - **Use this when $n$ is small and only one value is needed**: the polynomials just make the transition clear.
+2. **Four tools, each saving something different**
+   - **NTT: one merge gets faster**: one product drops from $O(n^2)$ to $O(n \log n)$ ([G1](/algo/g1-convolution-ntt/)).
+     - **Many factors by divide and conquer**: let the total degree be $D$ (the sum of the factors' degrees, each capped at $n$). Each level's lengths add up to at most $D$, and there are $\log m$ levels, so $O(D \log n \log m)$; with $D = O(n)$ this is $O(n \log^2 n)$.
+     - **Slower on very sparse factors**: NTT does not know that $1 + x^w$ is all zeros in the middle and still pays for length $w$.
+   - **Fast power: fewer merges**: multiplying by the same factor $k$ times becomes about $2 \log k$ products (2.2). It only needs the merge to be associative, so max-plus (2.3) and matrix fast power use it too; it is not specific to generating functions.
+   - **Closed forms: no term-by-term computation**: when each part has a closed form, the product often cancels down to a formula for $[x^n]$, which is $O(1)$ even for $n$ up to $10^{18}$ (1.6, 2.1).
+   - **ln then exp: a product of many factors becomes a sum**: ln turns $\prod_i F_i$ into $\sum_i \ln F_i$, each $\ln F_i$ often has only a few non-zero terms, and after adding them up, exp brings the product back. The $k$-th power of one factor can also be $\exp(k \ln F)$ ([G3](/algo/g3-egf-power-series/)).
+3. **Example: knapsack counting with $m$ item kinds and capacity $n$, the number of ways for every capacity**
+   - **How many parts**: one part per item kind. A 0/1 knapsack has one part per item, with factor $1 + x^{w_i}$. An unbounded knapsack has one part per kind, with factor $\dfrac{1}{1 - x^{w_i}}$.
+   - **DP, or multiplying one by one: $O(mn)$**: each factor has only a few non-zero terms, so one part costs $O(n)$.
+   - **Divide-and-conquer NTT: $O(D \log n \log m)$**: faster when the weights add up to about $n$ (many light items), giving $O(n \log^2 n)$. With arbitrary weights $D$ can reach $mn$, slower than the DP.
+   - **ln then exp: $O(m + n \log n)$**: $\ln(1 + x^w) = \sum_{j \ge 1} \dfrac{(-1)^{j+1}}{j} x^{jw}$ and $\ln \dfrac{1}{1 - x^w} = \sum_{j \ge 1} \dfrac{1}{j} x^{jw}$. Items of equal weight are merged, weight $w$ contributes only $n / w$ terms, the total is a harmonic series $O(n \log n)$, and one exp finishes ([G3](/algo/g3-egf-power-series/) 2.5).
+   - **Which to use**: write the DP when $mn$ is within about $10^8$. When $m$ and $n$ are both $10^5$, the DP is $10^{10}$; switch to ln then exp.
+4. **For a maximum or minimum only fast power is left**: "add, take max" has no NTT and no closed form, and one merge stays $O(n^2)$, the same as one DP step. The merge is associative, so fast power carries over and saves the number of merges (2.3).
+5. **Generating functions are not more general than DP**: they rewrite only counting DPs that split into independent parts (1.4), and fast power comes from associativity, which the DP already has. What they add is NTT, closed forms, and ln then exp, so they are faster on counting problems while covering fewer DPs.
+
+### 1.6 Common Closed Forms
 
 **Write a finite series as "the infinite series minus its tail" and an infinite one as a geometric series; after multiplying, numerators and denominators often cancel.**
 

@@ -501,7 +501,7 @@ vector<int> poly_pow(const vector<int> &f, int k, int m) {
 
 1. **题面**：$f_0 = 0$，$f_1 = 1$，$f_i = a f_{i-1} + b f_{i-2}$，$F(x) = \sum_{i \ge 1} f_i x^i$。求 $\sum_{i \ge 1} F(x)^i$ 的 $x^n$ 系数，模 998244353（$n \le 2 \times 10^6$）。
 2. **思路**
-   1. **$F$ 的闭式**：由 [G2](/zh/algo/g2-ogf-modeling/) 1.5 第 3 块，$F = \dfrac{x}{1 - a x - b x^2}$。
+   1. **$F$ 的闭式**：由 [G2](/zh/algo/g2-ogf-modeling/) 1.6 第 3 块，$F = \dfrac{x}{1 - a x - b x^2}$。
    2. **等比求和**：$\sum_{i \ge 1} F^i = \dfrac{F}{1 - F}$（$F(0) = 0$，形式上成立）。
    3. **代入化简**：
 

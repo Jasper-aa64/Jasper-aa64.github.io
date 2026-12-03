@@ -501,7 +501,7 @@ vector<int> poly_pow(const vector<int> &f, int k, int m) {
 
 1. **Statement**: $f_0 = 0$, $f_1 = 1$, $f_i = a f_{i-1} + b f_{i-2}$, $F(x) = \sum_{i \ge 1} f_i x^i$. Find the coefficient of $x^n$ in $\sum_{i \ge 1} F(x)^i$ mod 998244353 ($n \le 2 \times 10^6$).
 2. **Idea**
-   1. **$F$'s closed form**: by [G2](/algo/g2-ogf-modeling/) 1.5, item 3, $F = \dfrac{x}{1 - a x - b x^2}$.
+   1. **$F$'s closed form**: by [G2](/algo/g2-ogf-modeling/) 1.6, item 3, $F = \dfrac{x}{1 - a x - b x^2}$.
    2. **Geometric sum**: $\sum_{i \ge 1} F^i = \dfrac{F}{1 - F}$ (valid formally since $F(0) = 0$).
    3. **Substitute and simplify**:
 
