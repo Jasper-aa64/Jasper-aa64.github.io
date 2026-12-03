@@ -1,0 +1,9 @@
+{{/* Contest write-ups (front matter `contest: overview | station`). They stay off every listing except the Blog page's
+     Algorithms → Contests chip, and only show while that chip is chosen: station pages use `build: list: local`,
+     so they are in the algo section's own collection but not in site.RegularPages. Overview first, then newest first. */}}
+{{ $p := slice }}
+{{ with site.GetPage "/algo" }}{{ $p = where .RegularPages "Params.contest" "ne" nil }}{{ end }}
+{{ $ov := where $p "Params.contest" "overview" }}
+{{ $st := sort (where $p "Params.contest" "station") "Date" "desc" }}
+{{ $res := slice }}{{ range $ov }}{{ $res = $res | append . }}{{ end }}{{ range $st }}{{ $res = $res | append . }}{{ end }}
+{{ return $res }}

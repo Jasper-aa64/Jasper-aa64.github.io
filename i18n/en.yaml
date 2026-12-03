@@ -106,6 +106,7 @@ cat_combinatorics_blurb: "Counting, inclusion–exclusion, FFT / NTT and generat
 cat_number-theory: "Number Theory"
 cat_number-theory_blurb: "Multiplicative functions, Möbius inversion, sieves, primality and residues."
 cat_matrix: "Matrix"
+cat_contests: "Contests"
 cat_matrix_blurb: "Matrix fast power, Gaussian elimination and linear bases."
 categoriesTitle: "Categories"
 categoriesLede: "Browse the posts by area."

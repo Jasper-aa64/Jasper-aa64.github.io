@@ -254,7 +254,9 @@
         if (list) reorder(ascending[key + "/" + sub] ? ascOrder(key, sub) : entries);
         var shown = 0;
         entries.forEach(function (el) {
-          var vis = key === "all" || (el.dataset.series === key && (!sub || el.dataset.sub === sub));
+          var vis = el.hasAttribute("data-only")
+            ? el.dataset.series === key && el.dataset.sub === sub
+            : key === "all" || (el.dataset.series === key && (!sub || el.dataset.sub === sub));
           el.hidden = !vis;
           if (vis) shown++;
         });

@@ -32,6 +32,9 @@
           {{ range $list }}
             <button class="filter__chip" type="button" data-sub="{{ .sub }}" aria-pressed="false">{{ .label }} <sup>{{ .n }}</sup></button>
           {{ end }}
+          {{ if eq $k "algorithms" }}{{ with partial "contest-pages.html" $ }}
+            <button class="filter__chip" type="button" data-sub="contests" aria-pressed="false">{{ i18n "cat_contests" }} <sup>{{ len . }}</sup></button>
+          {{ end }}{{ end }}
         </div>
       {{ end }}
     {{ end }}
@@ -51,6 +54,8 @@
       {{ $anchor := .Params.slug | default .File.TranslationBaseName }}
       {{ range $sorted }}{{ if eq .Params.list_after $anchor }}{{ partial "post-card.html" . }}{{ end }}{{ end }}
     {{ end }}{{ end }}
+    {{/* Contest write-ups: not counted in All, shown only under Algorithms → Contests (data-only, site.js). */}}
+    {{ range partial "contest-pages.html" . }}{{ partial "post-card.html" . }}{{ end }}
   </div>
   <p class="empty-note" data-empty hidden>{{ i18n "emptyFilter" }}</p>
 
