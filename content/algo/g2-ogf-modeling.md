@@ -437,98 +437,120 @@ This section answers four things in order: what problem generating functions sol
 
    ```cpp
    #include <bits/stdc++.h>
-   #define int long long
    using namespace std;
-   const int M = 998244353;
 
-   vector<int> mul(const vector<int> &a, const vector<int> &b, int lim) {
-       vector<int> c(min((int)(a.size() + b.size() - 1), lim));
-       for (int i = 0; i < (int)a.size() && i < lim; i++)
-           for (int j = 0; j < (int)b.size() && i + j < lim; j++) c[i + j] = (c[i + j] + a[i] * b[j]) % M;
+   using ll = long long;
+   const ll M = 998244353;
+
+   // brute-force ordinary convolution; the result is not truncated
+   vector<ll> operator*(const vector<ll>& a, const vector<ll>& b) {
+       vector<ll> c(a.size() + b.size() - 1);
+       for (int i = 0; i < (int)a.size(); i++) {
+           for (int j = 0; j < (int)b.size(); j++) {
+               c[i + j] += (ll)a[i] * b[j]%M; c[i + j] %= M; 
+           }
+       }
+       // optional: drop trailing zeros
+       while ((int)c.size() > 1 && c.back() == 0) c.pop_back();
        return c;
    }
 
-   vector<vector<int>> adj, f, up;
-   vector<int> fa;
+   int main() {
+       ios::sync_with_stdio(false); 
+       cin.tie(nullptr); 
 
-   vector<int> plus1(vector<int> a) {
-       a[0] = (a[0] + 1) % M;
-       return a;
-   }
-
-   void dfs1(int x) {
-       f[x] = {0, 1};
-       for (int y : adj[x])
-           if (y != fa[x]) {
-               fa[y] = x;
-               dfs1(y);
-               f[x] = mul(f[x], plus1(f[y]), f[x].size() + f[y].size() - 1);
-           }
-   }
-
-   int ans;
-
-   void dfs2(int x) {
-       vector<int> ch;
-       for (int y : adj[x])
-           if (y != fa[x]) ch.push_back(y);
-       int m = ch.size();
-       vector<vector<int>> pre(m + 1), suf(m + 1);
-       pre[0] = {1};
-       for (int i = 0; i < m; i++) pre[i + 1] = mul(pre[i], plus1(f[ch[i]]), M);
-       suf[m] = {1};
-       for (int i = m - 1; i >= 0; i--) suf[i] = mul(suf[i + 1], plus1(f[ch[i]]), M);
-       for (int i = 0; i < m; i++) {
-           int y = ch[i], lim = f[y].size();
-           vector<int> g = mul(mul(mul({0, 1}, up[x], lim), pre[i], lim), suf[i + 1], lim);
-           for (int k = 0; k < (int)g.size(); k++) ans = (ans - f[y][k] * g[k] % M + M) % M;
-           up[y] = plus1(g);
-           dfs2(y);
-       }
-   }
-
-   signed main() {
-       ios::sync_with_stdio(false);
-       cin.tie(nullptr);
-       int T;
-       cin >> T;
+       int T; cin >> T;
        while (T--) {
            int n;
            cin >> n;
-           adj.assign(n, {});
-           f.assign(n, {});
-           up.assign(n, {});
-           fa.assign(n, -1);
+           vector<vector<int>> adj(n);
            for (int i = 1; i < n; i++) {
-               int x, y;
-               cin >> x >> y;
-               x--;
-               y--;
-               adj[x].push_back(y);
-               adj[y].push_back(x);
+               int x, y; cin >> x >> y;
+               --x; --y;
+               adj[x].push_back(y); adj[y].push_back(x);
            }
-           dfs1(0);
-           ans = 0;
-           for (int x = 0; x < n; x++)
-               for (int v : f[x]) ans = (ans + v) % M;
-           up[0] = {1};
-           dfs2(0);
-           cout << ans << '\n';
+
+           vector<vector<ll>> f(n);
+           vector<int> fa(n, -1);
+
+           auto dfs = [&](auto&& self, int x) -> void {
+               if (fa[x] != -1) {
+                   adj[x].erase(find(adj[x].begin(), adj[x].end(), fa[x]));
+               }     // prefix/suffix products in dfs2 must cover children only, so remove the parent from adj here
+               f[x] = {0, 1}; // polynomial: z
+               for (int y : adj[x]) {
+                   fa[y] = x;
+                   self(self, y);
+                   f[y][0] = 1;
+                   f[x] = f[x] * f[y];  // multiply by (1 + f_y)
+               }
+               if ((int)f[x].size() == 0) f[x].resize(1);
+           };
+           dfs(dfs, 0);
+
+           // g[x] stores (1 + g_x(z)), where g_x counts parent-side sets that contain the parent
+           vector<vector<ll>> g(n);
+
+           auto dfs2 = [&](auto&& self, int x) -> void {
+               int m = (int)adj[x].size();
+               if (m == 0) return;
+
+               vector<vector<ll>> pre(m + 1), suf(m);
+               pre[0] = {1};
+               for (int i = 0; i < m; i++) {
+                   pre[i + 1] = pre[i] * f[adj[x][i]];
+               }
+               suf[m - 1] = {1};
+               for (int i = m - 1; i > 0; i--) {
+                   suf[i - 1] = suf[i] * f[adj[x][i]];
+               }
+
+               for (int i = 0; i < m; i++) { // iterate over children (the parent was removed from adj) and compute each child's g
+                   int y = adj[x][i];
+                   g[y] = {0, 1};               // z
+                   g[y] = g[y] * g[x];          // * (1 + g_x)
+                   g[y].resize(f[y].size());
+
+                   g[y] = g[y] * pre[i];      
+                   g[y].resize(f[y].size());
+                   g[y] = g[y] * suf[i];   
+                   g[y].resize(f[y].size());
+
+                   g[y][0] = 1;                  // store as (1 + g_y)
+
+                   self(self, y);
+               }
+           };
+           g[0] = {1};  // root: g_root + 1 = 1
+           dfs2(dfs2, 0);
+
+           ll res = 0;
+           for (int x = 0; x < n; x++) {
+               // add up all coefficients of F_x
+               for (ll v : f[x]) { res += v; res %= M; }
+               // subtract the pointwise product
+               for (int k = 0; k < min(f[x].size(), g[x].size()); k++) {
+                   res -= f[x][k]*g[x][k]%M;  if(res<0)res += M;
+               }
+           }
+           cout << (res % M + M) % M << '\n';
        }
+       return 0;
    }
    ```
 
    How the code maps to the idea:
-   - **`f[x]` is $f_x$**: indexed by vertex count; `f[x] = {0, 1}` is $z$, taking only $x$. `dfs1` multiplies by $1 + f_y$ once per child; the length is the sum of both sides' vertex counts, never more than the subtree size.
-   - **`up[x]` stores $1 + g_x$**: the root has no parent side, so `up[0] = {1}`.
-   - **`g` inside `dfs2` is $g_y$**: `{0, 1}` is the $z$ for $p$ itself, `up[x]` is the upward side, and `pre[i]`, `suf[i + 1]` are the products of $1 + f_c$ over the siblings before and after $y$. The result is truncated to `f[y].size()`, since higher terms have no partner in $f_y$.
-   - **Add first, then subtract**: `main` first adds up every coefficient of every `f[x]` (all connected sets); `dfs2` subtracts $\sum_k$ `f[y][k] * g[k]` for each edge $(x, y)$ (the sets that edge splits).
-   - **Every formula is used, and multiplication is brute-force convolution**: the formulas for $f_u$, $g_u$ and the answer map line by line to `dfs1`, `dfs2` and `main`. `mul` is brute-force convolution with truncation, i.e. the tree-knapsack merge of two subtrees, and `dfs2` is a rerooting DP that passes an array down. No NTT, closed form, or ln then exp is used, so the complexity equals that of writing the knapsack directly (1.5 block 1).
+   - **`f[x]` starts as $f_x$ and becomes $1 + f_x$ once merged into the parent**: `f[x] = {0, 1}` is $z$, taking only $x$. Before the parent merges child $y$, it sets `f[y][0] = 1`, changing the constant term from 0 to 1, which is $1 + f_y$, and multiplies it into `f[x]`. So after `dfs`, every `f[x]` except the root's stores $1 + f_x$.
+   - **`dfs` also removes the parent from the adjacency list**: then `adj[x]` in `dfs2` holds only children, and the prefix and suffix products never include the parent.
+   - **The prefix and suffix products in `dfs2` multiply `f[c]` directly**: by then `f[c]` is already $1 + f_c$, so `pre[i]` and `suf[i]` are $\prod (1 + f_c)$ over the siblings before and after $y$.
+   - **`g[y]` follows the formula in three multiplications**: `{0, 1}` is the $z$ for $p$ itself, then `g[x]` (which stores $1 + g_p$), `pre[i]` and `suf[i]`. After each product it is truncated to `f[y].size()`, since higher terms have no partner in $f_y$. Finally `g[y][0] = 1` stores $1 + g_y$ for $y$'s children. The root's `g[0] = {1}` means its parent side is empty.
+   - **Add first, then subtract**: `main` adds up every coefficient of every `f[x]` (all connected sets), then subtracts each vertex's $\sum_k$ `f[x][k] * g[x][k]` (the sets bisected by the edge between $x$ and its parent).
+   - **Every formula is used, and multiplication is brute-force convolution**: the formulas for $f_u$, $g_u$ and the answer map line by line to `dfs`, `dfs2` and `main`. `operator*` is a two-loop brute-force convolution, truncated with `resize`, i.e. the tree-knapsack merge of two subtrees; `dfs2` is a rerooting DP that passes an array down. No NTT, closed form, or ln then exp is used, so the complexity equals that of writing the knapsack directly (1.5 block 1).
 3. **Complexity and pitfalls**
-   - **Complexity**: $O(n^2)$, thanks to truncating every product.
-   - **Prefix and suffix products are not truncated**: the siblings' product never exceeds the parent's subtree size, so no truncation is needed; it is truncated to `f[y].size()` only when handed to a child.
-   - **`plus1` only bumps the constant term**: $1 + f$ adds 1 to the constant term, not to every term.
-   - **The $k = 0$ term is automatically 0**: `f[y][0]` is 0 (a set contains at least $y$), so the empty set is never subtracted.
+   - **Complexity**: $O(n^2)$, because every product computed for a child's `g` is truncated.
+   - **The products for `f` and the prefix and suffix products need no truncation**: their lengths never exceed the subtree size anyway.
+   - **`f[y][0] = 1` changes only the constant term**: $1 + f$ adds 1 to the constant term, not to every term.
+   - **The extra 1 added and the extra 1 subtracted at $k = 0$ cancel**: the true $f_x$ and $g_x$ have constant term 0 (a set has at least one vertex). In the code, `f[x][0]` and `g[x][0]` of every non-root vertex are 1, so the sum adds 1 extra per non-root vertex, and the $k = 0$ term $1 \times 1$ subtracts it again. The root's `f[0][0]` is 0, so nothing is off. If you store them differently, recheck this term.
 
 ### 2.5 A Bitwise Recursion Returning Polynomials: 2024 EC Online II K
 

@@ -437,98 +437,120 @@ toc: true
 
    ```cpp
    #include <bits/stdc++.h>
-   #define int long long
    using namespace std;
-   const int M = 998244353;
 
-   vector<int> mul(const vector<int> &a, const vector<int> &b, int lim) {
-       vector<int> c(min((int)(a.size() + b.size() - 1), lim));
-       for (int i = 0; i < (int)a.size() && i < lim; i++)
-           for (int j = 0; j < (int)b.size() && i + j < lim; j++) c[i + j] = (c[i + j] + a[i] * b[j]) % M;
+   using ll = long long;
+   const ll M = 998244353;
+
+   // 暴力普通卷积 ，结果不截断
+   vector<ll> operator*(const vector<ll>& a, const vector<ll>& b) {
+       vector<ll> c(a.size() + b.size() - 1);
+       for (int i = 0; i < (int)a.size(); i++) {
+           for (int j = 0; j < (int)b.size(); j++) {
+               c[i + j] += (ll)a[i] * b[j]%M; c[i + j] %= M; 
+           }
+       }
+       // 可选：去掉末尾 0
+       while ((int)c.size() > 1 && c.back() == 0) c.pop_back();
        return c;
    }
 
-   vector<vector<int>> adj, f, up;
-   vector<int> fa;
+   int main() {
+       ios::sync_with_stdio(false); 
+       cin.tie(nullptr); 
 
-   vector<int> plus1(vector<int> a) {
-       a[0] = (a[0] + 1) % M;
-       return a;
-   }
-
-   void dfs1(int x) {
-       f[x] = {0, 1};
-       for (int y : adj[x])
-           if (y != fa[x]) {
-               fa[y] = x;
-               dfs1(y);
-               f[x] = mul(f[x], plus1(f[y]), f[x].size() + f[y].size() - 1);
-           }
-   }
-
-   int ans;
-
-   void dfs2(int x) {
-       vector<int> ch;
-       for (int y : adj[x])
-           if (y != fa[x]) ch.push_back(y);
-       int m = ch.size();
-       vector<vector<int>> pre(m + 1), suf(m + 1);
-       pre[0] = {1};
-       for (int i = 0; i < m; i++) pre[i + 1] = mul(pre[i], plus1(f[ch[i]]), M);
-       suf[m] = {1};
-       for (int i = m - 1; i >= 0; i--) suf[i] = mul(suf[i + 1], plus1(f[ch[i]]), M);
-       for (int i = 0; i < m; i++) {
-           int y = ch[i], lim = f[y].size();
-           vector<int> g = mul(mul(mul({0, 1}, up[x], lim), pre[i], lim), suf[i + 1], lim);
-           for (int k = 0; k < (int)g.size(); k++) ans = (ans - f[y][k] * g[k] % M + M) % M;
-           up[y] = plus1(g);
-           dfs2(y);
-       }
-   }
-
-   signed main() {
-       ios::sync_with_stdio(false);
-       cin.tie(nullptr);
-       int T;
-       cin >> T;
+       int T; cin >> T;
        while (T--) {
            int n;
            cin >> n;
-           adj.assign(n, {});
-           f.assign(n, {});
-           up.assign(n, {});
-           fa.assign(n, -1);
+           vector<vector<int>> adj(n);
            for (int i = 1; i < n; i++) {
-               int x, y;
-               cin >> x >> y;
-               x--;
-               y--;
-               adj[x].push_back(y);
-               adj[y].push_back(x);
+               int x, y; cin >> x >> y;
+               --x; --y;
+               adj[x].push_back(y); adj[y].push_back(x);
            }
-           dfs1(0);
-           ans = 0;
-           for (int x = 0; x < n; x++)
-               for (int v : f[x]) ans = (ans + v) % M;
-           up[0] = {1};
-           dfs2(0);
-           cout << ans << '\n';
+
+           vector<vector<ll>> f(n);
+           vector<int> fa(n, -1);
+
+           auto dfs = [&](auto&& self, int x) -> void {
+               if (fa[x] != -1) {
+                   adj[x].erase(find(adj[x].begin(), adj[x].end(), fa[x]));
+               }     //dfs2 里前后缀必须只对“孩子”做。这里帮忙把邻接表里的父亲删一下
+               f[x] = {0, 1}; // 多项式：z
+               for (int y : adj[x]) {
+                   fa[y] = x;
+                   self(self, y);
+                   f[y][0] = 1;
+                   f[x] = f[x] * f[y];  // 乘 (1 + f_y)
+               }
+               if ((int)f[x].size() == 0) f[x].resize(1);
+           };
+           dfs(dfs, 0);
+
+           // g[x] 存 (1 + g_x(z))，其中 g_x 是“从父亲侧”来的包含父亲的分布
+           vector<vector<ll>> g(n);
+
+           auto dfs2 = [&](auto&& self, int x) -> void {
+               int m = (int)adj[x].size();
+               if (m == 0) return;
+
+               vector<vector<ll>> pre(m + 1), suf(m);
+               pre[0] = {1};
+               for (int i = 0; i < m; i++) {
+                   pre[i + 1] = pre[i] * f[adj[x][i]];
+               }
+               suf[m - 1] = {1};
+               for (int i = m - 1; i > 0; i--) {
+                   suf[i - 1] = suf[i] * f[adj[x][i]];
+               }
+
+               for (int i = 0; i < m; i++) { //遍历儿子(邻接表里父亲已删),把儿子的答案算出来
+                   int y = adj[x][i];
+                   g[y] = {0, 1};               // z
+                   g[y] = g[y] * g[x];          // * (1 + g_x)
+                   g[y].resize(f[y].size());
+
+                   g[y] = g[y] * pre[i];      
+                   g[y].resize(f[y].size());
+                   g[y] = g[y] * suf[i];   
+                   g[y].resize(f[y].size());
+
+                   g[y][0] = 1;                  // 存成 (1 + g_y)
+
+                   self(self, y);
+               }
+           };
+           g[0] = {1};  // 根：g_root + 1 = 1
+           dfs2(dfs2, 0);
+
+           ll res = 0;
+           for (int x = 0; x < n; x++) {
+               // 累加 F_x 的所有系数
+               for (ll v : f[x]) { res += v; res %= M; }
+               // 减去 对位点积
+               for (int k = 0; k < min(f[x].size(), g[x].size()); k++) {
+                   res -= f[x][k]*g[x][k]%M;  if(res<0)res += M;
+               }
+           }
+           cout << (res % M + M) % M << '\n';
        }
+       return 0;
    }
    ```
 
    代码和思路的对应：
-   - **`f[x]` 就是 $f_x$**：下标是点数，`f[x] = {0, 1}` 是只选自己的 $z$。`dfs1` 每并入一个儿子乘一次 $1 + f_y$，长度是两边点数相加，不会超过子树大小。
-   - **`up[x]` 存的是 $1 + g_x$**：根没有父亲那一侧，`up[0] = {1}`。
-   - **`dfs2` 里的 `g` 就是 $g_y$**：开头的 `{0, 1}` 是 $p$ 自己的 $z$，`up[x]` 是往上那一侧，`pre[i]`、`suf[i + 1]` 是 $y$ 前后兄弟的 $1 + f_c$ 之积。乘完截到 `f[y].size()`，因为更高的项在 $f_y$ 里没有对应。
-   - **答案先加后减**：主函数先把所有 `f[x]` 的系数加起来（连通块总数），`dfs2` 对每条边 $(x, y)$ 减去 $\sum_k$ `f[y][k] * g[k]`（被这条边平分的块数）。
-   - **式子全用上了，乘法用的是暴力卷积**：$f_u$、$g_u$ 和答案的三个式子逐行对应 `dfs1`、`dfs2`、主函数。`mul` 是暴力卷积加截断，也就是树形背包合并两棵子树，`dfs2` 是往下放数组的换根 DP。没用 NTT、闭式、ln 再 exp，所以复杂度和直接写背包一样（1.5 第 1 块）。
+   - **`f[x]` 先是 $f_x$，并进父亲以后变成 $1 + f_x$**：`f[x] = {0, 1}` 是只选自己的 $z$。父亲并入儿子 $y$ 之前先 `f[y][0] = 1`，把常数项从 0 改成 1，就是 $1 + f_y$，再乘进 `f[x]`。所以 `dfs` 结束后，除根以外每个 `f[x]` 存的都是 $1 + f_x$。
+   - **`dfs` 顺手删掉邻接表里的父亲**：这样 `dfs2` 里的 `adj[x]` 只剩儿子，前后缀积不会把父亲算进去。
+   - **`dfs2` 的前后缀直接乘 `f[c]`**：这时 `f[c]` 已经是 $1 + f_c$，`pre[i]`、`suf[i]` 就是 $y$ 前面、后面兄弟的 $\prod (1 + f_c)$。
+   - **`g[y]` 照式子乘三次**：`{0, 1}` 是 $p$ 自己的 $z$，再乘 `g[x]`（存的是 $1 + g_p$）、`pre[i]`、`suf[i]`。每乘一次就截到 `f[y].size()`，更高的项在 $f_y$ 里没有对应。最后 `g[y][0] = 1` 存成 $1 + g_y$，留给 $y$ 的儿子用。根的 `g[0] = {1}` 表示父亲那一侧什么都没有。
+   - **答案先加后减**：主函数把每个 `f[x]` 的系数加起来（连通块总数），再减去每个点的 $\sum_k$ `f[x][k] * g[x][k]`（被 $x$ 和父亲之间那条边平分的块数）。
+   - **式子全用上了，乘法用的是暴力卷积**：$f_u$、$g_u$ 和答案的三个式子逐行对应 `dfs`、`dfs2`、主函数。`operator*` 是两层循环的暴力卷积，再用 `resize` 截断，也就是树形背包合并两棵子树；`dfs2` 是往下放数组的换根 DP。没用 NTT、闭式、ln 再 exp，所以复杂度和直接写背包一样（1.5 第 1 块）。
 3. **复杂度和坑**
-   - **复杂度**：$O(n^2)$，靠每次乘法都截断。
-   - **前后缀积不截断**：兄弟的乘积长度不超过父亲子树大小，用不着截；给儿子用时才截到 `f[y].size()`。
-   - **`plus1` 只加常数项**：$1 + f$ 是常数项加 1，不是每一项加 1。
-   - **$k = 0$ 那一项自动是 0**：`f[y][0]` 是 0（块至少有 $y$ 自己），空集不会被减掉。
+   - **复杂度**：$O(n^2)$，靠给儿子算 `g` 时每乘一次都截断。
+   - **`f` 的乘法和前后缀积不用截断**：长度本来就不超过子树大小。
+   - **`f[y][0] = 1` 只改常数项**：$1 + f$ 是常数项加 1，不是每一项加 1。
+   - **$k = 0$ 那一项多加的 1 和多减的 1 正好抵消**：真实的 $f_x$、$g_x$ 常数项都是 0（块至少有一个点）。代码里非根点的 `f[x][0]`、`g[x][0]` 都被改成了 1，求和时每个非根点多加 1，减的时候 $k = 0$ 那一项 $1 \times 1$ 又减掉 1。根的 `f[0][0]` 是 0，不多不少。换一种存法时要重新核对这一项。
 
 ### 2.5 按位递归返回多项式：2024 EC 网络赛二 K
 
