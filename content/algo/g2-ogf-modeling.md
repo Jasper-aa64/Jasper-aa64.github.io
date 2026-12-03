@@ -41,7 +41,7 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
 4. **Where the complexity changes**
    - **Rewriting alone changes nothing**: multiplying the polynomials by definition computes exactly the original DP. The subtree merging in 2.4, written as polynomials, is still $O(n^2)$.
    - **Speed comes from four tools, each saving something different**
-     - **NTT: one merge gets faster**: one product drops from $O(n^2)$ to $O(n \log n)$ ([G1](/algo/g1-convolution-ntt/)). Multiplying many polynomials by divide and conquer, with NTT, is $O(n \log^2 n)$. Counting only.
+     - **NTT: one merge gets faster**: one product drops from $O(n^2)$ to $O(n \log n)$ ([G1](/algo/g1-convolution-ntt/)). Multiplying many polynomials of total degree $n$ by divide and conquer, with NTT, is $O(n \log^2 n)$. Counting only.
      - **Fast power: fewer merges**: multiplying by the same factor $k$ times becomes about $2 \log k$ products. It only needs the merge to be associative, so max-plus (2.3) and matrix fast power use it too; it is not specific to generating functions.
      - **Closed forms: no term-by-term computation**: when each part has a closed form, the product often cancels down to a formula for $[x^n]$, which is $O(1)$ even for $n$ up to $10^{18}$ (1.5). Counting only.
      - **ln then exp: a product of many factors becomes a sum**: ln turns $\prod_i F_i$ into $\sum_i \ln F_i$, each $\ln F_i$ often has only a few non-zero terms, and after adding them up, exp brings the product back ([G3](/algo/g3-egf-power-series/) 2.5). Counting only.
@@ -49,6 +49,9 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
      - **How many parts**: one part per item kind. A 0/1 knapsack has one part per item, with factor $1 + x^{w_i}$. An unbounded knapsack has one part per kind, with factor $\dfrac{1}{1 - x^{w_i}}$.
      - **DP: $O(mn)$**: each factor has only a few non-zero terms, and multiplying by $\dfrac{1}{1 - x^w}$ is a single increasing pass of `dp[s] += dp[s - w]`, so one part costs $O(n)$.
      - **Multiplying the polynomials one by one: still $O(mn)$**: that is exactly the DP above.
+     - **Divide-and-conquer NTT: depends on how large the weights add up to**: let $D = \sum_i \min(w_i, n)$. At each level of the recursion the polynomials' lengths add up to at most $D$, and there are $\log m$ levels, so $O(D \log n \log m)$.
+       - **Faster when the weights add up to about $n$**: many light items, say, give $D = O(n)$ and $O(n \log^2 n)$.
+       - **Slower when the weights are arbitrary**: $D$ can reach $mn$, giving $O(mn \log n \log m)$. NTT does not know that $1 + x^w$ is all zeros in the middle and still pays for length $w$.
      - **ln then exp: $O(m + n \log n)$**: $\ln(1 + x^w) = \sum_{j \ge 1} \dfrac{(-1)^{j+1}}{j} x^{jw}$ and $\ln \dfrac{1}{1 - x^w} = \sum_{j \ge 1} \dfrac{1}{j} x^{jw}$. Items of equal weight are merged, weight $w$ contributes only $n / w$ terms, the total is a harmonic series $O(n \log n)$, and one exp finishes.
      - **Which to use**: write the DP when $mn$ is within about $10^8$. When $m$ and $n$ are both $10^5$, the DP is $10^{10}$; switch to ln then exp.
      - **For the maximum value**: there is no polynomial to use; only the DP, $O(mn)$.
