@@ -22,7 +22,12 @@ Knapsacks, integer equations, connected subsets of a tree, counting bipartite ma
 1. **The problem being solved**
    - **A configuration is built from parts whose sizes add up**: a knapsack's total weight is the sum of the items' weights, an integer equation's total is the sum of its variables, a tree subset's vertex count is the sum over the subtrees it uses.
    - **Counting total size $n$ means enumerating how $n$ is shared among the parts**: with two parts it is $\sum_{i+j=n} a_i b_j$, where $a_i$ and $b_j$ count the ways for each part to have size $i$ and $j$. More parts mean more nested enumeration.
-   - **Done directly, this is a part-by-part DP**: each new part costs $O(n^2)$, since every total size enumerates the new part's share. With many parts that is many rounds, and with $n$ up to $10^{18}$ the array does not even fit.
+   - **Done directly, this is a DP that adds one part at a time**: number the parts $1, 2, \dots, m$ and merge them in order.
+     - **State**: $dp[j][s]$ is the number of ways for the first $j$ parts to reach total size $s$, with $dp[0][0] = 1$.
+     - **Transition**: when part $j$ is merged, enumerate its size $i$: $dp[j][s] = \sum_i dp[j-1][s-i] \cdot a^{(j)}_i$, where $a^{(j)}_i$ is the number of ways for part $j$ to have size $i$.
+     - **Complexity**: there are $n+1$ values of $s$, each enumerates up to $n+1$ values of $i$, so one part costs $O(n^2)$ and $m$ parts cost $O(m n^2)$. When part $j$ has only a few non-zero entries (one item has only $a_0, a_w$), merging it costs only $O(n)$.
+     - **Example**: the two item kinds below, $a^{(1)} = (1, 1)$ and $a^{(2)} = (1, 1, 1)$. Then $dp[1] = (1, 1)$ and $dp[2][2] = dp[1][2] + dp[1][1] + dp[1][0] = 0 + 1 + 1 = 2$, the same as the coefficient of $x^2$ in the product.
+     - **Too large to run**: with $n$ up to $10^{18}$, the $s$ dimension of the array does not even fit.
 2. **How it is solved**
    - **Write each part as a polynomial**: the part's table "how many ways for size 0, 1, 2, …" becomes $\sum_i a_i x^i$, with the size as exponent and the count as coefficient.
    - **Putting parts together is multiplying**: in the product of two polynomials, the coefficient of $x^n$ is exactly $\sum_{i+j=n} a_i b_j$, the sum we needed to enumerate (1.3 explains why). The whole problem becomes "multiply the parts' polynomials, then read coefficients".
