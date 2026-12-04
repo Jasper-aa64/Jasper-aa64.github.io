@@ -43,46 +43,26 @@ This post first says what expectation is and why it splits (section 1), then sor
 
 ### 1.2 Linearity: The Expectation of a Sum Is the Sum of Expectations
 
-**$E[X + Y] = E[X] + E[Y]$ holds for any two random variables, independent or not.**
+**$E\left[\sum_i c_i X_i\right] = \sum_i c_i E[X_i]$ holds for any random variables; independence is not required. However complicated the distribution of the total is, once it is written as a sum of parts, compute each part's expectation and add them up.**
 
-1. **List every possible outcome in one ledger**
-   - **Each row is one outcome, with its probability**: the row records this outcome's $X$, $Y$ and $X + Y$.
-   - **An expectation is the probability-weighted average of one column**: $E[X]$ averages the $X$ column, $E[X + Y]$ averages the $X + Y$ column.
-   - **In every row, the $X + Y$ entry is the $X$ entry plus the $Y$ entry**: with the same weights, adding then averaging equals averaging then adding, so $E[X + Y] = E[X] + E[Y]$.
-2. **Example: two coins, three kinds of dependence**
-   - **Notation**: $X$ is whether the first coin is heads (heads = 1), $Y$ the same for the second coin.
-   - **Independent coins**: 4 rows, $(0, 0), (0, 1), (1, 0), (1, 1)$, each $\frac{1}{4}$; $X + Y$ is $0, 1, 1, 2$, expectation $\frac{0 + 1 + 1 + 2}{4} = 1$.
-   - **The second coin copies the first**: only 2 rows, $(0, 0), (1, 1)$, each $\frac{1}{2}$; $X + Y$ is $0, 2$, expectation $\frac{0 + 2}{2} = 1$.
-   - **The second coin is the opposite of the first**: 2 rows, $(0, 1), (1, 0)$, each $\frac{1}{2}$; $X + Y$ is always 1, expectation 1.
-   - **Conclusion**: the distribution of $X + Y$ is completely different in the three cases ($0/1/2$ with $\frac{1}{4}/\frac{1}{2}/\frac{1}{4}$, $0/2$ half each, always 1), but each coin on its own is heads half the time, $E[X] = E[Y] = \frac{1}{2}$, so $E[X + Y]$ is 1 every time.
-3. **Dependence only decides how the parts pair up; the total's average sees only each part's own average**
-   - **Being tied together means not independent**: $X$ and $Y$ are independent when knowing $X$ does not change the probabilities of $Y$'s values; as a formula, $P(X = x, Y = y) = P(X = x) \cdot P(Y = y)$ for all $x, y$.
-   - **Examples**:
-     - **The copying coin**: $P(Y = 1) = \frac12$ on its own; once $X = 1$ is known, $Y$ is certainly 1, so they are not independent.
-     - **Shuffling `1 1 2 2` is drawing two 1s and two 2s from a bag one by one**: $I_2$ asks whether the third draw differs from the second, which depends on what is left in the bag at the third draw.
-       - **$I_2$ on its own**: after the second draw, 3 cards remain and 2 of them differ from it, so $P(I_2 = 1) = \frac23$.
-       - **Given $I_1 = 1$**: the first two are one 1 and one 2, the bag holds one 1 and one 2, and the third draw differs from the second only half the time: $\frac12$.
-       - **Given $I_1 = 0$**: the first two are equal, say two 1s, the bag holds only 2s, and the third draw always differs from the second: probability 1.
-       - **$I_2$'s probability changes with $I_1$, so they are not independent**: both pairs share the second draw, and what the first two draws take decides what is left.
-   - **Dependence changes which pairings appear in the ledger**: with copying, $(0, 1)$ never appears; with the opposite coin, $(0, 0)$ never appears; the row probabilities change too.
-   - **Each column's average looks only at that column**: $E[X]$ uses only the $X$ values and the row probabilities, not how $Y$ pairs with them. So as long as each part's own average stays the same, the total's average is the same however the parts are tied together.
-   - **If the dependence changes a part's own average, use the new average**: linearity says "the total's average is the sum of the parts' averages", not "the parts' averages never change". For example, if the second coin is heads whenever the first is heads and is tossed independently otherwise, $E[Y] = \frac{1}{2} + \frac{1}{2} \cdot \frac{1}{2} = \frac{3}{4}$, and $E[X + Y] = \frac{1}{2} + \frac{3}{4} = \frac{5}{4}$.
-   - **In a problem, compute each part on its own, ignoring how it is tied to the others**: when a list of numbers is shuffled, adjacent pairs 1 and 2 share a number, so "pair 1 differs" and "pair 2 differs" are tied together; still, compute each pair's probability of differing alone and add them to get the expected number of differing pairs (3.2).
-   - **When the quantity is about several parts at once, the dependence cannot be avoided**: products, joint occurrence and maxima all depend on the pairing; see the next point and 8.5.
-4. **Why products do not split**
-   - **Compute $XY$ for the same coins**: independent, only the $(1, 1)$ row is 1, expectation $\frac{1}{4}$; copying, $(1, 1)$ is half the ledger, expectation $\frac{1}{2}$; opposite, there is no $(1, 1)$ row, expectation 0.
-   - **Reason**: $E[XY]$ depends on whether $Y$ is also 1 in the rows where $X = 1$, which is exactly the dependence. Only for independent coins does it equal $E[X] \cdot E[Y] = \frac{1}{4}$.
-5. **As a formula: "average over the ledger" written as sums**
-   - **Notation**: $P(X = x, Y = y)$ is the joint distribution, the probability of row $(x, y)$ in the ledger above.
-   - **Step 1, average over rows**: multiply each row's $x + y$ by the row's probability and add.
-     $$E[X + Y] = \sum_{x, y} (x + y) \cdot P(X = x, Y = y).$$
-   - **Step 2, split each row in two**: split the $X + Y$ column into the $X$ column and the $Y$ column and sum them separately.
-     $$= \sum_{x, y} x \cdot P(X = x, Y = y) + \sum_{x, y} y \cdot P(X = x, Y = y).$$
-   - **Step 3, group the rows by $x$**: in the first sum, the rows with the same $x$ have probabilities adding up to exactly $P(X = x)$, so the first sum is $E[X]$; grouping the second by $y$ gives $E[Y]$.
-     $$\sum_{x, y} x \cdot P(X = x, Y = y) = \sum_x x \cdot \underbrace{\sum_y P(X = x, Y = y)}_{P(X = x)} = E[X].$$
-6. **It extends to $n$ terms with coefficients**
-   - **$E[\sum_i c_i X_i] = \sum_i c_i E[X_i]$** for constants $c_i$: in every row, $\sum_i c_i X_i$ is still each entry times its coefficient, added up.
-   - **How to use it**: when the quantity you want is a sum of parts, compute each part's expectation and add them, without caring how the parts depend on each other.
+1. **Why independence is not needed**
+   - **List every possible outcome in a ledger**: each row is one outcome with its probability, recording $X$, $Y$ and $X + Y$. Every cell of the $X + Y$ column is the sum of the other two cells, and averaging with the same weights gives the same result whether you add first or average first. Nothing here uses how $X$ and $Y$ are paired.
+     - Check: two coins, the second copies the first. The ledger has only the rows $(0, 0)$ and $(1, 1)$, each $\frac12$, and $E[X + Y] = 1 = \frac12 + \frac12$. Independent coins and opposite coins also give 1.
+   - **Multiplication does need independence**: $E[XY]$ depends on whether $Y$ is also 1 in the rows where $X = 1$. With copying it is $\frac12$; with independence it is $\frac14$. Products, simultaneous events and maxima all depend on the pairing and cannot be split this way (Section 4, 8.5).
+2. **Three steps: split, compute each part alone, add**
+   1. **Split: write the answer as a sum of many parts**. First ask what the answer counts: for a count, split it into whether each candidate object is counted, each a 0/1 indicator variable (1.3); for a total, split it into each object's "contribution × whether it appears".
+   2. **Compute each part alone: look only at that part**. Write down only the condition for this one object to be counted and find its probability; ignore every other object.
+   3. **Add: merge by class**. Expectation = $\sum$ contribution × probability. When there are too many objects, group those with the same probability: under symmetry compute one and multiply by the count (1.3), or group by size or distance and handle a whole class with one binomial coefficient.
+3. **What to split into: objects whose condition is simple on its own**
+   - **The overall shape is hard to describe; one object's condition is easy**: the answer is often the overall shape after a random process, such as the number of runs, components or leaves, whose distribution cannot be written down directly. But whether one specific object ends up satisfying the condition is usually just a few local conditions.
+   - **List candidates completely and without repeats**: every counted thing corresponds to exactly one candidate object. First think about what a counted thing looks like, then list the candidates from that.
+     - **Example: the number of runs after a random shuffle**: runs are hard to count directly, but every run except the first starts at an adjacent pair of unequal positions, so runs = 1 + the number of unequal adjacent pairs, and the candidates are the adjacent pairs (3.2).
+     - **Example: the number of students who read their own message**: the candidates are the students, and each student only needs the probability of reading it (3.1).
+4. **Example: the expected number of inversions of a random permutation**
+   1. **Split**: inversions $= \sum_{i < j} [p_i > p_j]$; the candidates are the $\binom{n}{2}$ pairs of positions.
+   2. **Compute each part alone**: look only at the two numbers at positions $i$ and $j$; which one is larger is symmetric, so $P(p_i > p_j) = \frac12$. Different pairs share numbers and are dependent, but that does not matter.
+   3. **Add**: $\binom{n}{2} \cdot \frac12 = \frac{n(n-1)}{4}$.
+      - Check $n = 3$: the 6 permutations have 0, 1, 1, 2, 2, 3 inversions, average $\frac{9}{6} = 1.5 = \frac{3 \times 2}{4}$.
 
 ### 1.3 Indicator Variables: The Expectation Is the Probability
 
@@ -157,7 +137,7 @@ This post first says what expectation is and why it splits (section 1), then sor
      1. **Computing directly means listing every arrangement**: there are only 6 distinct orders, all equally likely: `1122`, `1212`, `1221`, `2112`, `2121`, `2211`, with 2, 4, 3, 3, 4, 2 runs, average $\frac{18}{6} = 3$. With more numbers this list is far too long.
      2. **Split into indicators**: runs = 1 (the first number starts a run) + the number of adjacent pairs that differ, and each of the 3 adjacent pairs (positions 1–2, 2–3, 3–4) contributes a 0 or 1.
      3. **Symmetry: compute one pair**: every adjacent pair differs with the same probability, the probability that two numbers drawn in order from the 4 differ. There are $4 \times 3 = 12$ ordered draws, $2 + 2 = 4$ of them equal, so the pair differs with probability $\frac{8}{12} = \frac23$.
-     4. **Tied pairs still add**: pairs 1–2 and 2–3 share the second number, so "1–2 differ" and "2–3 differ" affect each other; linearity only needs each pair's own probability (1.2, point 3).
+     4. **Tied pairs still add**: pairs 1–2 and 2–3 share the second number, so "1–2 differ" and "2–3 differ" affect each other; linearity only needs each pair's own probability (1.2, point 1).
      5. **Add up**: $1 + \frac23 + \frac23 + \frac23 = 3$, matching the list in step 1.
 2. **The expected maximum or minimum: go through the distribution function**
    - **Signal**: "the maximum of $n$ draws / the time the last task finishes".
