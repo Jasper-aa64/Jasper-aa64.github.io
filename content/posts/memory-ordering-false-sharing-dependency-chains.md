@@ -71,6 +71,14 @@ The first question is what people usually call "not thread-safe".
 
 > The essence of thread-unsafety: several threads access the same data, at least one of them writes, and nothing orders those accesses.
 
+In hardware, why unordered accesses read wrong values:
+
+- **The CPU counts an operation as done before it takes effect on every core**: that way the pipeline never stops for a cross-core round trip.
+  - **Writer side**: the write goes into the store buffer, the instruction completes, and later instructions keep running.
+  - **Reader side**: an invalidation is ACKed at once, and the line is actually invalidated later.
+- **So at one moment, different cores hold different versions of the same memory**: when a thread reads and writes several addresses in turn, other cores may see them in a different order.
+- **The fix is to make it wait where it matters**: a release store waits until the stores before it are visible to other cores; loads after an acquire load cannot return anything older than it; seq_cst also waits for the store buffer to drain before loading (Part 2).
+
 With nothing ordering them, it shows up as three kinds of bug:
 
 1. **Another thread slips into the middle of a read-modify-write (atomicity)**
