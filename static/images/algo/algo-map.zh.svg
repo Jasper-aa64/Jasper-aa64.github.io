@@ -156,6 +156,7 @@
   <text x="48" y="456" class="t">树状数组 · 线段树</text>
   <text x="48" y="474" class="s">区间查、区间改</text>
   <text x="48" y="492" class="s">都是 O(log n)</text>
+  <text x="48" y="510" class="tag"><a href="/zh/algo/b1-segment-tree/" target="_blank" rel="noopener"><tspan>B1 线段树</tspan></a></text>
   </g>
   <g id="b_bst">
   <rect x="228" y="432" width="180" height="94" rx="6" class="cold"/>

@@ -257,6 +257,9 @@ B = [
 for nid, col, row, zh, en in B:
     node(nid, grid_box(Y_B, col, row), 'cold', zh, en)
 
+# B1: zh only, like A2–A6
+NODES['b_seg']['zh']['tags'] = NODES['b_seg']['zh']['tags'] + [[('B1 线段树', '/zh/algo/b1-segment-tree/')]]
+
 # ---------------------------------------------------------------- band C: the contest focus (math)
 NT1, NT11, NT2, NT2X, NT3, NT4P, NT4S, NT0 = ('NT #1 GCD · CRT', 'number-theory-1-elementary'), \
     ('NT #1.1 floor blocks', 'number-theory-1-1-divisibility-blocking'), \
