@@ -58,6 +58,80 @@ math: true
    - **写方**：写先放进 store buffer，指令就算完成，后面的指令接着跑（2.1）。
    - **读方**：收到作废请求先放进 invalidate queue、回 ACK，真正作废那一行以后再做（2.2）。
 
+   <svg viewBox="0 0 760 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="从上往下是时间。核 A 写 data = 42：① 写放进 store buffer，指令就算完成；发出作废请求。② 核 B 把请求放进 invalidate queue，马上回 ACK。③ A 收齐 ACK 才把 42 写进 L1D，从这时起别的核才看得到；①到③之间别的核拿不到 42。④ B 轮到这条请求才把 data 这一行作废；②到④之间 B 读 data 读到旧值 0。" style="display:block;width:760px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+   <style>
+   .gpbg { fill: #fbfaf7; }
+   .gppn { fill: #ffffff; stroke: #d9d4c7; stroke-width: 1.5; }
+   .gpsb { fill: #fff3c4; stroke: #c9a227; stroke-width: 1.4; }
+   .gpq  { fill: #fbe3d4; stroke: #d0773f; stroke-width: 1.4; }
+   .gpl1 { fill: #e3f0fb; stroke: #6aa7d8; stroke-width: 1.4; }
+   .gpt  { fill: #1c1b18; font-size: 14px; font-weight: 700; }
+   .gph  { fill: #1c1b18; font-size: 12.5px; font-weight: 700; }
+   .gpm  { fill: #4a463d; font-size: 12px; }
+   .gpr  { fill: #c84b3a; font-size: 12px; }
+   .gprb { fill: #c84b3a; font-size: 12px; font-weight: 700; }
+   .gplag { stroke: #c84b3a; stroke-width: 2; stroke-dasharray: 5 4; fill: none; }
+   .gpin { stroke: #d0773f; stroke-width: 2.2; fill: none; }
+   .gpak { stroke: #3f8f4a; stroke-width: 2.2; fill: none; }
+   .gpil { fill: #d0773f; font-size: 12px; font-weight: 700; }
+   .gpal { fill: #3f8f4a; font-size: 12px; font-weight: 700; }
+   .gpah-in { fill: #d0773f; } .gpah-ak { fill: #3f8f4a; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpbg { fill: #17161b; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gppn { fill: #201f26; stroke: #3a3945; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpsb { fill: #3a3216; stroke: #a8892a; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpq { fill: #3d2618; stroke: #c06b37; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpl1 { fill: #16263a; stroke: #3f78ad; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpt, :root:is([data-theme="dark"], [data-theme="black"]) .gph { fill: #e9e7ef; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpm { fill: #c3bfcc; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpr, :root:is([data-theme="dark"], [data-theme="black"]) .gprb { fill: #ff7b72; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gplag { stroke: #ff7b72; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpin { stroke: #f0883e; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpah-in, :root:is([data-theme="dark"], [data-theme="black"]) .gpil { fill: #f0883e; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpak { stroke: #56c26a; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpah-ak, :root:is([data-theme="dark"], [data-theme="black"]) .gpal { fill: #56c26a; }
+   </style>
+   <defs>
+   <marker id="gpin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="gpah-in"/></marker>
+   <marker id="gpak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="gpah-ak"/></marker>
+   </defs>
+   <rect class="gpbg" x="0" y="0" width="760" height="430" rx="10"/>
+   <text class="gpt" x="20" y="28">两边都是先算做完，过一阵才真正生效（从上往下是时间）</text>
+   <rect class="gppn" x="20" y="40" width="280" height="376" rx="10"/>
+   <rect class="gppn" x="460" y="40" width="280" height="376" rx="10"/>
+   <text class="gph" x="36" y="62">核 A（写方）</text>
+   <text class="gph" x="476" y="62">核 B（读方）</text>
+   <rect class="gpsb" x="36" y="74" width="248" height="66" rx="6"/>
+   <text class="gph" x="50" y="94">store buffer：data = 42</text>
+   <text class="gpm" x="50" y="114">① 写放进来，指令就算完成</text>
+   <text class="gpm" x="50" y="131">后面的指令接着跑</text>
+   <path class="gplag" d="M52,146 V252"/>
+   <text class="gprb" x="66" y="190">这段时间：</text>
+   <text class="gpr" x="66" y="208">别的核读 data 拿不到 42</text>
+   <rect class="gpl1" x="36" y="258" width="248" height="66" rx="6"/>
+   <text class="gph" x="50" y="278">L1D：data = 42（M）</text>
+   <text class="gpm" x="50" y="298">③ 收齐 ACK、拿到独占权才写进</text>
+   <text class="gpm" x="50" y="315">从这时起，别的核才看得到 42</text>
+   <rect class="gpl1" x="476" y="74" width="248" height="50" rx="6"/>
+   <text class="gph" x="490" y="94">L1D：data = 0（S）</text>
+   <text class="gpm" x="490" y="114">B 手里的旧副本</text>
+   <rect class="gpq" x="476" y="150" width="248" height="66" rx="6"/>
+   <text class="gph" x="490" y="170">invalidate queue：作废 data</text>
+   <text class="gpm" x="490" y="190">② 请求放进来，马上回 ACK</text>
+   <text class="gpm" x="490" y="207">真正作废以后再做</text>
+   <path class="gplag" d="M492,222 V334"/>
+   <text class="gprb" x="506" y="262">这段时间：</text>
+   <text class="gpr" x="506" y="280">B 读 data 读到旧值 0</text>
+   <text class="gpr" x="506" y="298">（这一行还标着 S）</text>
+   <rect class="gpl1" x="476" y="340" width="248" height="66" rx="6"/>
+   <text class="gph" x="490" y="360">L1D：data 这一行作废（I）</text>
+   <text class="gpm" x="490" y="380">④ 轮到这条请求才作废</text>
+   <text class="gpm" x="490" y="397">之后读 data 才去要新值 42</text>
+   <path class="gpin" d="M286,118 L472,170" marker-end="url(#gpin)"/>
+   <text class="gpil" x="380" y="134" text-anchor="middle">作废请求</text>
+   <path class="gpak" d="M474,198 L290,274" marker-end="url(#gpak)"/>
+   <text class="gpal" x="384" y="258" text-anchor="middle">ACK</text>
+   </svg>
+
 2. **结果是同一时刻，各个核手里的同一块内存不是同一个版本**
    - **写还在 store buffer 里时，落后的是行里的数据**：A 可能已经拿到这一行的独占权（M），但新值还没写进 L1D。别的核来读，A 交出去的是旧值；只有 A 自己能从 store buffer 转发拿到新值。
    - **作废请求还排在 invalidate queue 里时，落后的是读方的状态**：A 收齐 ACK 已经是 M，B 的这一行却还标着 S、存着旧数据。B 这时去读，读的就是这份旧的。

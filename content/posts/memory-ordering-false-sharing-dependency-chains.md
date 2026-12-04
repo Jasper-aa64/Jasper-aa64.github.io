@@ -104,6 +104,80 @@ This post keeps the two on separate tracks. The first question is what people us
    - **Writer side**: the store goes into the store buffer, the instruction completes, and later instructions keep running (2.1).
    - **Reader side**: an invalidation goes into the invalidate queue and is ACKed at once; the line is actually invalidated later (2.2).
 
+   <svg viewBox="0 0 760 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Time runs downward. Core A writes data = 42: (1) the store goes into the store buffer and counts as done; an invalidation is sent. (2) Core B puts it in its invalidate queue and ACKs at once. (3) Only after all ACKs does A write 42 into L1D, and only then can other cores see it; between (1) and (3) no other core can get 42. (4) B invalidates the line for data only when the request's turn comes; between (2) and (4) B reads data and gets the old 0." style="display:block;width:760px;max-width:100%;height:auto;margin:1em auto;font-family:ui-sans-serif,system-ui,'Segoe UI',sans-serif">
+   <style>
+   .gpbg { fill: #fbfaf7; }
+   .gppn { fill: #ffffff; stroke: #d9d4c7; stroke-width: 1.5; }
+   .gpsb { fill: #fff3c4; stroke: #c9a227; stroke-width: 1.4; }
+   .gpq  { fill: #fbe3d4; stroke: #d0773f; stroke-width: 1.4; }
+   .gpl1 { fill: #e3f0fb; stroke: #6aa7d8; stroke-width: 1.4; }
+   .gpt  { fill: #1c1b18; font-size: 14px; font-weight: 700; }
+   .gph  { fill: #1c1b18; font-size: 12.5px; font-weight: 700; }
+   .gpm  { fill: #4a463d; font-size: 12px; }
+   .gpr  { fill: #c84b3a; font-size: 12px; }
+   .gprb { fill: #c84b3a; font-size: 12px; font-weight: 700; }
+   .gplag { stroke: #c84b3a; stroke-width: 2; stroke-dasharray: 5 4; fill: none; }
+   .gpin { stroke: #d0773f; stroke-width: 2.2; fill: none; }
+   .gpak { stroke: #3f8f4a; stroke-width: 2.2; fill: none; }
+   .gpil { fill: #d0773f; font-size: 12px; font-weight: 700; }
+   .gpal { fill: #3f8f4a; font-size: 12px; font-weight: 700; }
+   .gpah-in { fill: #d0773f; } .gpah-ak { fill: #3f8f4a; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpbg { fill: #17161b; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gppn { fill: #201f26; stroke: #3a3945; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpsb { fill: #3a3216; stroke: #a8892a; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpq { fill: #3d2618; stroke: #c06b37; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpl1 { fill: #16263a; stroke: #3f78ad; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpt, :root:is([data-theme="dark"], [data-theme="black"]) .gph { fill: #e9e7ef; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpm { fill: #c3bfcc; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpr, :root:is([data-theme="dark"], [data-theme="black"]) .gprb { fill: #ff7b72; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gplag { stroke: #ff7b72; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpin { stroke: #f0883e; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpah-in, :root:is([data-theme="dark"], [data-theme="black"]) .gpil { fill: #f0883e; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpak { stroke: #56c26a; }
+   :root:is([data-theme="dark"], [data-theme="black"]) .gpah-ak, :root:is([data-theme="dark"], [data-theme="black"]) .gpal { fill: #56c26a; }
+   </style>
+   <defs>
+   <marker id="gpin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="gpah-in"/></marker>
+   <marker id="gpak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="gpah-ak"/></marker>
+   </defs>
+   <rect class="gpbg" x="0" y="0" width="760" height="430" rx="10"/>
+   <text class="gpt" x="20" y="28">Both sides count it done first and take effect later (time runs down)</text>
+   <rect class="gppn" x="20" y="40" width="280" height="376" rx="10"/>
+   <rect class="gppn" x="460" y="40" width="280" height="376" rx="10"/>
+   <text class="gph" x="36" y="62">Core A (writer)</text>
+   <text class="gph" x="476" y="62">Core B (reader)</text>
+   <rect class="gpsb" x="36" y="74" width="248" height="66" rx="6"/>
+   <text class="gph" x="50" y="94">store buffer: data = 42</text>
+   <text class="gpm" x="50" y="114">① the store counts as done here;</text>
+   <text class="gpm" x="50" y="131">later instructions keep running</text>
+   <path class="gplag" d="M52,146 V252"/>
+   <text class="gprb" x="66" y="190">Meanwhile:</text>
+   <text class="gpr" x="66" y="208">other cores cannot get 42</text>
+   <rect class="gpl1" x="36" y="258" width="248" height="66" rx="6"/>
+   <text class="gph" x="50" y="278">L1D: data = 42 (M)</text>
+   <text class="gpm" x="50" y="298">③ written once all ACKs are in;</text>
+   <text class="gpm" x="50" y="315">only now can other cores see 42</text>
+   <rect class="gpl1" x="476" y="74" width="248" height="50" rx="6"/>
+   <text class="gph" x="490" y="94">L1D: data = 0 (S)</text>
+   <text class="gpm" x="490" y="114">B's old copy</text>
+   <rect class="gpq" x="476" y="150" width="248" height="66" rx="6"/>
+   <text class="gph" x="490" y="170">invalidate queue: inv data</text>
+   <text class="gpm" x="490" y="190">② queued and ACKed at once;</text>
+   <text class="gpm" x="490" y="207">invalidated only later</text>
+   <path class="gplag" d="M492,222 V334"/>
+   <text class="gprb" x="506" y="262">Meanwhile:</text>
+   <text class="gpr" x="506" y="280">B reads data and gets the old 0</text>
+   <text class="gpr" x="506" y="298">(the line is still marked S)</text>
+   <rect class="gpl1" x="476" y="340" width="248" height="66" rx="6"/>
+   <text class="gph" x="490" y="360">L1D: line for data invalid (I)</text>
+   <text class="gpm" x="490" y="380">④ done when its turn comes;</text>
+   <text class="gpm" x="490" y="397">the next load of data fetches 42</text>
+   <path class="gpin" d="M286,118 L472,170" marker-end="url(#gpin)"/>
+   <text class="gpil" x="380" y="134" text-anchor="middle">invalidate</text>
+   <path class="gpak" d="M474,198 L290,274" marker-end="url(#gpak)"/>
+   <text class="gpal" x="384" y="258" text-anchor="middle">ACK</text>
+   </svg>
+
 2. **So at one moment, different cores hold different versions of the same memory**
    - **While the store is still in the store buffer, the line's data lags behind**: A may already own the line (M), but the new value is not in L1D yet. Another core that reads gets the old value from A; only A itself gets the new value, forwarded from its store buffer.
    - **While the invalidation is still in the invalidate queue, the reader's state lags behind**: A has all its ACKs and is in M, yet B's copy is still marked S and still holds the old data. A load on B now reads that old copy.
