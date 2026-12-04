@@ -130,10 +130,6 @@ This post keeps the two on separate tracks. The first question is what people us
    - **Each buffer breaks one kind of order**: the store buffer lets a later load pass an earlier store (StoreLoad); the invalidate queue lets a later load return something older than an earlier load (LoadLoad). x86 keeps loads in order, so only StoreLoad is left; ARM shows both, and reorders stores too (2.3).
    - **Fix**: make `ready` a release store and an acquire load; the `data` A wrote before the release is guaranteed visible to B after the acquire (3.3).
 
-4. **C++ calls all three a data race, and it is undefined behavior**
-   - **Definition**: two threads access the same memory location, at least one writes, not all of the accesses are atomic, and nothing orders them.
-   - **The consequence is more than "occasionally reading a stale value"**: the compiler may optimize as if no race exists, and the waiting loop in 2.4 can compile to a single `ret` ([Undefined Behavior 2.3](/zh/ref/undefined-behavior/#data-race), Chinese).
-
 ### 1.4 SC Does Not Need Every Instruction to Be seq_cst: No Data Races Is Enough {#drf-sc}
 
 **The fixes fall into two kinds: don't share, with each thread writing its own copy and the copies summed at the end; or synchronize. And synchronizing does not mean paying on every instruction.**
