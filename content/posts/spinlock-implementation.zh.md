@@ -35,7 +35,7 @@ math: true
 - **`exchange` 总是写，CAS 相等才写**：新值要从旧值算出来（`old * 2`、`n + 1`）时用 CAS。两个都是读改写，每次都要把缓存行独占过来（1.4）。
 - **`expected` 传引用**：进去是“我以为它是几”，失败时出来是“它实际是几”，所以必须是变量，写字面量 `0` 编译不过。
 - **CAS 有两个内存序**：第一个用在成功时，第二个用在失败时。只传一个就两边共用，失败那边自动降一级，acq_rel 降成 acquire，release 降成 relaxed。`weak` 和 `strong` 的区别见 1.3。
-- **内存序不写就是 `seq_cst`，不是 `relaxed`**：运算符写法（`x = v`、`++x`、`x += n`）也是。热路径上每个原子操作都显式写（[#2](/zh/posts/memory-ordering-false-sharing-dependency-chains/#mo-kinds) 2.1）。
+- **内存序不写就是 `seq_cst`，不是 `relaxed`**：运算符写法（`x = v`、`++x`、`x += n`）也是。热路径上每个原子操作都显式写（[#2](/zh/posts/memory-ordering-false-sharing-dependency-chains/#mo-kinds) 3.1）。
 - **`load` 不能用 release，`store` 不能用 acquire**：读改写什么序都能用。
 - **`wait` 会让线程睡下**：Linux 上落到 futex，被叫醒要几 µs，自旋锁就是不想付这一笔（1.1）。
 - **`_mm_pause`、`_umonitor`、`_umwait` 不是 `std::atomic` 的操作**：它们是直接对应一条 CPU 指令的内建函数（1.6、2.5）。
@@ -267,7 +267,7 @@ private:
    - **怎么选**：外面本来就有循环，用 `weak`；只判断一次、失败就走的地方，才用 `strong`。
 
 4. **内存序：拿锁用 acquire，放锁用 release**
-   - **内存序管的是临界区里的读写不能跑到锁外面去**（[#2](/zh/posts/memory-ordering-false-sharing-dependency-chains/) 第 2 节）。
+   - **内存序管的是临界区里的读写不能跑到锁外面去**（[#2](/zh/posts/memory-ordering-false-sharing-dependency-chains/) 第 3 节）。
    - **`lock()` 成功的那次 CAS 用 acquire**：临界区里的读写不能提到拿锁之前，这样才看得到上一个持锁者写的东西。
    - **`unlock()` 的写用 release**：临界区里的读写不能拖到放锁之后。
    - **两者配成一对，上一个持锁者在临界区里写的，下一个持锁者一定看得到。**

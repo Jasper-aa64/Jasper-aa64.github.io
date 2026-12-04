@@ -221,8 +221,8 @@ for (auto& th : ts) th.join();                       // join 之后，主线程�
 
 - **每个元素只有一个线程写**：第 i 行只归 `i % T` 号线程，没有两个线程写同一个 `S[i][j]`。
 - **交错分行，负载才均匀**：对称矩阵只算上三角时，第 i 行要算 N−i 个，按连续块切，前面的线程活多；按 `i % T` 交错分，各线程差不多。`join` 之后再把上三角抄到下三角。
-- **交错分行时，每一行的边界都是两个线程的分界**：一行 1000 个 float 是 4000 B，不是 64 B 的倍数，相邻两行会共用一条缓存行。所以把行距 `ld` 补到 16 个 float 的倍数，矩阵按 64 B 对齐，每一行从一条新的缓存行开始（[#2 第 3 节](/zh/posts/memory-ordering-false-sharing-dependency-chains/#false-sharing)）。
-- **要往一个共享结果里累加时**（比如求所有相似度的和）：每个线程先加到自己的局部变量里，最后汇总一次，不要每次都原子加同一个变量（[#2 4.3](/zh/posts/memory-ordering-false-sharing-dependency-chains/#case-counter)）。
+- **交错分行时，每一行的边界都是两个线程的分界**：一行 1000 个 float 是 4000 B，不是 64 B 的倍数，相邻两行会共用一条缓存行。所以把行距 `ld` 补到 16 个 float 的倍数，矩阵按 64 B 对齐，每一行从一条新的缓存行开始（[#2 第 4 节](/zh/posts/memory-ordering-false-sharing-dependency-chains/#false-sharing)）。
+- **要往一个共享结果里累加时**（比如求所有相似度的和）：每个线程先加到自己的局部变量里，最后汇总一次，不要每次都原子加同一个变量（[#2 5.3](/zh/posts/memory-ordering-false-sharing-dependency-chains/#case-counter)）。
 - **每个线程内部再用 SIMD**：`dot` 里的 `omp simd reduction` 让内层循环向量化（2.2）。实测 N = 1000、D = 64、4 个线程，GCC 15 `-O2 -march=x86-64-v3 -fopenmp-simd` 编出来是 `vmulps`、`vaddps %ymm`，结果和逐个按顺序算的参考值最大差 1.1e-5，差在加法顺序。
 
 ## 应用 {#in-practice}

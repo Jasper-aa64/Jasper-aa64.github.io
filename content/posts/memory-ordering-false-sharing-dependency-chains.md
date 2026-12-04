@@ -1,9 +1,9 @@
 ---
 title: "Trading System Notes #2: Memory Ordering and Cache Lines"
 date: 2026-09-15
-lastmod: 2026-11-19
+lastmod: 2026-12-04
 slug: "memory-ordering-false-sharing-dependency-chains"
-description: "Why the store buffer makes your own writes invisible to other cores, why x86 forbids three reorderings and allows one, how release/acquire buys back just enough order, why false sharing is a completely different problem from a stale read, and why loop unrolling has an optimal accumulator count."
+description: "Which results count as thread-unsafe (not sequentially consistent), and why SC does not need every instruction to be seq_cst; why the store buffer makes your own writes invisible to other cores, why x86 forbids three reorderings and allows one, how release/acquire buys back just enough order, why false sharing is a completely different problem from a stale read, and why loop unrolling has an optimal accumulator count."
 summary: "The store buffer and the cache-coherence protocol are one piece of hardware, but they create two unrelated engineering problems. One is correctness: does a thread see the right value, in the right order — solved by memory_order and release/acquire pairing. The other is performance: how many cycles does touching shared or dependent data cost, even when every value read is already correct — solved by cache-line layout and instruction scheduling. Conflating the two is the single most common confusion in this part of systems programming."
 chapter: 1
 categories: [Systems]
@@ -13,7 +13,7 @@ homepage: false
 math: true
 ---
 
-Thread A writes `x = 1`. Thread B reads `x`. Does B ever see `1`? And if A wrote `y` just before `x`, is B guaranteed to see the new `y` once it sees the new `x`? Now a second, very different question: two threads each increment their *own* counter, with no shared variable and no bug anywhere — so why does the loop run ten times slower when the two counters sit next to each other in one struct?
+Thread A writes `data = 42` and then `ready = 1`. Thread B sees `ready == 1` and then reads `data`. Is it guaranteed to get 42? Now a second, very different question: two threads each increment their *own* counter, with no shared variable and no bug anywhere — so why does the loop run ten times slower when the two counters sit next to each other in one struct?
 
 Both questions are answered by the same hardware — cores, 64-byte cache lines, the coherence protocol that keeps them consistent — and that's exactly why they get mixed up. "The cache line was invalidated and reloaded" appears in the explanation of both, for unrelated reasons. But they are different questions. The first is about **correctness**: is the value I read right? It has a yes-or-no answer, and the tool is the C++ memory model — `std::atomic`, `memory_order`, release/acquire. The second is about **performance**: assuming every value is already correct, how many cycles did it cost? It has no yes-or-no answer, only a number, and the tools are cache-line layout and instruction scheduling.
 
@@ -65,43 +65,98 @@ Both questions are answered by the same hardware — cores, 64-byte cache lines,
 
 ![One cache line, two questions — a correctness stamp and a stopwatch pointed at the same 64-byte cache line](/images/memory-model-cache-line/two-axes.jpg)
 
-This post keeps the two on separate tracks. Part 1 is the correctness axis: where reordering physically comes from; Part 2 goes through the memory orders one by one, each buying back just enough order. Part 3 crosses to the performance axis with false sharing — the point where the two usually get confused, so the difference is spelled out there. Part 4 stays on performance but changes resource, from cache lines to the pipeline's dependency chains.
-
-The first question is what people usually call "not thread-safe".
-
-> The essence of thread-unsafety: several threads access the same data, at least one of them writes, and nothing orders those accesses.
-
-In hardware, why unordered accesses read wrong values:
-
-- **The CPU counts an operation as done before it takes effect on every core**: that way the pipeline never stops for a cross-core round trip.
-  - **Writer side**: the write goes into the store buffer, the instruction completes, and later instructions keep running.
-  - **Reader side**: an invalidation is ACKed at once, and the line is actually invalidated later.
-- **So at one moment, different cores hold different versions of the same memory**: when a thread reads and writes several addresses in turn, other cores may see them in a different order.
-- **The fix is to make it wait where it matters**: a release store waits until the stores before it are visible to other cores; loads after an acquire load cannot return anything older than it; seq_cst also waits for the store buffer to drain before loading (Part 2).
-
-With nothing ordering them, it shows up as three kinds of bug:
-
-1. **Another thread slips into the middle of a read-modify-write (atomicity)**
-   - **`++count` is three steps**: load into a register, add 1, store back. Two threads both read 5, each adds 1 and stores 6, and one increment is lost.
-   - **Fix**: an atomic read-modify-write (`fetch_add`, a single `lock`-prefixed instruction on x86), or a lock (2.2).
-2. **After a write, when other threads see it is undefined (visibility)**
-   - **Writer side: the write first sits in this core's store buffer**: the instruction counts as done, but other cores see the write only after it leaves the store buffer and enters the cache (1.1).
-   - **Reader side: the invalidation first goes into the invalidate queue**: the reader ACKs the invalidation at once but has not yet invalidated the old line in its own cache, so a read now still gets the old value (1.2).
-   - **The compiler may also hoist a read out of a loop**: then the loop never sees the write at all (1.4).
-   - **Fix**: use `std::atomic`. The compiler can no longer hoist the read, so every iteration really loads; the write leaves the store buffer sooner or later, the invalidation is processed sooner or later, and the reader sees the new value sooner or later.
-3. **Writes are seen in a different order from the one they were made in (ordering)**
-   - **The opening example**: A writes `y` and then `x`; when B sees `x == 1`, `y` may still be the old value.
-   - **Each buffer breaks one kind of order**: the store buffer lets a later load pass an earlier store (StoreLoad); the invalidate queue lets a later load return something older than an earlier load (LoadLoad). x86 keeps loads in order, so only StoreLoad is left; ARM shows both. The compiler reorders too (1.2–1.4).
-   - **Fix**: pair a release store with an acquire load; whatever the writer did before is visible to the reader after (2.3).
-
-- **C++ calls this a data race, and it is undefined behavior**: two threads access the same memory location, at least one writes, not all of the accesses are atomic, and nothing orders them. **The consequence is more than "occasionally reading a stale value"**: the compiler may optimize as if no race exists, and the waiting loop in 1.4 can compile to a single `ret` ([Undefined Behavior 2.3](/zh/ref/undefined-behavior/#data-race), Chinese).
-- **The fixes fall into two kinds**: don't share, with each thread writing its own copy and the copies summed at the end; or synchronize, with atomic operations for atomicity and memory orders for visibility and ordering. A lock covers all three at once: locking and unlocking are themselves an acquire and a release.
+This post keeps the two on separate tracks. The first question is what people usually call "not thread-safe": Part 1 defines which results count as wrong, Part 2 is where reordering physically comes from, and Part 3 goes through the memory orders one by one, each buying back just enough order. Part 4 crosses to the performance axis with false sharing — the point where the two usually get confused, so the difference is spelled out there. Part 5 stays on performance but changes resource, from cache lines to the pipeline's dependency chains.
 
 ---
 
-## 1. Correctness: Is the Value I Read Right?
+## 1. What Thread-Unsafety Really Is: Which Results Count as Wrong {#thread-safety}
 
-### 1.1 The Store Buffer: Why Your Own Writes Lie to Everyone Else
+> The essence of thread-unsafety: several threads access the same data, at least one of them writes, and nothing orders those accesses.
+
+### 1.1 The Definition of Wrong: a Result That Is Not Sequentially Consistent {#sc}
+
+**Sequential consistency** (SC): interleave each thread's instructions, each thread kept in its own program order, into a single timeline; execute them one at a time; every load reads the most recent store on that timeline. This is the model everyone has in mind when writing concurrent code.
+
+1. **A single stale read is not wrong**
+   - **Example**: A writes `data = 42`, B reads `data` and gets 0. The interleaving "B reads first, A writes later" explains it.
+   - **SC does not promise that a store is seen immediately**: two operations with no agreed order may come in either order, as long as the whole result fits on one timeline.
+
+2. **Only a result that no interleaving can explain is wrong**
+
+   ```text
+   // data and ready both start at 0
+   Thread A: data = 42; ready = 1;
+   Thread B: if (ready == 1) r = data;
+   ```
+
+   - **Under SC, seeing `ready == 1` guarantees reading 42**: in every interleaving `data = 42` comes before `ready = 1`, and B's load of `ready` comes before its load of `data`, so by the time B sees the new `ready`, `data` has long been written.
+   - **On a real machine `r == 0` can happen**: a new flag with old data, a result no interleaving produces. ARM hardware does this (1.2); x86 hardware does not, but the compiler may still swap the two stores or the two loads (2.4).
+   - **Consequence**: the contract "once you see the flag, the data is ready" breaks, and B carries on with data that was never finished. Queues, double buffers and run-once initialisation all publish data through this contract.
+   - **Another impossible result**: two threads each write their own flag and then read the other's, and both read 0; this one happens on x86 too (2.3).
+
+3. **The hardware is not at fault**
+   - **The x86 and ARM memory models explicitly allow their reorderings**: "wrong" is relative to the SC that programmers assume. Where SC is needed, you buy it back with synchronization (1.4).
+
+### 1.2 Why It Goes Wrong: an Operation Counts as Done Before It Takes Effect on Every Core {#no-order}
+
+1. **The CPU counts an operation as done before it takes effect on every core**
+   - **So the pipeline never stops for a cross-core round trip**: one cross-core confirmation takes tens of nanoseconds.
+   - **Writer side**: the store goes into the store buffer, the instruction completes, and later instructions keep running (2.1).
+   - **Reader side**: an invalidation goes into the invalidate queue and is ACKed at once; the line is actually invalidated later (2.2).
+
+2. **So at one moment, different cores hold different versions of the same memory**
+   - **While the store is still in the store buffer, the line's data lags behind**: A may already own the line (M), but the new value is not in L1D yet. Another core that reads gets the old value from A; only A itself gets the new value, forwarded from its store buffer.
+   - **While the invalidation is still in the invalidate queue, the reader's state lags behind**: A has all its ACKs and is in M, yet B's copy is still marked S and still holds the old data. A load on B now reads that old copy.
+
+3. **Each load looks reasonable alone; together they fit on no timeline**
+   - **Walking through the example of 1.1 (ARM)**:
+     - **The writer side reorders**: ARM's store buffer is not first-in-first-out, so `ready = 1` may reach the cache, and B, first.
+     - **The reader side reorders**: the invalidation for `data` is still in B's invalidate queue, so B's load of `ready` gets the new value and its load of `data` gets the old copy in its own cache.
+   - **The fix is to make it wait where it matters**: a release store waits until the stores before it are visible to other cores; loads after an acquire load cannot return anything older than it; seq_cst also waits for the store buffer to drain before loading (Part 3).
+
+### 1.3 Three Symptoms: Atomicity, Visibility, Ordering {#three-bugs}
+
+1. **Another thread slips into the middle of a read-modify-write (atomicity)**
+   - **`++count` is three steps**: load into a register, add 1, store back. Two threads both read 5, each adds 1 and stores 6, and one increment is lost.
+   - **Fix**: an atomic read-modify-write (`fetch_add`, a single `lock`-prefixed instruction on x86), or a lock (3.2).
+
+2. **After a store, when other threads see it is undefined (visibility)**
+   - **Both the writer's store buffer and the reader's invalidate queue delay it**: other cores see the store only after it leaves the store buffer and the invalidation is processed (1.2).
+   - **The compiler may also hoist a load out of a loop**: then the loop never sees the store at all (2.4).
+   - **Fix**: use `std::atomic`. The compiler can no longer hoist the load, so every iteration really loads; both buffers drain sooner or later, and the reader sees the store sooner or later.
+
+3. **Stores are seen in a different order from the one they were made in (ordering)**
+   - **The example is `data` and `ready` from 1.1**: B sees the new `ready` and the old `data`.
+   - **Each buffer breaks one kind of order**: the store buffer lets a later load pass an earlier store (StoreLoad); the invalidate queue lets a later load return something older than an earlier load (LoadLoad). x86 keeps loads in order, so only StoreLoad is left; ARM shows both, and reorders stores too (2.3).
+   - **Fix**: make `ready` a release store and an acquire load; the `data` A wrote before the release is guaranteed visible to B after the acquire (3.3).
+
+4. **C++ calls all three a data race, and it is undefined behavior**
+   - **Definition**: two threads access the same memory location, at least one writes, not all of the accesses are atomic, and nothing orders them.
+   - **The consequence is more than "occasionally reading a stale value"**: the compiler may optimize as if no race exists, and the waiting loop in 2.4 can compile to a single `ret` ([Undefined Behavior 2.3](/zh/ref/undefined-behavior/#data-race), Chinese).
+
+### 1.4 SC Does Not Need Every Instruction to Be seq_cst: No Data Races Is Enough {#drf-sc}
+
+**The fixes fall into two kinds: don't share, with each thread writing its own copy and the copies summed at the end; or synchronize. And synchronizing does not mean paying on every instruction.**
+
+1. **Only shared memory accesses matter**
+   - **Private data may be reordered freely**: registers, arithmetic, and variables only this thread touches can be reordered without any other thread noticing.
+
+2. **Making every shared access a `seq_cst` atomic: enough, but expensive**
+   - **Enough**: all `seq_cst` operations fall on one timeline every thread agrees on, which is SC (3.5).
+   - **Expensive**: on x86 every store becomes an `xchg`, about 20–30 cycles; on ARM every load and store is an `ldar` / `stlr`. The compiler can no longer reorder those accesses either.
+
+3. **The usual approach: no data races gives SC automatically (DRF-SC)**
+   - **The C++ guarantee**: if every pair of conflicting accesses (a load and a store, or two stores) is ordered by synchronization, and the synchronization uses only locks or `seq_cst` atomics, the whole program behaves as if SC.
+   - **Ordinary data need not be atomic**: two threads each `lock()`, modify a shared struct and `unlock()`; every field is a plain variable, and the result is still SC. A lock covers all three symptoms: locking and unlocking are themselves an acquire and a release.
+
+4. **release / acquire alone does not give SC**
+   - **It only guarantees that a matched pair sees each other's stores**: that is enough for `data` and `ready` in 1.1; but in the "each writes, then reads the other" example of 2.3, release stores and acquire loads still allow both to read 0. Forbidding store-then-load reordering takes `seq_cst` (3.5).
+
+---
+
+## 2. Correctness: Is the Value I Read Right?
+
+### 2.1 The Store Buffer: Why Your Own Writes Lie to Everyone Else
 
 Start with a fact that sounds wrong the first time you hear it: **when your thread executes `x = 1`, that write does not go to the cache.** It goes into a small, private, per-core structure called the **store buffer** — think of it as a notebook the core jots the write into before actually filing it away — and the instruction retires immediately. Your thread moves on to the next instruction without waiting.
 
@@ -193,11 +248,11 @@ Why does the hardware do this? Because actually committing a write to a cache li
 
 This creates exactly one gap, and everything about memory ordering in this post is a consequence of it: **for some window of time — typically tens of nanoseconds, an eternity at 4+ GHz — a write has already "happened" from thread A's point of view, but no other core can see it yet, because it's still sitting in A's private notebook.**
 
-Note the asymmetry carefully: thread A itself never notices this gap. If A writes `x` and then reads `x` again three instructions later, the CPU forwards the value straight out of the store buffer (called **store-to-load forwarding**, which section 4.4 comes back to) — A always sees its own writes in program order. The gap is only visible from *outside* — from any other core's perspective, there is a real, physical delay between "A's store instruction retired" and "the write is visible anywhere else." That delay is not a bug and not a compiler artifact; it is a direct, unavoidable consequence of buffering writes to survive at 4 GHz.
+Note the asymmetry carefully: thread A itself never notices this gap. If A writes `x` and then reads `x` again three instructions later, the CPU forwards the value straight out of the store buffer (called **store-to-load forwarding**, which section 5.4 comes back to) — A always sees its own writes in program order. The gap is only visible from *outside* — from any other core's perspective, there is a real, physical delay between "A's store instruction retired" and "the write is visible anywhere else." That delay is not a bug and not a compiler artifact; it is a direct, unavoidable consequence of buffering writes to survive at 4 GHz.
 
-Everything from here is about that one gap: how it turns into a specific class of bugs (1.2–1.4), and how C++ gives you a vocabulary to close it exactly where you need to, and nowhere else (Part 2).
+Everything from here is about that one gap: how it turns into a specific class of bugs (2.2–2.4), and how C++ gives you a vocabulary to close it exactly where you need to, and nowhere else (Part 3).
 
-### 1.2 The Invalidate Queue: the Inbox on the Receiving Side
+### 2.2 The Invalidate Queue: the Inbox on the Receiving Side
 
 The store buffer explains why *A's* write is delayed. There's a mirror-image structure on the *receiving* side that explains why B might keep reading a stale value even after A's write has left the notebook and the RFO has arrived.
 
@@ -279,14 +334,14 @@ So there are now two independent buffering structures, one on each side of every
   <text class="cap" x="236" y="412" font-size="11" font-weight="700">is the one x86 allows. Part 2 shows how to close it.</text>
 </svg>
 
-> Figure: A's store retires into its own store buffer instantly, but the RFO that actually claims the cache line is asynchronous. B's invalidate queue absorbs that RFO without stalling B's pipeline, which means a load that races ahead of B's own inbox can still observe the pre-write value. Both buffers exist for the same reason — don't stall the pipeline for a cross-core round trip — and together they are the entire physical cause of the four reorderings in 1.3.
+> Figure: A's store retires into its own store buffer instantly, but the RFO that actually claims the cache line is asynchronous. B's invalidate queue absorbs that RFO without stalling B's pipeline, which means a load that races ahead of B's own inbox can still observe the pre-write value. Both buffers exist for the same reason — don't stall the pipeline for a cross-core round trip — and together they are the entire physical cause of the four reorderings in 2.3.
 
-Put the two buffers back on the whole chip and one store travels as below. The invalidation crosses the on-chip interconnect and goes only to cores whose caches hold the line, which the snoop filter next to L3 keeps track of; the new value is never pushed over, and the reader fetches it when it needs it. The step that goes wrong in the figure is the reader ACKing before it processes the invalidation, so it sees the new ready and still reads the old data: the later load returns something older than the earlier one, a load-load reordering. x86 forbids it (1.3) and ARM allows it, which is why an acquire on ARM takes a real instruction (2.3.3).
+Put the two buffers back on the whole chip and one store travels as below. The invalidation crosses the on-chip interconnect and goes only to cores whose caches hold the line, which the snoop filter next to L3 keeps track of; the new value is never pushed over, and the reader fetches it when it needs it. The step that goes wrong in the figure is the reader ACKing before it processes the invalidation, so it sees the new ready and still reads the old data: the later load returns something older than the earlier one, a load-load reordering. x86 forbids it (2.3) and ARM allows it, which is why an acquire on ARM takes a real instruction (3.3.3).
 
 <iframe src="/maps/store-path.en.html" title="The store path, step by step" loading="lazy" scrolling="no" style="display:block;width:min(100%,860px);height:806px;overflow:hidden;margin:2.2em auto 0;border:1px solid var(--rule);border-radius:12px;background:transparent"></iframe>
 <p style="text-align:center;font-size:.9em"><a href="/maps/store-path.en.html" target="_blank" rel="noopener">Open in a new window</a> · <a href="/images/ref/store-path.en.svg" target="_blank" rel="noopener">Static full figure</a></p>
 
-### 1.3 Four Reorderings, and the One x86 Keeps
+### 2.3 Four Reorderings, and the One x86 Keeps
 
 > **Essence: Reordering is about how this thread's loads and stores to different addresses look to other cores; a thread always sees its own accesses in program order**.
 
@@ -316,9 +371,9 @@ Put the two buffers back on the whole chip and one store travels as below. The i
    - **Forwarding is about store → load on one address**: not store → store.
    - **LoadStore doesn't need a read-modify-write**: x86 needs nothing, and on ARM one acquire or release is enough. A read-modify-write (`fetch_add` and the like) fuses a load and a store into one atomic operation, which is a different thing.
 
-x86 uses a model called **TSO (Total Store Order)**, and the one-line summary of it is "forbid three, allow one." The forbidden three are guaranteed by hardware for free — a plain `mov` already has that ordering built in, no fence needed. The one that's allowed, StoreLoad, is *exactly* the store-buffer gap from 1.1 given a name: your store sits in the notebook while a subsequent load — to a different address — is free to run immediately, so from another core's point of view your load can appear to have completed before your earlier store did. This is the textbook cause of the classic "I set the flag, then checked another variable, and the other thread saw them in the wrong order" bug — and on x86 it is the *only* reordering you have to explicitly guard against; every other combination the hardware already forbids on its own.
+x86 uses a model called **TSO (Total Store Order)**, and the one-line summary of it is "forbid three, allow one." The forbidden three are guaranteed by hardware for free — a plain `mov` already has that ordering built in, no fence needed. The one that's allowed, StoreLoad, is *exactly* the store-buffer gap from 2.1 given a name: your store sits in the notebook while a subsequent load — to a different address — is free to run immediately, so from another core's point of view your load can appear to have completed before your earlier store did. This is the textbook cause of the classic "I set the flag, then checked another variable, and the other thread saw them in the wrong order" bug — and on x86 it is the *only* reordering you have to explicitly guard against; every other combination the hardware already forbids on its own.
 
-### 1.4 A Bug the Hardware Can't See: the Compiler Got There First
+### 2.4 A Bug the Hardware Can't See: the Compiler Got There First
 
 Before blaming the CPU, check the compiler. This loop:
 
@@ -336,25 +391,25 @@ This has *nothing to do with the CPU's memory model.* It's a pure compiler-level
 
 ---
 
-## 2. Memory Orders: No Reordering Where It Matters {#release-acquire}
+## 3. Memory Orders: No Reordering Where It Matters {#release-acquire}
 
-Part 1 showed where reordering comes from: a write sits in the store buffer before other cores see it, invalidations queue up so a load can return a stale value, and the compiler moves code too. A `memory_order` tells the compiler and the CPU **which of these orderings must hold**. The sections below take the orders one at a time: what each guarantees, then what it costs on x86 and ARM.
+Part 2 showed where reordering comes from: a write sits in the store buffer before other cores see it, invalidations queue up so a load can return a stale value, and the compiler moves code too. A `memory_order` tells the compiler and the CPU **which of these orderings must hold**. The sections below take the orders one at a time: what each guarantees, then what it costs on x86 and ARM.
 
-### 2.1 The Six Orders at a Glance: What They Guarantee, What They Compile To {#mo-kinds}
+### 3.1 The Six Orders at a Glance: What They Guarantee, What They Compile To {#mo-kinds}
 
 **The stronger the order, the more reorderings it rules out; whether it costs anything depends on which reorderings the hardware already allows: x86 allows only store-then-load, so only `seq_cst` stores and read-modify-writes cost extra, while ARM allows all four, so acquire and release need dedicated instructions too**.
 
 | Order | What it guarantees | x86-64 | ARMv8 |
 |---|---|---|---|
-| `relaxed` (2.2) | Only this variable itself: no tearing, and every thread sees its modifications in the same order; nothing about other variables | plain `mov` | plain `ldr` / `str` |
-| `release` (store, 2.3) | Reads and writes before this store can't move after it | plain `mov` | `stlr` |
-| `acquire` (load, 2.3) | Reads and writes after this load can't move before it | plain `mov` | `ldar` |
-| `acq_rel` (RMW, 2.4) | Both, for `fetch_add`, CAS and the like | a `lock`-prefixed instruction, the same one relaxed RMWs use | `ldaddal` and other instructions with a/l suffixes |
-| `seq_cst` (2.5) | On top of acquire/release, all `seq_cst` operations fall into one timeline every thread agrees on, so store-then-load can't reorder either; the default when no order is given | loads are plain `mov`, stores are `xchg` (or `mov` plus `mfence`) | `ldar` / `stlr` |
+| `relaxed` (3.2) | Only this variable itself: no tearing, and every thread sees its modifications in the same order; nothing about other variables | plain `mov` | plain `ldr` / `str` |
+| `release` (store, 3.3) | Reads and writes before this store can't move after it | plain `mov` | `stlr` |
+| `acquire` (load, 3.3) | Reads and writes after this load can't move before it | plain `mov` | `ldar` |
+| `acq_rel` (RMW, 3.4) | Both, for `fetch_add`, CAS and the like | a `lock`-prefixed instruction, the same one relaxed RMWs use | `ldaddal` and other instructions with a/l suffixes |
+| `seq_cst` (3.5) | On top of acquire/release, all `seq_cst` operations fall into one timeline every thread agrees on, so store-then-load can't reorder either; the default when no order is given | loads are plain `mov`, stores are `xchg` (or `mov` plus `mfence`) | `ldar` / `stlr` |
 | `consume` | Discouraged; compilers treat it as `acquire` | as acquire | as acquire |
 
-- **Release only constrains what comes before it, acquire only what comes after it**: a release store followed by an acquire load in the same thread is constrained by neither, and that's exactly the case 2.5 is about.
-- **x86 allows only store-then-load reordering (1.3)**: the other three orderings release/acquire need come with every plain `mov`.
+- **Release only constrains what comes before it, acquire only what comes after it**: a release store followed by an acquire load in the same thread is constrained by neither, and that's exactly the case 3.5 is about.
+- **x86 allows only store-then-load reordering (2.3)**: the other three orderings release/acquire need come with every plain `mov`.
 
 > **Easy to forget: leaving out the memory order means `seq_cst`, not `relaxed`**
 >
@@ -362,22 +417,22 @@ Part 1 showed where reordering comes from: a write sits in the store buffer befo
 > - **On x86 the cost is on stores**: a `store` compiles to `xchg`, about 20–30 cycles, while `relaxed` is a single `mov`.
 > - **On the hot path, write the order on every atomic operation**: forgetting it only makes code slower, writing `relaxed` by mistake is what breaks it.
 
-### 2.2 relaxed: Only the Variable Itself {#mo-relaxed}
+### 3.2 relaxed: Only the Variable Itself {#mo-relaxed}
 
 **`relaxed` only guarantees things about this one variable: no tearing, every thread sees its modifications in the same order, and read-modify-writes don't lose updates; it says nothing about other variables, so it can't publish other data**.
 
 - **Where it's enough: data for which a stale value isn't wrong**
   - **Statistics counters**: several threads `fetch_add(1, relaxed)`, and only the final total matters.
-  - **Reading your own index**: in an SPSC queue the producer reads `write_idx_`, which only it writes, so it always reads the latest value (2.3.2).
+  - **Reading your own index**: in an SPSC queue the producer reads `write_idx_`, which only it writes, so it always reads the latest value (3.3.2).
   - **A CAS that only hands out slots**: the step in [#18](/posts/thread-safe-queue/) 2.1 where rte_ring claims `prod_head_`; the data travels through the release/acquire that follows.
-- **Where it isn't: as a "the data is ready" flag**: if the producer writes the data and then stores the flag relaxed, a consumer that reads the flag relaxed can still read half-written data. That needs release/acquire from 2.3.
-- **Cost**: loads and stores are plain instructions on both x86 and ARM; an RMW on x86 is still a `lock` instruction, exactly as expensive as acq_rel (2.4).
+- **Where it isn't: as a "the data is ready" flag**: if the producer writes the data and then stores the flag relaxed, a consumer that reads the flag relaxed can still read half-written data. That needs release/acquire from 3.3.
+- **Cost**: loads and stores are plain instructions on both x86 and ARM; an RMW on x86 is still a `lock` instruction, exactly as expensive as acq_rel (3.4).
 
-### 2.3 release / acquire: Paired Up, Another Thread Sees Your Writes {#mo-ra}
+### 3.3 release / acquire: Paired Up, Another Thread Sees Your Writes {#mo-ra}
 
 **A release store and an acquire load pair up on the same variable when the acquire reads exactly the value that release wrote: then everything the writer did before the release is visible to everything the reader does after the acquire; without that pairing, nothing is guaranteed**.
 
-#### 2.3.1 Three Rules: Do You See Another Thread's Writes? {#mo-pubsub}
+#### 3.3.1 Three Rules: Do You See Another Thread's Writes? {#mo-pubsub}
 
 > 1. **Within one thread, what's written first happens first.** This only counts for that thread; it says nothing about when another thread sees it.
 > 2. **If B's acquire load reads exactly the value A's release store wrote, everything A did before that store is visible to everything B does after that load.** This is the only way another thread gets to use the order inside A.
@@ -410,12 +465,12 @@ auto try_consume(SPSCFlag &f) noexcept -> std::optional<int> {
 
 `payload` gets across safely because of the shape of the code: **read the flag first, use the data only if the flag was read, and don't touch it otherwise.** If the flag was read, rule 2 applies; if not, the data isn't touched.
 
-Back to the example from the animation in 1.2, now with a release store to `ready` and an acquire load of it. The hardware has the same two buffers; **the only additions are the two ordering constraints in steps 2 and 6**, one for the writer and one for the reader.
+Back to the example from the animation in 2.2, now with a release store to `ready` and an acquire load of it. The hardware has the same two buffers; **the only additions are the two ordering constraints in steps 2 and 6**, one for the writer and one for the reader.
 
 <iframe src="/maps/release-acquire.en.html" title="release / acquire, step by step" loading="lazy" scrolling="no" style="display:block;width:min(100%,860px);height:806px;overflow:hidden;margin:2.2em auto 0;border:1px solid var(--rule);border-radius:12px;background:transparent"></iframe>
 <p style="text-align:center;font-size:.9em"><a href="/maps/release-acquire.en.html" target="_blank" rel="noopener">Open in a new window</a></p>
 
-#### 2.3.2 Drawing It to Analyze Code {#mo-edges}
+#### 3.3.2 Drawing It to Analyze Code {#mo-edges}
 
 Put both threads' code side by side and draw rule 1 as vertical edges and rule 2 as horizontal edges (only where a pairing happens). If you can walk from the other thread's write along vertical, horizontal and vertical edges, you see it; if you can't, rule 3 applies.
 
@@ -462,7 +517,7 @@ public:
   - The producer overwrites a slot only after `read_idx_` says it's free: read slot →vertical→ release store of `read_idx_` →horizontal→ acquire load of it →vertical→ overwrite slot.
 - **Break one, lose one edge**: make the `write_idx_` release relaxed and the consumer may read a half-written slot; make the `read_idx_` pair relaxed and the producer may overwrite a slot that's still being read.
 
-#### 2.3.3 Cost: Plain `mov` on x86, `ldar` / `stlr` on ARM {#cost}
+#### 3.3.3 Cost: Plain `mov` on x86, `ldar` / `stlr` on ARM {#cost}
 
 **On x86, acquire and release compile to plain `mov`s because x86 already provides the orderings they need; ARM may do all four reorderings, so it needs the dedicated `ldar` and `stlr`**.
 
@@ -470,7 +525,7 @@ public:
 - **Why ARM charges**: its store buffer isn't guaranteed to be first in, first out, and later loads may execute first, so it needs `ldar` and `stlr` (`dmb` barriers on ARMv7).
 - **Code that happens to work on x86 reads stale values on ARM**: for instance, using `volatile` instead of `atomic` to pass data. The C++ memory model is specified by meaning, not by copying x86's behaviour, precisely so the same code is correct on both.
 
-### 2.4 acq_rel: One Edge In, One Edge Out per Read-Modify-Write {#mo-acq-rel}
+### 3.4 acq_rel: One Edge In, One Edge Out per Read-Modify-Write {#mo-acq-rel}
 
 **`acq_rel` is only for read-modify-writes, and makes one operation both an acquire and a release: the read half receives the edge from threads that changed the variable before, and the write half hands what this thread did on to the threads that come after**.
 
@@ -488,7 +543,7 @@ if (refs.fetch_sub(1, std::memory_order_acq_rel) == 1)
 - **Pairing doesn't care how long apart**: it only asks whether the acquire read the value that release wrote, so 100 years later still counts. An RMW is atomic and always reads the variable's previous write, so whatever the timing, all the `fetch_sub`s form one chain in modification order. A plain `store` in between breaks it there.
 - **Pairing itself costs nothing extra**: each instruction enforces its order when it executes. A release doesn't drain the store buffer because someone reads later, and an acquire doesn't signal the writer. If the read comes much later, the earlier writes have long been visible to every core and the reader just reads.
 
-### 2.5 seq_cst: Every Thread Agrees on One Timeline, Even Store-Then-Load {#mo-seq-cst}
+### 3.5 seq_cst: Every Thread Agrees on One Timeline, Even Store-Then-Load {#mo-seq-cst}
 
 **`seq_cst` is the strictest because it is the only ordering that orders things for every thread at once: all `seq_cst` operations fall into a single timeline that every thread agrees on, with each thread's own program order kept intact on it; release/acquire only order a pair of threads that meet on the same variable**.
 
@@ -509,19 +564,19 @@ r1 = y.load(); // ②       r2 = x.load(); // ④
 
 ---
 
-## 3. False Sharing: When Correctness Was Never the Question
+## 4. False Sharing: When Correctness Was Never the Question
 
 This is where the two axes from the introduction split apart for good, so it's worth being explicit: **everything below can happen with code that is already 100% correct** — every read sees the right value, every `memory_order` is exactly right, there is no bug in the sense of Parts 1 and 2 at all. This is a pure performance problem, and no amount of atomics or fences fixes it.
 
-### 3.1 The Unit of Coherence Is 64 Bytes, Not One Variable
+### 4.1 The Unit of Coherence Is 64 Bytes, Not One Variable
 
 The MESI protocol doesn't invalidate individual variables — it invalidates **cache lines**, and a line is a fixed 64 bytes on essentially every current x86 core. If two threads each own a completely unrelated `int`, and those two `int`s happen to land in the same 64-byte line — say, adjacent fields in a struct — then every write by thread A to *its* variable invalidates the *entire line*, including thread B's variable, forcing B to reload data it never asked to share. This is **false sharing**: the sharing is an accident of memory layout, not a real logical relationship between the two variables.
 
-### 3.2 A Different Mechanism From a Stale Read — and Exactly Why
+### 4.2 A Different Mechanism From a Stale Read — and Exactly Why
 
-It's tempting to file this under "the invalidate-queue thing from 1.2" — same MESI messages, same cache lines, same vocabulary. That's the confusion this whole post is structured to head off. Line them up directly:
+It's tempting to file this under "the invalidate-queue thing from 2.2" — same MESI messages, same cache lines, same vocabulary. That's the confusion this whole post is structured to head off. Line them up directly:
 
-| | Stale read, 1.2 (correctness) | False sharing (performance) |
+| | Stale read, 2.2 (correctness) | False sharing (performance) |
 |---|---|---|
 | What's being protected | *Is the value I read correct?* | *How many cycles did reading it cost?* |
 | Failure mode | A stale read, once, in a specific ordering window | Repeated, ongoing exclusive-ownership hand-off, every write, forever |
@@ -531,7 +586,7 @@ It's tempting to file this under "the invalidate-queue thing from 1.2" — same 
 
 That last row is the sharpest test: take two completely unrelated, unsynchronized `int` counters, each written only by its own thread, no atomics anywhere, no data race by any reasonable definition of the term — and they will still ping-pong if they share a cache line, because the *protocol* doesn't know or care that the two variables are logically unrelated; it only knows two different cores keep asking for exclusive ownership of the same 64 bytes. The stale-read mechanism requires an actual cross-thread dependency on a value. False sharing requires nothing but unlucky struct layout — it is entirely a statement about the physical cost of *ownership churn*, independent of whether any value was ever read incorrectly.
 
-### 3.3 The Fix, and What It Doesn't Fix
+### 4.3 The Fix, and What It Doesn't Fix
 
 ```cpp
 struct alignas(64) PaddedCounter {
@@ -544,19 +599,19 @@ PaddedCounter counters[num_threads];   // each counter now owns a whole cache li
 
 `alignas(64)` (or the portable `std::hardware_destructive_interference_size` constant) forces each hot variable onto its own line, so writes from different threads no longer collide. But this only fixes *false* sharing — variables that shouldn't have been coupled in the first place. If multiple threads are genuinely, logically incrementing the *same* atomic counter, padding does nothing: that's **true sharing**, the line has to move because the data really is shared, and that cost is inherent to the algorithm, not a layout accident.
 
-For true sharing that's still too hot, the standard mitigation (the pattern behind LMAX Disruptor-style designs) is to stop touching the shared line on every single operation: keep a **locally-cached copy** of the last-seen cursor/value, batch several operations against the local copy, and only re-synchronize against the real shared line periodically. You trade a bounded amount of staleness for a large reduction in cross-core traffic — conceptually the same "notebook" idea as the store buffer in 1.1, just applied deliberately at the application level instead of automatically by hardware.
+For true sharing that's still too hot, the standard mitigation (the pattern behind LMAX Disruptor-style designs) is to stop touching the shared line on every single operation: keep a **locally-cached copy** of the last-seen cursor/value, batch several operations against the local copy, and only re-synchronize against the real shared line periodically. You trade a bounded amount of staleness for a large reduction in cross-core traffic — conceptually the same "notebook" idea as the store buffer in 2.1, just applied deliberately at the application level instead of automatically by hardware.
 
-### 3.4 A Third, Unrelated Problem Hiding in the Same Word: L3 and Intel CAT
+### 4.4 A Third, Unrelated Problem Hiding in the Same Word: L3 and Intel CAT
 
-One more distinction worth having on hand, because it uses the word "shared cache" and gets folded into "false sharing" conversations by accident: **L1 and L2 are private per core; L3 is architecturally shared across the whole socket, and that's normal and fine.** A hot L3 isn't a false-sharing problem — there's no coherence protocol churn from *sharing* L3, because sharing L3 was the design. The actual risk is **capacity contention**: an unrelated process on another core, with no logical connection to your program at all, can run through enough data to evict your working set out of the shared L3 purely by using up space — a "noisy neighbor," not a coherence problem. That's what **Intel CAT (Cache Allocation Technology)**, configured via `pqos`, is for: it partitions L3 into ways and reserves a guaranteed slice for your process, so a noisy neighbor can fill the rest of L3 as much as it wants without evicting your data. Three different problems, three different fixes: a stale read is an ordering problem (Part 1); ping-pong between two cooperating threads is a layout problem (Part 3); a hot shared L3 getting evicted by an unrelated process is a capacity problem CAT solves — none of the three fixes solve either of the other two.
+One more distinction worth having on hand, because it uses the word "shared cache" and gets folded into "false sharing" conversations by accident: **L1 and L2 are private per core; L3 is architecturally shared across the whole socket, and that's normal and fine.** A hot L3 isn't a false-sharing problem — there's no coherence protocol churn from *sharing* L3, because sharing L3 was the design. The actual risk is **capacity contention**: an unrelated process on another core, with no logical connection to your program at all, can run through enough data to evict your working set out of the shared L3 purely by using up space — a "noisy neighbor," not a coherence problem. That's what **Intel CAT (Cache Allocation Technology)**, configured via `pqos`, is for: it partitions L3 into ways and reserves a guaranteed slice for your process, so a noisy neighbor can fill the rest of L3 as much as it wants without evicting your data. Three different problems, three different fixes: a stale read is an ordering problem (Part 2); ping-pong between two cooperating threads is a layout problem (Part 4); a hot shared L3 getting evicted by an unrelated process is a capacity problem CAT solves — none of the three fixes solve either of the other two.
 
 ---
 
-## 4. Dependency Chains: You're Racing the Longest Chain, Not the Instruction Count
+## 5. Dependency Chains: You're Racing the Longest Chain, Not the Instruction Count
 
-Same performance axis as Part 3, different resource: instead of "which cache line does this address belong to," this section is about "which instruction is the CPU's pipeline actually waiting on." The two-line summary: a modern core is superscalar and pipelined — it can have several instructions in flight simultaneously — but it can only start an instruction once every one of its inputs is ready. **The number of arithmetic operations in your code barely matters. The length of the longest dependency chain is what determines wall-clock time.**
+Same performance axis as Part 4, different resource: instead of "which cache line does this address belong to," this section is about "which instruction is the CPU's pipeline actually waiting on." The two-line summary: a modern core is superscalar and pipelined — it can have several instructions in flight simultaneously — but it can only start an instruction once every one of its inputs is ready. **The number of arithmetic operations in your code barely matters. The length of the longest dependency chain is what determines wall-clock time.**
 
-### 4.1 Two Arrangements, Same Op Count, Different Cost
+### 5.1 Two Arrangements, Same Op Count, Different Cost
 
 ```cpp
 // chained: every multiply/add depends on the one before it
@@ -575,7 +630,7 @@ Same three operations, same result. `chained` forces the CPU to execute mul → 
 
 The two things a pipeline actually stalls on are **data hazards** (the next instruction needs a value the previous one hasn't produced yet — everything in this section) and **control hazards** (a branch whose direction isn't known yet, which is what speculative and out-of-order execution are there to hide). Fixing data hazards comes down to three priorities: break unnecessary dependency chains, get data into registers instead of re-reading memory, and balance which execution ports different instruction types compete for.
 
-### 4.2 A Trap in Priority One: Dependencies That Aren't Real
+### 5.2 A Trap in Priority One: Dependencies That Aren't Real
 
 Some instructions — `popcnt`, `lzcnt`, `tzcnt` are the well-documented examples, on several Intel and AMD generations — treat their **destination register as an implicit input**, even though the result they compute never actually depends on the register's previous contents. The hardware doesn't know that; it just sees "this instruction reads register X," and a loop that reuses the same destination register every iteration ends up chained across iterations for no logical reason at all:
 
@@ -598,15 +653,15 @@ loop_fixed:
 
 This is a narrow, specific erratum — not something you'll spot by reading source, because the false dependency lives in the microarchitecture, not in your code's logic. It's realistically a job for a profiler (`perf stat` counting stalled cycles against expectation) or a compiler that already knows the erratum list, not for eyeballing — the practical takeaway is knowing the *pattern* exists, so an unexplained stall on a chain that "shouldn't" be a chain has somewhere to point.
 
-### 4.3 Priority One, Overused: Register Spills
+### 5.3 Priority One, Overused: Register Spills
 
-Breaking dependency chains by hand — the fix in the very first code sample above, and the technique 4.5 pushes further — means creating more *independent* values in flight at once. Independent values need their own registers. x86-64 has 16 general-purpose architectural registers. Unroll too aggressively, chase independence too far, and you run out: the compiler starts **spilling** the extra live values to the stack, which means the "fix" for a dependency stall quietly reintroduces memory traffic — the exact kind of cost priority one was trying to eliminate in the first place. It is a genuinely ironic failure mode: the technique for fixing stalls, used past the point the register file can hold, causes its own kind of stall.
+Breaking dependency chains by hand — the fix in the very first code sample above, and the technique 5.5 pushes further — means creating more *independent* values in flight at once. Independent values need their own registers. x86-64 has 16 general-purpose architectural registers. Unroll too aggressively, chase independence too far, and you run out: the compiler starts **spilling** the extra live values to the stack, which means the "fix" for a dependency stall quietly reintroduces memory traffic — the exact kind of cost priority one was trying to eliminate in the first place. It is a genuinely ironic failure mode: the technique for fixing stalls, used past the point the register file can hold, causes its own kind of stall.
 
-### 4.4 Store-to-Load Forwarding: Back to the Store Buffer
+### 5.4 Store-to-Load Forwarding: Back to the Store Buffer
 
-Store-to-load forwarding — mentioned in passing back in 1.1 — is why a store followed immediately by a load to the same address doesn't have to round-trip through the cache: the CPU forwards the value straight out of the store buffer. It's a genuine latency win, but it has a strict physical requirement: **the load's address, width, and alignment have to line up exactly with a single buffered store entry.** Forwarding matches one specific record — it does not stitch together partial overlaps. A concrete failure case: write 4 bytes, then immediately read 8 bytes starting at the same address. The read isn't fully satisfied by any single buffered store, forwarding fails, and the load falls back to the slow path — waiting for the write to actually land in cache before it can be read back. The store buffer that made 1.1's writes cheap is the same structure that makes this shortcut possible, and the same structure whose width/alignment rules make the shortcut fail silently if you're not careful about it.
+Store-to-load forwarding — mentioned in passing back in 2.1 — is why a store followed immediately by a load to the same address doesn't have to round-trip through the cache: the CPU forwards the value straight out of the store buffer. It's a genuine latency win, but it has a strict physical requirement: **the load's address, width, and alignment have to line up exactly with a single buffered store entry.** Forwarding matches one specific record — it does not stitch together partial overlaps. A concrete failure case: write 4 bytes, then immediately read 8 bytes starting at the same address. The read isn't fully satisfied by any single buffered store, forwarding fails, and the load falls back to the slow path — waiting for the write to actually land in cache before it can be read back. The store buffer that made 2.1's writes cheap is the same structure that makes this shortcut possible, and the same structure whose width/alignment rules make the shortcut fail silently if you're not careful about it.
 
-### 4.5 Turning "Break the Dependency Chain" Into a Formula
+### 5.5 Turning "Break the Dependency Chain" Into a Formula
 
 The `chained` vs. `parallel` example generalizes directly to loops: instead of one running accumulator (a single, fully serial dependency chain — one operation every `latency` cycles), split the accumulation across `K` independent accumulators and combine them once at the end.
 
@@ -646,7 +701,7 @@ How large should `K` be? Exactly large enough to keep the execution ports fed wh
 
 ## In Practice {#in-practice}
 
-False sharing from Part 3 and the dependency chains of Part 4 each match one card below ({{% bottleneck-ref "false-sharing" "num" %}}, {{% bottleneck-ref "serial-accumulator" "num" %}}): what perf shows, how to fix it, how to verify the fix.
+False sharing from Part 4 and the dependency chains of Part 5 each match one card below ({{% bottleneck-ref "false-sharing" "num" %}}, {{% bottleneck-ref "serial-accumulator" "num" %}}): what perf shows, how to fix it, how to verify the fix.
 
 {{% bottleneck "false-sharing" %}}
 
