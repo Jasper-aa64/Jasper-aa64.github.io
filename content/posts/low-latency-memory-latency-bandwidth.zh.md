@@ -336,7 +336,14 @@ $$
 
 ### 2.3 流式写（non-temporal store）：不读回、不进缓存
 
-**流式写**（non-temporal store，NT store）是另一种写指令（x86 的 `movnti`、`movntdq`，intrinsic 是 `_mm_stream_si128` 等），non-temporal 的意思是“短期内不会再用”。它不读回，也不进缓存：同一条行的写先在**写合并缓冲**（WC buffer，write-combining buffer；Intel 上和 LFB 共用那 12–24 项）里凑，凑满 64 B 就整条直接写到内存。总线上只走一趟，`memcpy` 从 3 趟变成 2 趟。
+**流式写**（non-temporal store，NT store）是另一种写指令（x86 的 `movnti`、`movntdq`，intrinsic 是 `_mm_stream_si128` 等），non-temporal 的意思是“短期内不会再用”。它不读回，也不进缓存：同一条行的写先在**写合并缓冲**（WC buffer，write-combining buffer；Intel 上和 LFB 共用那 12–24 项）里凑，凑满 64 B 就整条直接写到内存。
+
+它省下两样东西：
+
+1. **总线上少走一趟**：不做 RFO，一条行只往内存写一次，`memcpy` 从 3 趟变成 2 趟（2.2）。
+2. **缓存里的热数据不被挤走**：普通写要先把行装进缓存，写多少就要挤出多少旧行。行情落盘、全量快照归档、历史日志这类数据量大，热路径短期内也不会再读。**走普通写时，它们会把订单簿、风控状态这些热路径每次都要读的行挤出缓存**，热路径下一次访问就从 L1 的约 1 ns 变成去 L3 的 10–30 ns，甚至去内存的 80–120 ns。流式写的行只经过 WC 缓冲、不进缓存，热数据留在原处。
+   - **写盘和热路径在同一个核上**：L1、L2、L3 都会被挤。
+   - **写盘线程绑在别的核上**：私有的 L1、L2 不受影响，共享的 L3 仍然会被挤。L3 是包含式（inclusive）的 CPU 上，L3 踢掉一条行，还会连带作废各核 L1、L2 里的副本。
 
 ```cpp
 #include <immintrin.h>
@@ -355,7 +362,7 @@ void stream_zero(void* dst, size_t bytes) {
 2. **它是弱序的**。x86 的普通写彼此按顺序可见（[#2](/zh/posts/memory-ordering-false-sharing-dependency-chains/) 的 TSO），流式写是例外。写完一批数据再写“已就绪”标志，中间要 `_mm_sfence()`，否则别的核可能先看到标志、后看到数据。
 3. **数据落在内存，不在缓存**。缓存里原有的这条行也被作废。马上要读它的人（你自己或别的核），要付一次完整的内存缺失，约 80–120 ns。
 
-所以它适合“写一大片、短期内没人读”的数据：超过 L3 的大块拷贝、往大文件缓冲里写日志。glibc 的 `memcpy` 在大小超过一个约为 L3 量级的阈值后，会自动换成流式写。反过来，核间的 SPSC 队列（[#4](/zh/posts/lock-free-queue-logger-micro-batching/)、[#5](/zh/posts/spmc-shared-memory-broadcast-ring/)）写进去马上被另一个核读，用流式写等于把数据先推到内存，再让消费者从内存拉回来。
+所以它适合“写一大片、短期内没人读”的数据：超过 L3 的大块拷贝、行情落盘、快照归档、往大文件缓冲里写日志。glibc 的 `memcpy` 在大小超过一个约为 L3 量级的阈值后，会自动换成流式写。反过来，核间的 SPSC 队列（[#4](/zh/posts/lock-free-queue-logger-micro-batching/)、[#5](/zh/posts/spmc-shared-memory-broadcast-ring/)）写进去马上被另一个核读，用流式写等于把数据先推到内存，再让消费者从内存拉回来。
 
 ### 2.4 多核共享带宽：两层天花板各归谁
 

@@ -336,7 +336,14 @@ Reads and writes are asymmetric in one more way: the DRAM data bus is shared by 
 
 ### 2.3 Non-Temporal Stores: No Read-Back, No Cache
 
-A **non-temporal store** (NT store; non-temporal means "not reused soon") is a different store instruction (`movnti`, `movntdq` on x86; intrinsics such as `_mm_stream_si128`). It neither reads the line back nor puts it in the cache: stores to the same line are collected in a **write-combining buffer** (WC buffer; on Intel it shares the 12–24 LFB entries), and once 64 B are complete the whole line is written straight to memory. One trip on the bus, so `memcpy` goes from 3 trips to 2.
+A **non-temporal store** (NT store; non-temporal means "not reused soon") is a different store instruction (`movnti`, `movntdq` on x86; intrinsics such as `_mm_stream_si128`). It neither reads the line back nor puts it in the cache: stores to the same line are collected in a **write-combining buffer** (WC buffer; on Intel it shares the 12–24 LFB entries), and once 64 B are complete the whole line is written straight to memory.
+
+It saves two things:
+
+1. **One fewer trip on the bus**: there is no RFO, each line is written to memory once, and `memcpy` goes from 3 trips to 2 (2.2).
+2. **Hot data stays in the cache**: an ordinary store first brings the line into the cache, so every line written evicts an old one. Market-data recording, full snapshot archives and history logs are large, and the hot path will not read them again soon. **Written with ordinary stores, they evict the lines the hot path reads every time, such as the order book and risk state**, and the hot path's next access goes from about 1 ns in L1 to 10–30 ns in L3, or even 80–120 ns in memory. NT stores only pass through the WC buffer and never enter the cache, so the hot data stays where it is.
+   - **Recording and the hot path on the same core**: L1, L2 and L3 are all evicted.
+   - **Recording thread pinned to another core**: the private L1 and L2 are untouched, but the shared L3 is still evicted. On CPUs with an inclusive L3, a line evicted from L3 also invalidates its copies in every core's L1 and L2.
 
 ```cpp
 #include <immintrin.h>
@@ -355,7 +362,7 @@ Three traps:
 2. **They are weakly ordered.** Ordinary x86 stores become visible in order (TSO, [#2](/posts/memory-ordering-false-sharing-dependency-chains/)); NT stores are the exception. Writing a batch of data and then a "ready" flag needs `_mm_sfence()` in between, or another core may see the flag before the data.
 3. **The data lands in memory, not in cache.** Any cached copy of the line is invalidated too. Whoever reads it next, you or another core, pays a full memory miss, about 80–120 ns.
 
-So it suits data that is written in bulk and not read soon: copies larger than L3, log writes into a big file buffer. glibc's `memcpy` switches to NT stores above a threshold on the order of the L3 size. The opposite case is an inter-core SPSC queue ([#4](/posts/lock-free-queue-logger-micro-batching/), [#5](/posts/spmc-shared-memory-broadcast-ring/)): what goes in is read by another core right away, and NT stores would push the data out to memory only for the consumer to pull it back.
+So it suits data that is written in bulk and not read soon: copies larger than L3, market-data recording, snapshot archives, log writes into a big file buffer. glibc's `memcpy` switches to NT stores above a threshold on the order of the L3 size. The opposite case is an inter-core SPSC queue ([#4](/posts/lock-free-queue-logger-micro-batching/), [#5](/posts/spmc-shared-memory-broadcast-ring/)): what goes in is read by another core right away, and NT stores would push the data out to memory only for the consumer to pull it back.
 
 ### 2.4 Shared Bandwidth Across Cores: Which Ceiling Belongs to Whom
 
