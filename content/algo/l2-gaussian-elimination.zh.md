@@ -870,7 +870,6 @@ int main() {
 ## 和其他文章的连接
 
 - [L1 线性代数](/zh/algo/l1-linear-algebra/)：第 3 节“求基就是消元”，第 6 节解的结构（像和核），第 4.4 节模 2 消元和线性基是同一个矩阵的行和列。
-- [L5 线性规划与单纯形法](/zh/algo/l5-linear-programming-simplex/)：单纯形的每一次转轴，就是以选出的位置为主元做一次消元。
 - [L3 线性基](/zh/algo/l3-xor-basis/)：插入是 6.1 增量高斯在列数不超过 60 时的特例（两者对照在它的附录），1.3 的计数就是 5.4。
 - [P1 概率与期望](/zh/algo/p1-probability-expectation/)：期望有环时列出来的方程组就用这里解，第 6 节讲什么时候能手消、什么时候要消元，7.2 用到第 4 节的模质数模板。
 - 英文模板合集 [Matrix #2: Gaussian Elimination](/posts/matrix-2-gaussian-elimination/)：实数、模 $p$、模 2 的求解、行列式、求逆、求秩全套模板，以及模 $p$ 的增量版本。
