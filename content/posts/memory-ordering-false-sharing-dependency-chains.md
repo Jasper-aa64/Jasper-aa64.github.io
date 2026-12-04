@@ -71,7 +71,7 @@ This post keeps the two on separate tracks. The first question is what people us
 
 ## 1. What Thread-Unsafety Really Is: Which Results Count as Wrong {#thread-safety}
 
-> The essence of thread-unsafety: different cores see reads and writes in different orders, so the result fits on no single timeline that every thread agrees on.
+> The essence of thread-unsafety: the CPU counts a read or write as done before it takes effect on other cores, so without synchronization, different cores see them in different orders.
 
 ### 1.1 The Definition of Wrong: a Result That Is Not Sequentially Consistent {#sc}
 
