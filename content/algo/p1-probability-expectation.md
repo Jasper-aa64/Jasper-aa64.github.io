@@ -259,10 +259,22 @@ When the question asks for a probability itself, the method is the same as kind 
    ```
 
 2. **Idea**
-   1. **Split by student into indicators**: the number of readers is $\sum_i [\text{student } i \text{ reads } m_i]$. If $m_i$ is not pinned the probability is 0; if it is, the $\min(k_i, t)$ messages read form a uniform subset of the $t$ pinned ones, so a particular one is read with probability $\frac{\min(k_i, t)}{t}$.
-   2. **For a fixed $t$, group by message**: pinning message $x$ contributes $\frac{1}{t} \sum_{m_i = x} \min(k_i, t)$; contributions of different messages do not interact, so take the $t$ largest.
-   3. **For $t > 20$ the numerator does not depend on $t$**: since $k_i \le 20$, $\min(k_i, t) = k_i$, and each message has the fixed score $w_x = \sum_{m_i = x} k_i$. Sort by $w$ once and prefix sums give the best value for every $t$. For $t \le 20$, recompute the scores for each $t$.
-   4. **Compare $\frac{S_t}{t}$ by cross-multiplying**: $S_t \cdot t' > S_{t'} \cdot t$, no floating point.
+   1. **First fix the number of pinned messages $t$**
+      - **Once $t$ is fixed, only "which ones to pin" is left to choose**: how many messages each student reads, and how they are drawn, depend only on $t$. The outer loop runs $t = 1, \dots, D$ ($D$ is the number of distinct messages), finds the best set and its expectation for each $t$, and keeps the $t$ with the largest expectation.
+   2. **Split by student into indicators**
+      - **The expectation is the sum over students of the probability of reading their own message**: the number of readers is $\sum_i [\text{student } i \text{ reads } m_i]$. Students share the pinned messages and are not independent, but linearity of expectation does not need independence (1.2).
+      - **One student's probability has two cases**:
+        - **$m_i$ is not pinned**: the probability is 0.
+        - **$m_i$ is pinned**: he reads $\min(k_i, t)$ messages, a uniformly random subset of the $t$ pinned ones, so every pinned message is equally likely to be read and the probability of reading $m_i$ is $\frac{\min(k_i, t)}{t}$. When $k_i \ge t$ he reads them all and the probability is 1.
+   3. **Group students by the message they want; each message gets a score**
+      - **Pinning message $x$ contributes a fixed amount**: the probabilities of the students who want $x$ add up to $\frac{c_t(x)}{t}$, where $c_t(x) = \sum_{m_i = x} \min(k_i, t)$.
+      - **Contributions of different messages do not interact**: the contribution of $x$ depends only on whether $x$ itself is pinned, not on which other messages are. So the expectation is $\frac{1}{t} \sum_{x \text{ pinned}} c_t(x)$; **pin the $t$ messages with the largest $c_t$**. Call the sum of these $t$ scores $S_t$; the expectation is $\frac{S_t}{t}$.
+        - Check on sample 1: for $t = 1$, $c_1(10) = 1 + 1 = 2$ and $c_1(5) = 1$, expectation 2; for $t = 2$, $c_2(10) = 1 + 2 = 3$ and $c_2(5) = 2$, $S_2 = 5$, expectation 2.5, which is larger, so pin 5 and 10.
+   4. **For $t \le 20$ compute each $t$ separately; for $t > 20$ sort only once**
+      - **$t \le 20$: recompute the scores for each $t$**: one pass over the students gives every $c_t(x)$, and a partial sort takes the $t$ largest; 20 rounds in total.
+      - **$t > 20$: the scores no longer change with $t$**: $k_i \le 20 < t$, so $\min(k_i, t) = k_i$ and each message has the fixed score $w_x = \sum_{m_i = x} k_i$. Sort by $w$ in decreasing order once; $S_t$ is the prefix sum of the first $t$, and one pass covers every $t$.
+   5. **Compare expectations for different $t$ by cross-multiplying**
+      - **$\frac{S_t}{t}$ have different denominators; avoid floating point**: $\frac{S_t}{t} > \frac{S_{t'}}{t'}$ is equivalent to $S_t \cdot t' > S_{t'} \cdot t$, all integers.
 
    ```cpp
    #include <bits/stdc++.h>
