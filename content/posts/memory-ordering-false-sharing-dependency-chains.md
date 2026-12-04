@@ -67,6 +67,25 @@ Both questions are answered by the same hardware — cores, 64-byte cache lines,
 
 This post keeps the two on separate tracks. Part 1 is the correctness axis: where reordering physically comes from; Part 2 goes through the memory orders one by one, each buying back just enough order. Part 3 crosses to the performance axis with false sharing — the point where the two usually get confused, so the difference is spelled out there. Part 4 stays on performance but changes resource, from cache lines to the pipeline's dependency chains.
 
+The first question is what people usually call "not thread-safe".
+
+> The essence of thread-unsafety: several threads access the same data, at least one of them writes, and nothing orders those accesses.
+
+With nothing ordering them, it shows up as three kinds of bug:
+
+1. **Another thread slips into the middle of a read-modify-write (atomicity)**
+   - **`++count` is three steps**: load into a register, add 1, store back. Two threads both read 5, each adds 1 and stores 6, and one increment is lost.
+   - **Fix**: an atomic read-modify-write (`fetch_add`, a single `lock`-prefixed instruction on x86), or a lock (2.2).
+2. **After a write, when other threads see it is undefined (visibility)**
+   - **The write first sits in this core's store buffer**: other cores see it only some time later (1.1, 1.2). The compiler may also hoist a read out of a loop, and then the loop never sees the write at all (1.4).
+   - **Fix**: use `std::atomic`. The compiler can no longer hoist the read, so every iteration really loads; the write leaves the store buffer sooner or later, and the reader sees it sooner or later.
+3. **Writes are seen in a different order from the one they were made in (ordering)**
+   - **The opening example**: A writes `y` and then `x`; when B sees `x == 1`, `y` may still be the old value. Both the compiler and the CPU reorder (1.3, 1.4).
+   - **Fix**: pair a release store with an acquire load; whatever the writer did before is visible to the reader after (2.3).
+
+- **C++ calls this a data race, and it is undefined behavior**: two threads access the same memory location, at least one writes, not all of the accesses are atomic, and nothing orders them. **The consequence is more than "occasionally reading a stale value"**: the compiler may optimize as if no race exists, and the waiting loop in 1.4 can compile to a single `ret` ([Undefined Behavior 2.3](/zh/ref/undefined-behavior/#data-race), Chinese).
+- **The fixes fall into two kinds**: don't share, with each thread writing its own copy and the copies summed at the end; or synchronize, with atomic operations for atomicity and memory orders for visibility and ordering. A lock covers all three at once: locking and unlocking are themselves an acquire and a release.
+
 ---
 
 ## 1. Correctness: Is the Value I Read Right?
