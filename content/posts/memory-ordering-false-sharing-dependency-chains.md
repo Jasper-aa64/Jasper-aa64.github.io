@@ -77,10 +77,13 @@ With nothing ordering them, it shows up as three kinds of bug:
    - **`++count` is three steps**: load into a register, add 1, store back. Two threads both read 5, each adds 1 and stores 6, and one increment is lost.
    - **Fix**: an atomic read-modify-write (`fetch_add`, a single `lock`-prefixed instruction on x86), or a lock (2.2).
 2. **After a write, when other threads see it is undefined (visibility)**
-   - **The write first sits in this core's store buffer**: other cores see it only some time later (1.1, 1.2). The compiler may also hoist a read out of a loop, and then the loop never sees the write at all (1.4).
-   - **Fix**: use `std::atomic`. The compiler can no longer hoist the read, so every iteration really loads; the write leaves the store buffer sooner or later, and the reader sees it sooner or later.
+   - **Writer side: the write first sits in this core's store buffer**: the instruction counts as done, but other cores see the write only after it leaves the store buffer and enters the cache (1.1).
+   - **Reader side: the invalidation first goes into the invalidate queue**: the reader ACKs the invalidation at once but has not yet invalidated the old line in its own cache, so a read now still gets the old value (1.2).
+   - **The compiler may also hoist a read out of a loop**: then the loop never sees the write at all (1.4).
+   - **Fix**: use `std::atomic`. The compiler can no longer hoist the read, so every iteration really loads; the write leaves the store buffer sooner or later, the invalidation is processed sooner or later, and the reader sees the new value sooner or later.
 3. **Writes are seen in a different order from the one they were made in (ordering)**
-   - **The opening example**: A writes `y` and then `x`; when B sees `x == 1`, `y` may still be the old value. Both the compiler and the CPU reorder (1.3, 1.4).
+   - **The opening example**: A writes `y` and then `x`; when B sees `x == 1`, `y` may still be the old value.
+   - **Each buffer breaks one kind of order**: the store buffer lets a later load pass an earlier store (StoreLoad); the invalidate queue lets a later load return something older than an earlier load (LoadLoad). x86 keeps loads in order, so only StoreLoad is left; ARM shows both. The compiler reorders too (1.2–1.4).
    - **Fix**: pair a release store with an acquire load; whatever the writer did before is visible to the reader after (2.3).
 
 - **C++ calls this a data race, and it is undefined behavior**: two threads access the same memory location, at least one writes, not all of the accesses are atomic, and nothing orders them. **The consequence is more than "occasionally reading a stale value"**: the compiler may optimize as if no race exists, and the waiting loop in 1.4 can compile to a single `ret` ([Undefined Behavior 2.3](/zh/ref/undefined-behavior/#data-race), Chinese).
