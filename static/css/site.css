@@ -2068,12 +2068,16 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   .entry__link:hover { padding-left: 4px; }
   .post-nav { grid-template-columns: minmax(0, 1fr); }
   .post-nav__item--next { grid-column: 1; }
-  .prose { font-size: 1.04rem; line-height: 1.78; }
-  .prose h1 { font-size: 27px; }
-  .prose h2 { font-size: 24px; }
-  .prose h3 { font-size: 18px; }
-  .prose pre { margin-inline: calc(-1 * var(--gutter) + 8px); border-radius: 10px; padding: 16px; font-size: 12.8px; }
-  .code-block, .prose .highlight { margin-inline: calc(-1 * var(--gutter) + 8px); }
+  /* Phones: a 12px margin each side and no left pad, so the text runs nearly edge to edge; Chinese at 15px. */
+  .post-frame { width: calc(100% - 24px); padding-left: 0; }
+  .prose { font-size: 15.5px; line-height: 1.72; }
+  :lang(zh) .prose { font-size: 15px; line-height: 1.78; letter-spacing: 0; }
+  .prose ul, .prose ol { padding-left: 1.25em; }
+  .prose h1 { font-size: 25px; }
+  .prose h2 { font-size: 22px; }
+  .prose h3 { font-size: 17px; }
+  .prose pre { margin-inline: -6px; border-radius: 10px; padding: 14px; font-size: 12.5px; }
+  .code-block, .prose .highlight { margin-inline: -6px; }
   .code-block pre, .prose .highlight pre { margin-inline: 0; }
   .code-block.has-lang pre { padding-top: 40px; }
   .site-footer__inner { grid-template-columns: minmax(0, 1fr); padding-top: 28px; padding-bottom: 32px; }

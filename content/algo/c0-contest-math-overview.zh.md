@@ -143,7 +143,7 @@ tocEnd: 4
    - **$[\gcd(i, j) = 1] = \sum_{d \mid \gcd(i,j)} \mu(d)$**：莫比乌斯函数的性质，$\gcd = 1$ 时和为 1，否则为 0。
      - **怎么抵消**：$\mu$ 只取 $1, -1, 0$。$\gcd = 6$ 时 $d = 1, 2, 3, 6$ 对应 $1, -1, -1, 1$，和为 0；$\gcd = 1$ 时只有 $\mu(1) = 1$。
    - **“至少一个坏条件成立”用容斥展开**：$|A_1 \cup \cdots \cup A_k| = \sum_{S \ne \varnothing} (-1)^{|S|+1} |\bigcap_{i \in S} A_i|$，交集往往好数。
-     - **符号形式（至少满足一个）**：$N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_k)\big) = N(1) - N\big((1-A_1)(1-A_2)\cdots(1-A_k)\big) = \sum_{i=1}^{k} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le k} N(A_{j_1} A_{j_2} \cdots A_{j_i})$，记号见第 2 点。
+     - **符号形式（至少满足一个）**：$N\big(1 - (1-A_1)\cdots(1-A_k)\big) = N(1) - N\big((1-A_1)\cdots(1-A_k)\big)$，展开得 $\sum_{i=1}^{k} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le k} N(A_{j_1} \cdots A_{j_i})$，记号见第 2 点。
      - **怎么抵消**：恰好落在 $t$ 个坏集合里的元素，在大小为 $r$ 的 $S$ 里被数 $\binom{t}{r}$ 次，带符号合计 $\sum_{r \ge 1} (-1)^{r+1} \binom{t}{r} = 1$，正好数一次。比如 $t = 3$：$3 - 3 + 1 = 1$。
 2. **容斥的符号形式**
    - **记号**：把条件 $A_i$ 当成可以相乘、相减的符号，$N(\cdot)$ 数满足它的元素个数。
@@ -158,7 +158,7 @@ tocEnd: 4
 
      - **至少满足一个，也就是并集 $|A_1 \cup \cdots \cup A_n|$**：全部减去一个都不满足的。上一条的 $i = 0$ 项 $N(1)$ 被减掉，所以从 $i = 1$ 起，每项符号翻过来，
 
-       $$N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_n)\big) = N(1) - N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i}).$$
+       $$\begin{aligned} N\big(1 - (1-A_1)\cdots(1-A_n)\big) &= N(1) - N\big((1-A_1)\cdots(1-A_n)\big) \\ &= \sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i}). \end{aligned}$$
 
      - **先要求满足 $A_1, \dots, A_x$，其余 $A_{x+1}, \dots, A_{x+n}$ 一个都不满足**：要满足的条件直接乘在前面，每一项都带上它们，
 
@@ -252,7 +252,7 @@ tocEnd: 4
   - **一个都不满足**：$|U \setminus (A_1 \cup \cdots \cup A_n)| = \sum_{T \subseteq \{1, \dots, n\}} (-1)^{|T|} |\bigcap_{i \in T} A_i|$，$T = \varnothing$ 那项是 $|U|$。
     - **符号形式**：$N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=0}^{n} (-1)^i \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$。
   - **至少满足一个，也就是并集**：$|A_1 \cup \cdots \cup A_n| = \sum_{\varnothing \ne T \subseteq \{1, \dots, n\}} (-1)^{|T|+1} |\bigcap_{i \in T} A_i|$。
-    - **符号形式**：$N\big(1 - (1-A_1)(1-A_2)\cdots(1-A_n)\big) = N(1) - N\big((1-A_1)(1-A_2)\cdots(1-A_n)\big) = \sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} A_{j_2} \cdots A_{j_i})$。
+    - **符号形式**：$N\big(1 - (1-A_1)\cdots(1-A_n)\big) = N(1) - N\big((1-A_1)\cdots(1-A_n)\big)$，展开得 $\sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} \cdots A_{j_i})$。
   - **先要求满足 $A_1, \dots, A_x$，其余一个都不满足**：$|(A_1 \cap \cdots \cap A_x) \setminus (A_{x+1} \cup \cdots \cup A_{x+n})| = \sum_{T \subseteq \{x+1, \dots, x+n\}} (-1)^{|T|} |A_1 \cap \cdots \cap A_x \cap \bigcap_{i \in T} A_i|$。
     - **符号形式**：$N\big(A_1 \cdots A_x (1-A_{x+1}) \cdots (1-A_{x+n})\big) = \sum_{i=0}^{n} (-1)^i \sum_{x < j_1 < \cdots < j_i \le x+n} N(A_1 \cdots A_x A_{j_1} \cdots A_{j_i})$。
 - **什么时候用**：并集难数、交集好数。“一个坏的都没有”就是全部减去并集，例子见 2.3 的错排。
