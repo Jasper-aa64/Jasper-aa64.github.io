@@ -4,7 +4,7 @@ date: 2026-12-01
 slug: "f1-fwt-sos"
 categories: [Combinatorics]
 tags: [math, combinatorics, fwt, sos-dp]
-description: "Convolution where index addition becomes a bitwise operation: the OR transform is the subset sum, AND is the superset sum, XOR is a signed sum, all done bit by bit with butterflies, each of forward transform, pointwise product and inverse in O(n 2^n). The subset sum on its own is SOS DP, and with max instead of + it is the best over all subsets; layering by size gives subset convolution. Problems: CF 662C XOR convolution, CF 453D powers of point values and an even modulus, CF 1464E a geometric series of convolutions, Nowcoder Challenge 36 G an XOR product of binomials, CCPC 2025 Online H max-SOS, HDU multi-school Profiteer boolean SOS, ABC 236 Ex set partitions."
+description: "Convolution where index addition becomes a bitwise operation: the OR transform is the subset sum, AND is the superset sum, XOR is a signed sum, all done bit by bit with butterflies, each of forward transform, pointwise product and inverse in O(n 2ⁿ). The subset sum on its own is SOS DP, and with max instead of + it is the best over all subsets; layering by size gives subset convolution. Problems: CF 662C XOR convolution, CF 453D powers of point values and an even modulus, CF 1464E a geometric series of convolutions, Nowcoder Challenge 36 G an XOR product of binomials, CCPC 2025 Online H max-SOS, HDU multi-school Profiteer boolean SOS, ABC 236 Ex set partitions."
 weight: 26
 math: true
 toc: true

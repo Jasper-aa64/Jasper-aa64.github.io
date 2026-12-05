@@ -403,7 +403,7 @@ Each identity below gives the formula, then what it counts. To recognise one, wa
 
    - **Enumerate $M$, count contributions by position**: the first $n - 1$ numbers lie in $[0, M]$ and sum to $S = m - M$. Let $\text{Cnt}(t, y)$ be the number of ways for $t$ numbers in $[0, M]$ to sum to $y$. When position 1 holds $x < M$, the other $n - 2$ numbers sum to $S - x$; position $i \ge 2$ needs $a_{i-1} = M$ and $a_i = x$, the other $n - 3$ numbers summing to $S - M - x$, and the $n - 2$ such positions contribute equally:
 
-     $$\text{ans} = \sum_{M=0}^{m} \Big( G(n-2,\ S) + (n-2) \, G(n-3,\ S - M) \Big), \qquad G(t, L) = \sum_{x=0}^{M-1} (M - x) \, \text{Cnt}(t, L - x).$$
+     $$\begin{aligned} \text{ans} &= \sum_{M=0}^{m} \Big( G(n-2,\ S) + (n-2) \, G(n-3,\ S - M) \Big), \\ G(t, L) &= \sum_{x=0}^{M-1} (M - x) \, \text{Cnt}(t, L - x). \end{aligned}$$
 
    - **$\text{Cnt}$ by the inclusion–exclusion of 1.4, point 3**: with $r = t - 1$, $\text{Cnt}(t, y) = \sum_j (-1)^j \binom{t}{j} \binom{y - j(M+1) + r}{r}$. Substituted into $G$ this is a triple sum, $O(m^2)$ in the worst case if computed directly.
    - **Swap the sums to bring $j$ outside**: both layers are finite, so they can be swapped. With $j$ fixed, let $u = L - j(M+1) - x$; as $x$ runs from 0 to $M - 1$, $u$ runs over consecutive integers $[\alpha, \beta]$ with $\beta = L - j(M+1)$ and $\alpha = \max(0,\ \beta - M + 1)$, and $M - x = u + c_j$ with $c_j = M - L + j(M+1)$:
@@ -412,7 +412,7 @@ Each identity below gives the formula, then what it counts. To recognise one, wa
 
    - **Collapse the inner sum with the hockey stick and absorption**: the lower index $r$ is fixed and the upper index is consecutive, so by points 2 and 4 of 1.3,
 
-     $$\sum_{u=\alpha}^{\beta} \binom{u+r}{r} = \binom{\beta+r+1}{r+1} - \binom{\alpha+r}{r+1}, \qquad \sum_{u=\alpha}^{\beta} u \binom{u+r}{r} = (r+1) \left( \binom{\beta+r+1}{r+2} - \binom{\alpha+r}{r+2} \right).$$
+     $$\begin{aligned} \sum_{u=\alpha}^{\beta} \binom{u+r}{r} &= \binom{\beta+r+1}{r+1} - \binom{\alpha+r}{r+1}, \\ \sum_{u=\alpha}^{\beta} u \binom{u+r}{r} &= (r+1) \left( \binom{\beta+r+1}{r+2} - \binom{\alpha+r}{r+2} \right). \end{aligned}$$
 
    - **Handle $t = 0$ separately**: $\text{Cnt}(0, y) = [y = 0]$, and the formulas above do not hold for $r = -1$. Only $x = L$ remains, contributing $M - L$ when $0 \le L \le M - 1$.
      - **Check with sample 2 ($n = 3$, $m = 4$)**: for $t = 1$, $\text{Cnt}(1, y) = [0 \le y \le M]$. For $M = 2$, position 1 contributes $2 + 1 = 3$ and position 2 contributes 2; for $M = 3$, position 1 contributes $3 + 2 = 5$; for $M = 4$, position 1 contributes 4; $M = 0, 1$ contribute nothing. Total $5 + 5 + 4 = 14$.

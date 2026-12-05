@@ -4,7 +4,7 @@ date: 2026-12-02
 slug: "n4-large-n-sieves"
 categories: [Number Theory]
 tags: [math, number-theory, du-sieve, min25, pollard-rho, miller-rabin, cipolla]
-description: "线性筛只够到 1e7。n 到 1e10 要积性函数的前缀和时，杜教筛找一个辅助函数 g，用卷积把前缀和递归到 ⌊n/d⌋ 上，O(n^{2/3})；min_25 先模拟埃筛求出质数处的和，再按最小质因子把合数加回来，O(n^{3/4}/log n)。1e18 级的数判素用 Miller-Rabin，分解用 Pollard rho；模素数开平方用 Cipolla。这几样都当黑箱用：知道接口、复杂度和什么时候想到它。例题：洛谷 P4213、P3768、P5325、P4718、P5491。"
+description: "线性筛只够到 1e7。n 到 1e10 要积性函数的前缀和时，杜教筛找一个辅助函数 g，用卷积把前缀和递归到 ⌊n/d⌋ 上，O(n²ᐟ³)；min_25 先模拟埃筛求出质数处的和，再按最小质因子把合数加回来，O(n³ᐟ⁴/log n)。1e18 级的数判素用 Miller-Rabin，分解用 Pollard rho；模素数开平方用 Cipolla。这几样都当黑箱用：知道接口、复杂度和什么时候想到它。例题：洛谷 P4213、P3768、P5325、P4718、P5491。"
 weight: 21
 math: true
 toc: true

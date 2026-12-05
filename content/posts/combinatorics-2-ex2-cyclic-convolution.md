@@ -2,7 +2,7 @@
 title: "Combinatorics #2-ex2: Cyclic Convolution"
 date: 2026-05-16
 slug: "combinatorics-2-ex2-cyclic-convolution"
-description: "Cyclic convolution definition, FFT/NTT implementation for n=2^k, zero-padding, why n must be a power of two, and the fold-back technique for arbitrary n."
+description: "Cyclic convolution definition, FFT/NTT implementation for n=2ᵏ, zero-padding, why n must be a power of two, and the fold-back technique for arbitrary n."
 summary: "Cyclic convolution definition, FFT/NTT implementation for n=2^k, zero-padding, why n must be a power of two, and the fold-back technique for arbitrary n."
 categories: [Combinatorics]
 tags: [math, combinatorics, fft, ntt, convolution, cyclic, polynomial]

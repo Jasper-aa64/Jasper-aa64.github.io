@@ -254,7 +254,7 @@ When "exactly" is hard to count, count an easier relaxed quantity and invert bac
   - **At least one holds, i.e. the union**: $|A_1 \cup \cdots \cup A_n| = \sum_{\varnothing \ne T \subseteq \{1, \dots, n\}} (-1)^{|T|+1} |\bigcap_{i \in T} A_i|$.
     - **Symbolic form**: $N\big(1 - (1-A_1)\cdots(1-A_n)\big) = N(1) - N\big((1-A_1)\cdots(1-A_n)\big)$, which expands to $\sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} \cdots A_{j_i})$.
   - **$A_1, \dots, A_x$ must hold and none of $A_{x+1}, \dots, A_{x+n}$ holds**: $|(A_1 \cap \cdots \cap A_x) \setminus (A_{x+1} \cup \cdots \cup A_{x+n})| = \sum_{T \subseteq \{x+1, \dots, x+n\}} (-1)^{|T|} |A_1 \cap \cdots \cap A_x \cap \bigcap_{i \in T} A_i|$.
-    - **Symbolic form**: $N\big(A_1 \cdots A_x (1-A_{x+1}) \cdots (1-A_{x+n})\big) = \sum_{i=0}^{n} (-1)^i \sum_{x < j_1 < \cdots < j_i \le x+n} N(A_1 \cdots A_x A_{j_1} \cdots A_{j_i})$.
+    - **Symbolic form**: $N\big(A_1 \cdots A_x (1-A_{x+1}) \cdots (1-A_{x+n})\big)$, which expands to $\sum_{i=0}^{n} (-1)^i \sum_{x < j_1 < \cdots < j_i \le x+n} N(A_1 \cdots A_x A_{j_1} \cdots A_{j_i})$.
 - **When to use it**: the union is hard and the intersections are easy. "No bad thing at all" is everything minus the union; see the derangements in 2.3.
 
 #### Binomial inversion: subsets, depending only on size
@@ -356,7 +356,7 @@ Compute $\sum_{i=1}^{n} \sum_{j=1}^{m} \gcd(i, j)$ for $n, m$ up to $10^7$ and m
      - **Check $n = 5$, $k = 3$**: $i = 0, 1, 2$ give $1 \cdot 1$, $2 \cdot 2$, $1 \cdot 1$, total 6, which is $\binom42$.
    - **Even length $2i + 2$, middle pair at positions $k_1 < k_2$, with $a_{k_1} + a_{k_2} = 2x$**: the middle pair are the $(i + 1)$-th and $(i + 2)$-th smallest chosen values, so no position between $k_1$ and $k_2$ may be chosen; a chosen one would rank between the two middle values. The rest is as for odd length: choose $i$ of the $k_1 - 1$ positions on the left and $i$ of the $n - k_2$ on the right,
 
-     $$\sum_i \binom{k_1-1}{i} \binom{n-k_2}{i} = \sum_i \binom{k_1-1}{i} \binom{n-k_2}{n-k_2-i} = \binom{n-1+k_1-k_2}{n-k_2} = \binom{n-1+k_1-k_2}{k_1-1}.$$
+     $$\begin{aligned} \sum_i \binom{k_1-1}{i} \binom{n-k_2}{i} &= \sum_i \binom{k_1-1}{i} \binom{n-k_2}{n-k_2-i} \\ &= \binom{n-1+k_1-k_2}{n-k_2} = \binom{n-1+k_1-k_2}{k_1-1}. \end{aligned}$$
 
      The first step again replaces "choose $i$ on the right" with "leave out $n - k_2 - i$ on the right". The second is Vandermonde's convolution with $A = k_1 - 1$, $B = n - k_2$, so $A + B = n - 1 + k_1 - k_2$, the number of positions left after removing $k_1$, $k_2$ and the $k_2 - k_1 - 1$ between them. The third uses $\binom{A+B}{B} = \binom{A+B}{A}$.
    - **Enumerating pairs is too slow**: with $x = 3$ and half the values 2, half 4, there are $n^2 / 4$ valid $(k_1, k_2)$.

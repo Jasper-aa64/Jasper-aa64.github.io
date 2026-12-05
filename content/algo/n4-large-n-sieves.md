@@ -4,7 +4,7 @@ date: 2026-12-02
 slug: "n4-large-n-sieves"
 categories: [Number Theory]
 tags: [math, number-theory, du-sieve, min25, pollard-rho, miller-rabin, cipolla]
-description: "A linear sieve stops around 1e7. For prefix sums of multiplicative functions up to 1e10, Du's sieve picks a helper g and recurses on ⌊n/d⌋ through a convolution in O(n^{2/3}); Min_25 first sums over primes by simulating the sieve of Eratosthenes, then adds composites back by smallest prime factor, in O(n^{3/4}/log n). Miller-Rabin tests numbers up to 1e18 for primality and Pollard rho factors them; Cipolla takes square roots modulo a prime. All of these are used as black boxes: know the interface, the complexity and when to reach for them. Problems: Luogu P4213, P3768, P5325, P4718, P5491."
+description: "A linear sieve stops around 1e7. For prefix sums of multiplicative functions up to 1e10, Du's sieve picks a helper g and recurses on ⌊n/d⌋ through a convolution in O(n²ᐟ³); Min_25 first sums over primes by simulating the sieve of Eratosthenes, then adds composites back by smallest prime factor, in O(n³ᐟ⁴/log n). Miller-Rabin tests numbers up to 1e18 for primality and Pollard rho factors them; Cipolla takes square roots modulo a prime. All of these are used as black boxes: know the interface, the complexity and when to reach for them. Problems: Luogu P4213, P3768, P5325, P4718, P5491."
 weight: 21
 math: true
 toc: true

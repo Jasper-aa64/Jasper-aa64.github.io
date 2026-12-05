@@ -2,7 +2,7 @@
 title: "Number Theory #2-ex: Möbius Practice — LCM Sums, Divisor-Count, Omega Numbers"
 date: 2026-06-28T00:00:00+08:00
 slug: "number-theory-2-ex-mobius-practice"
-description: "Worked examples applying Möbius techniques: SPOJ LCMSUM, Crash's Digital Table (two-layer blocking, O(n^3/4)), HDU 4944 FSF's Game (offline difference), SDOI2015 divisor-count sum, and CF 2176F Omega Numbers."
+description: "Worked examples applying Möbius techniques: SPOJ LCMSUM, Crash's Digital Table (two-layer blocking, O(n³ᐟ⁴)), HDU 4944 FSF's Game (offline difference), SDOI2015 divisor-count sum, and CF 2176F Omega Numbers."
 summary: "Practice problems for Möbius inversion: LCMSUM, two-variable lcm sum (O(n^3/4)), FSF's game with offline difference, divisor-count sum d(ij), Omega Numbers with Dirichlet suffix sum."
 categories: [Number Theory]
 tags: [math, number-theory, mobius-inversion, lcm, divisor-count, competitive-programming]

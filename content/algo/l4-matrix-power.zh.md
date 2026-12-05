@@ -4,7 +4,7 @@ date: 2026-12-02
 slug: "l4-matrix-power"
 categories: [Matrix]
 tags: [math, matrix, fast-power, linear-recurrence, semiring, segment-tree, kitamasa]
-description: "状态向量每一步都乘同一个矩阵，走 n 步就是乘 M^n，快速幂 O(k³ log n)。四件事：线性递推怎么写成矩阵（齐次、带常数、带多项式、几个数列互相依赖）；把加乘换成 (OR, AND)、(min, +)、(max, +)，快速幂照样成立；区间加变成右乘同一个矩阵，矩阵当线段树的懒标记；阶数 k 大时用 Kitamasa 降到 O(k² log n)。例题：CF 1117D、牛客 17890 方格填色、洛谷 P2886、CF 719E、洛谷 P6327。"
+description: "状态向量每一步都乘同一个矩阵，走 n 步就是乘 Mⁿ，快速幂 O(k³ log n)。四件事：线性递推怎么写成矩阵（齐次、带常数、带多项式、几个数列互相依赖）；把加乘换成 (OR, AND)、(min, +)、(max, +)，快速幂照样成立；区间加变成右乘同一个矩阵，矩阵当线段树的懒标记；阶数 k 大时用 Kitamasa 降到 O(k² log n)。例题：CF 1117D、牛客 17890 方格填色、洛谷 P2886、CF 719E、洛谷 P6327。"
 weight: 17
 math: true
 toc: true

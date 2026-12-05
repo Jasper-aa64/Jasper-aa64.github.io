@@ -4,7 +4,7 @@ date: 2026-12-02
 slug: "l4-matrix-power"
 categories: [Matrix]
 tags: [math, matrix, fast-power, linear-recurrence, semiring, segment-tree, kitamasa]
-description: "If a state vector is multiplied by the same matrix at every step, n steps are a multiplication by M^n, and fast power does it in O(k³ log n). Four things: writing linear recurrences as matrices (homogeneous, with a constant, with a polynomial, several mutually dependent sequences); swapping add and multiply for (OR, AND), (min, +) or (max, +), which keeps fast power valid; turning a range add into a right multiplication by one matrix, so matrices become lazy tags in a segment tree; and Kitamasa, which brings large orders k down to O(k² log n). Problems: CF 1117D, Nowcoder 17890, Luogu P2886, CF 719E, Luogu P6327."
+description: "If a state vector is multiplied by the same matrix at every step, n steps are a multiplication by Mⁿ, and fast power does it in O(k³ log n). Four things: writing linear recurrences as matrices (homogeneous, with a constant, with a polynomial, several mutually dependent sequences); swapping add and multiply for (OR, AND), (min, +) or (max, +), which keeps fast power valid; turning a range add into a right multiplication by one matrix, so matrices become lazy tags in a segment tree; and Kitamasa, which brings large orders k down to O(k² log n). Problems: CF 1117D, Nowcoder 17890, Luogu P2886, CF 719E, Luogu P6327."
 weight: 17
 math: true
 toc: true

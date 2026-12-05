@@ -2072,7 +2072,12 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   .post-frame { width: calc(100% - 24px); padding-left: 0; }
   .prose { font-size: 15.5px; line-height: 1.72; }
   :lang(zh) .prose { font-size: 15px; line-height: 1.78; letter-spacing: 0; }
-  .prose ul, .prose ol { padding-left: 1.25em; }
+  /* First-level lists: just room for the marker, so the text is not pushed right; nested lists indent a little. */
+  .prose ul { padding-left: .95em; }
+  .prose ol { padding-left: 1.35em; }
+  .prose li ul, .prose li ol { padding-left: 1.05em; }
+  .post-head__dek { font-size: 15px; line-height: 1.6; margin-top: 10px; }
+  .post-head__title { font-size: 1.85rem; }
   .prose h1 { font-size: 25px; }
   .prose h2 { font-size: 22px; }
   .prose h3 { font-size: 17px; }

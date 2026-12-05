@@ -403,7 +403,7 @@ toc: true
 
    - **枚举 $M$，按位置算贡献**：前 $n - 1$ 个数在 $[0, M]$ 里，和为 $S = m - M$。记 $\text{Cnt}(t, y)$ 为 $t$ 个 $[0, M]$ 里的数和为 $y$ 的方案数。位置 1 取 $x < M$ 时，其余 $n - 2$ 个数和为 $S - x$；位置 $i \ge 2$ 要求 $a_{i-1} = M$、$a_i = x$，其余 $n - 3$ 个数和为 $S - M - x$，这样的位置有 $n - 2$ 个，贡献相同：
 
-     $$\text{ans} = \sum_{M=0}^{m} \Big( G(n-2,\ S) + (n-2) \, G(n-3,\ S - M) \Big), \qquad G(t, L) = \sum_{x=0}^{M-1} (M - x) \, \text{Cnt}(t, L - x).$$
+     $$\begin{aligned} \text{ans} &= \sum_{M=0}^{m} \Big( G(n-2,\ S) + (n-2) \, G(n-3,\ S - M) \Big), \\ G(t, L) &= \sum_{x=0}^{M-1} (M - x) \, \text{Cnt}(t, L - x). \end{aligned}$$
 
    - **$\text{Cnt}$ 用 1.4 第 3 点的容斥**：记 $r = t - 1$，$\text{Cnt}(t, y) = \sum_j (-1)^j \binom{t}{j} \binom{y - j(M+1) + r}{r}$。代进 $G$ 是三层求和，直接算最坏 $O(m^2)$。
    - **交换求和，把 $j$ 提到外层**：两层都是有限和，可以交换。固定 $j$ 后令 $u = L - j(M+1) - x$，$x$ 从 0 到 $M - 1$ 时，$u$ 跑过一段连续整数 $[\alpha, \beta]$，$\beta = L - j(M+1)$，$\alpha = \max(0,\ \beta - M + 1)$，而 $M - x = u + c_j$，$c_j = M - L + j(M+1)$：
@@ -412,7 +412,7 @@ toc: true
 
    - **内层用朱世杰和吸收收掉**：下指标 $r$ 不变、上指标连续，按 1.3 第 2 点和第 4 点，
 
-     $$\sum_{u=\alpha}^{\beta} \binom{u+r}{r} = \binom{\beta+r+1}{r+1} - \binom{\alpha+r}{r+1}, \qquad \sum_{u=\alpha}^{\beta} u \binom{u+r}{r} = (r+1) \left( \binom{\beta+r+1}{r+2} - \binom{\alpha+r}{r+2} \right).$$
+     $$\begin{aligned} \sum_{u=\alpha}^{\beta} \binom{u+r}{r} &= \binom{\beta+r+1}{r+1} - \binom{\alpha+r}{r+1}, \\ \sum_{u=\alpha}^{\beta} u \binom{u+r}{r} &= (r+1) \left( \binom{\beta+r+1}{r+2} - \binom{\alpha+r}{r+2} \right). \end{aligned}$$
 
    - **$t = 0$ 单独算**：$\text{Cnt}(0, y) = [y = 0]$，上面的式子在 $r = -1$ 时不成立。这时只有 $x = L$ 一项，$0 \le L \le M - 1$ 时贡献 $M - L$。
      - **核对样例 2（$n = 3$、$m = 4$）**：$t = 1$ 时 $\text{Cnt}(1, y) = [0 \le y \le M]$。$M = 2$ 时位置 1 贡献 $2 + 1 = 3$，位置 2 贡献 $2$；$M = 3$ 时位置 1 贡献 $3 + 2 = 5$；$M = 4$ 时位置 1 贡献 4；$M = 0, 1$ 时都是 0。合计 $5 + 5 + 4 = 14$。

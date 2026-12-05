@@ -254,7 +254,7 @@ tocEnd: 4
   - **至少满足一个，也就是并集**：$|A_1 \cup \cdots \cup A_n| = \sum_{\varnothing \ne T \subseteq \{1, \dots, n\}} (-1)^{|T|+1} |\bigcap_{i \in T} A_i|$。
     - **符号形式**：$N\big(1 - (1-A_1)\cdots(1-A_n)\big) = N(1) - N\big((1-A_1)\cdots(1-A_n)\big)$，展开得 $\sum_{i=1}^{n} (-1)^{i+1} \sum_{1 \le j_1 < \cdots < j_i \le n} N(A_{j_1} \cdots A_{j_i})$。
   - **先要求满足 $A_1, \dots, A_x$，其余一个都不满足**：$|(A_1 \cap \cdots \cap A_x) \setminus (A_{x+1} \cup \cdots \cup A_{x+n})| = \sum_{T \subseteq \{x+1, \dots, x+n\}} (-1)^{|T|} |A_1 \cap \cdots \cap A_x \cap \bigcap_{i \in T} A_i|$。
-    - **符号形式**：$N\big(A_1 \cdots A_x (1-A_{x+1}) \cdots (1-A_{x+n})\big) = \sum_{i=0}^{n} (-1)^i \sum_{x < j_1 < \cdots < j_i \le x+n} N(A_1 \cdots A_x A_{j_1} \cdots A_{j_i})$。
+    - **符号形式**：$N\big(A_1 \cdots A_x (1-A_{x+1}) \cdots (1-A_{x+n})\big)$，展开得 $\sum_{i=0}^{n} (-1)^i \sum_{x < j_1 < \cdots < j_i \le x+n} N(A_1 \cdots A_x A_{j_1} \cdots A_{j_i})$。
 - **什么时候用**：并集难数、交集好数。“一个坏的都没有”就是全部减去并集，例子见 2.3 的错排。
 
 #### 二项式反演：子集关系，只依赖大小
@@ -356,7 +356,7 @@ tocEnd: 4
      - **核对 $n = 5$、$k = 3$**：$i = 0, 1, 2$ 分别是 $1 \cdot 1$、$2 \cdot 2$、$1 \cdot 1$，和为 6，等于 $\binom42$。
    - **偶数长度 $2i + 2$，中间两个在位置 $k_1 < k_2$，要求 $a_{k_1} + a_{k_2} = 2x$**：中间两个是选出的数里第 $i + 1$、$i + 2$ 小的，所以 $k_1$ 和 $k_2$ 之间的位置一个都不能选，选了它就会排在两个中间值之间。剩下的和奇数长度一样：左边 $k_1 - 1$ 个里选 $i$ 个，右边 $n - k_2$ 个里选 $i$ 个，
 
-     $$\sum_i \binom{k_1-1}{i} \binom{n-k_2}{i} = \sum_i \binom{k_1-1}{i} \binom{n-k_2}{n-k_2-i} = \binom{n-1+k_1-k_2}{n-k_2} = \binom{n-1+k_1-k_2}{k_1-1}.$$
+     $$\begin{aligned} \sum_i \binom{k_1-1}{i} \binom{n-k_2}{i} &= \sum_i \binom{k_1-1}{i} \binom{n-k_2}{n-k_2-i} \\ &= \binom{n-1+k_1-k_2}{n-k_2} = \binom{n-1+k_1-k_2}{k_1-1}. \end{aligned}$$
 
      第一步同样把右边的“选 $i$ 个”换成“不选 $n - k_2 - i$ 个”。第二步是范德蒙德卷积，$A = k_1 - 1$、$B = n - k_2$，$A + B = n - 1 + k_1 - k_2$，就是去掉 $k_1$、$k_2$ 和两者之间的 $k_2 - k_1 - 1$ 个之后剩下的位置数。第三步用 $\binom{A+B}{B} = \binom{A+B}{A}$。
    - **逐对枚举会超时**：$x = 3$、一半是 2 一半是 4 时，合法的 $(k_1, k_2)$ 有 $n^2 / 4$ 对。
