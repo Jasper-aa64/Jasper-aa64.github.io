@@ -19,7 +19,7 @@ math: true
 
 ## 1. 全景：三块各做什么，怎么连起来 {#map}
 
-<svg viewBox="0 0 760 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="中低频量化系统的三块。投研侧：历史数据存在文件或列存数据库里，因子计算用和实盘同一份 C++ 代码，回测和批量回算按交易日切任务分到多台机器，研究员看结果定因子和策略。交易侧：交易所的行情经券商或数据商的 SDK 推给行情程序，策略引擎算因子、按 bar 截面打分，经风控和订单管理交给券商柜台报到交易所，回报原路回来。交易后台：交易员在前端配置策略、看持仓，后台服务存配置、和策略引擎互发消息，数据存进数据库。行情程序把实盘行情录下来，成为投研的历史数据。" style="display:block;width:760px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 760 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="中低频量化系统的三块。投研侧：历史数据存在文件或列存数据库里，因子计算用和实盘同一份 C++ 代码，回测和批量回算按交易日切任务分到多台机器，研究员看结果定因子和策略。交易侧：交易所的行情经券商或数据商的 SDK 推给行情程序，策略引擎算因子、按 bar 截面打分，经风控和订单管理交给券商柜台报到交易所，回报原路回来。交易后台：交易员在前端配置策略、看持仓，后台服务存配置、和策略引擎互发消息，数据存进数据库。行情程序把实盘行情录下来，成为投研的历史数据。框里标了开源框架 WonderTrader 对应的模块：历史数据 WtDataStorage，回测 WtBtCore，行情程序 ParserAdapter，策略引擎 WtSelEngine 和 WtCtaEngine，风控和订单管理 WtExecMgr 和 TraderAdapter，柜台接口 TraderXTP 等。" style="display:block;width:760px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
     .mf1bg  { fill: #fbfaf7; }
     .mf1pn  { fill: none; stroke: #b9b2a2; stroke-width: 1.2; stroke-dasharray: 6 4; }
@@ -29,6 +29,7 @@ math: true
     .mf1hd  { fill: #1c1b18; font-size: 14px; font-weight: 700; }
     .mf1ink { fill: #1c1b18; font-size: 13px; font-weight: 700; }
     .mf1sm  { fill: #6b6558; font-size: 11.5px; }
+    .mf1wt  { fill: #2f62a3; font-size: 11px; font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; }
     .mf1ln  { stroke: #4a463d; stroke-width: 1.5; fill: none; }
     .mf1rt  { stroke: #c0392b; stroke-width: 1.4; fill: none; stroke-dasharray: 5 3; }
     .mf1x   { stroke: #8c7a52; stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; }
@@ -42,6 +43,7 @@ math: true
       :root:is([data-theme="dark"], [data-theme="black"]) .mf1b { fill: #2a2721; stroke: #8c7f64; }
       :root:is([data-theme="dark"], [data-theme="black"]) .mf1hd, :root:is([data-theme="dark"], [data-theme="black"]) .mf1ink { fill: #e9e7ef; }
       :root:is([data-theme="dark"], [data-theme="black"]) .mf1sm { fill: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .mf1wt { fill: #8ab8ff; }
       :root:is([data-theme="dark"], [data-theme="black"]) .mf1ln { stroke: #c3bfcc; }
       :root:is([data-theme="dark"], [data-theme="black"]) .mf1ah { fill: #c3bfcc; }
       :root:is([data-theme="dark"], [data-theme="black"]) .mf1rt { stroke: #ff7b72; }
@@ -63,63 +65,69 @@ math: true
   <rect class="mf1pn" x="516" y="12" width="230" height="396" rx="10"/>
   <text class="mf1hd" x="631" y="34" text-anchor="middle">交易后台</text>
 
-  <rect class="mf1r" x="30" y="58" width="200" height="50" rx="6"/>
-  <text class="mf1ink" x="130" y="79" text-anchor="middle">历史数据</text>
-  <text class="mf1sm" x="130" y="98" text-anchor="middle">文件或列存数据库</text>
-  <rect class="mf1r" x="30" y="144" width="200" height="50" rx="6"/>
-  <text class="mf1ink" x="130" y="165" text-anchor="middle">因子计算</text>
-  <text class="mf1sm" x="130" y="184" text-anchor="middle">和实盘同一份 C++</text>
-  <rect class="mf1r" x="30" y="230" width="200" height="50" rx="6"/>
-  <text class="mf1ink" x="130" y="251" text-anchor="middle">回测、批量回算</text>
-  <text class="mf1sm" x="130" y="270" text-anchor="middle">按交易日切，分到多台机器</text>
-  <rect class="mf1r" x="30" y="316" width="200" height="50" rx="6"/>
-  <text class="mf1ink" x="130" y="337" text-anchor="middle">研究员</text>
-  <text class="mf1sm" x="130" y="356" text-anchor="middle">看结果，定因子和策略</text>
-  <path class="mf1ln" d="M130 108 L130 142" marker-end="url(#mf1mh)"/>
-  <path class="mf1ln" d="M130 194 L130 228" marker-end="url(#mf1mh)"/>
-  <path class="mf1ln" d="M130 280 L130 314" marker-end="url(#mf1mh)"/>
+  <rect class="mf1r" x="30" y="52" width="200" height="64" rx="6"/>
+  <text class="mf1ink" x="130" y="73" text-anchor="middle">历史数据</text>
+  <text class="mf1sm" x="130" y="92" text-anchor="middle">文件或列存数据库</text>
+  <text class="mf1wt" x="130" y="109" text-anchor="middle">WtDataStorage</text>
+  <rect class="mf1r" x="30" y="144" width="200" height="64" rx="6"/>
+  <text class="mf1ink" x="130" y="170" text-anchor="middle">因子计算</text>
+  <text class="mf1sm" x="130" y="189" text-anchor="middle">和实盘同一份 C++</text>
+  <rect class="mf1r" x="30" y="236" width="200" height="64" rx="6"/>
+  <text class="mf1ink" x="130" y="257" text-anchor="middle">回测、批量回算</text>
+  <text class="mf1sm" x="130" y="276" text-anchor="middle">按交易日切，分到多台机器</text>
+  <text class="mf1wt" x="130" y="293" text-anchor="middle">WtBtCore（单机回测）</text>
+  <rect class="mf1r" x="30" y="328" width="200" height="64" rx="6"/>
+  <text class="mf1ink" x="130" y="354" text-anchor="middle">研究员</text>
+  <text class="mf1sm" x="130" y="373" text-anchor="middle">看结果，定因子和策略</text>
+  <path class="mf1ln" d="M130 116 L130 142" marker-end="url(#mf1mh)"/>
+  <path class="mf1ln" d="M130 208 L130 234" marker-end="url(#mf1mh)"/>
+  <path class="mf1ln" d="M130 300 L130 326" marker-end="url(#mf1mh)"/>
 
-  <rect class="mf1t" x="284" y="58" width="196" height="40" rx="6"/>
-  <text class="mf1ink" x="382" y="83" text-anchor="middle">券商或数据商的 SDK</text>
-  <rect class="mf1t" x="284" y="114" width="196" height="40" rx="6"/>
-  <text class="mf1ink" x="382" y="139" text-anchor="middle">行情程序</text>
-  <rect class="mf1t" x="284" y="170" width="196" height="54" rx="6"/>
-  <text class="mf1ink" x="382" y="192" text-anchor="middle">策略引擎</text>
-  <text class="mf1sm" x="382" y="212" text-anchor="middle">算因子，按 bar 截面打分</text>
-  <rect class="mf1t" x="284" y="240" width="196" height="40" rx="6"/>
-  <text class="mf1ink" x="382" y="265" text-anchor="middle">风控、订单管理</text>
-  <rect class="mf1t" x="284" y="296" width="196" height="40" rx="6"/>
-  <text class="mf1ink" x="382" y="321" text-anchor="middle">券商柜台</text>
-  <rect class="mf1t" x="284" y="352" width="196" height="40" rx="6"/>
+  <rect class="mf1t" x="284" y="52" width="196" height="44" rx="6"/>
+  <text class="mf1ink" x="382" y="79" text-anchor="middle">券商或数据商的 SDK</text>
+  <rect class="mf1t" x="284" y="108" width="196" height="44" rx="6"/>
+  <text class="mf1ink" x="382" y="126" text-anchor="middle">行情程序</text>
+  <text class="mf1wt" x="382" y="144" text-anchor="middle">Parser、ParserAdapter</text>
+  <rect class="mf1t" x="284" y="164" width="196" height="62" rx="6"/>
+  <text class="mf1ink" x="382" y="183" text-anchor="middle">策略引擎</text>
+  <text class="mf1sm" x="382" y="201" text-anchor="middle">算因子，按 bar 截面打分</text>
+  <text class="mf1wt" x="382" y="218" text-anchor="middle">WtSelEngine、WtCtaEngine</text>
+  <rect class="mf1t" x="284" y="238" width="196" height="44" rx="6"/>
+  <text class="mf1ink" x="382" y="256" text-anchor="middle">风控、订单管理</text>
+  <text class="mf1wt" x="382" y="274" text-anchor="middle">WtExecMgr、TraderAdapter</text>
+  <rect class="mf1t" x="284" y="294" width="196" height="44" rx="6"/>
+  <text class="mf1ink" x="382" y="312" text-anchor="middle">券商柜台</text>
+  <text class="mf1wt" x="382" y="330" text-anchor="middle">接口：TraderXTP 等</text>
+  <rect class="mf1t" x="284" y="350" width="196" height="44" rx="6"/>
   <text class="mf1ink" x="382" y="377" text-anchor="middle">交易所</text>
-  <path class="mf1ln" d="M284 372 L274 372 L274 78 L282 78" marker-end="url(#mf1mh)"/>
-  <path class="mf1ln" d="M382 98 L382 112" marker-end="url(#mf1mh)"/>
-  <path class="mf1ln" d="M382 154 L382 168" marker-end="url(#mf1mh)"/>
-  <path class="mf1ln" d="M382 224 L382 238" marker-end="url(#mf1mh)"/>
-  <path class="mf1ln" d="M382 280 L382 294" marker-end="url(#mf1mh)"/>
-  <path class="mf1ln" d="M382 336 L382 350" marker-end="url(#mf1mh)"/>
+  <path class="mf1ln" d="M284 372 L274 372 L274 74 L282 74" marker-end="url(#mf1mh)"/>
+  <path class="mf1ln" d="M382 96 L382 106" marker-end="url(#mf1mh)"/>
+  <path class="mf1ln" d="M382 152 L382 162" marker-end="url(#mf1mh)"/>
+  <path class="mf1ln" d="M382 226 L382 236" marker-end="url(#mf1mh)"/>
+  <path class="mf1ln" d="M382 282 L382 292" marker-end="url(#mf1mh)"/>
+  <path class="mf1ln" d="M382 338 L382 348" marker-end="url(#mf1mh)"/>
   <path class="mf1rt" d="M480 372 L492 372 L492 260 L482 260" marker-end="url(#mf1mr)"/>
 
-  <rect class="mf1b" x="532" y="58" width="198" height="50" rx="6"/>
-  <text class="mf1ink" x="631" y="79" text-anchor="middle">前端</text>
-  <text class="mf1sm" x="631" y="98" text-anchor="middle">交易员配置策略、看持仓</text>
+  <rect class="mf1b" x="532" y="52" width="198" height="50" rx="6"/>
+  <text class="mf1ink" x="631" y="73" text-anchor="middle">前端</text>
+  <text class="mf1sm" x="631" y="92" text-anchor="middle">交易员配置策略、看持仓</text>
   <rect class="mf1b" x="532" y="170" width="198" height="54" rx="6"/>
   <text class="mf1ink" x="631" y="192" text-anchor="middle">后台服务</text>
   <text class="mf1sm" x="631" y="212" text-anchor="middle">存配置，和策略引擎互发消息</text>
   <rect class="mf1b" x="532" y="296" width="198" height="50" rx="6"/>
   <text class="mf1ink" x="631" y="317" text-anchor="middle">数据库</text>
   <text class="mf1sm" x="631" y="336" text-anchor="middle">配置、交易记录</text>
-  <path class="mf1ln" d="M622 108 L622 168" marker-end="url(#mf1mh)"/>
-  <path class="mf1ln" d="M640 170 L640 110" marker-end="url(#mf1mh)"/>
+  <path class="mf1ln" d="M622 102 L622 168" marker-end="url(#mf1mh)"/>
+  <path class="mf1ln" d="M640 170 L640 104" marker-end="url(#mf1mh)"/>
   <path class="mf1ln" d="M631 224 L631 294" marker-end="url(#mf1mh)"/>
 
-  <path class="mf1x" d="M284 134 L256 134 L256 83 L232 83" marker-end="url(#mf1mx)"/>
-  <path class="mf1x" d="M230 169 L256 169 L256 190 L282 190" marker-end="url(#mf1mx)"/>
+  <path class="mf1x" d="M284 130 L256 130 L256 84 L232 84" marker-end="url(#mf1mx)"/>
+  <path class="mf1x" d="M230 176 L256 176 L256 195 L282 195" marker-end="url(#mf1mx)"/>
   <path class="mf1x" d="M532 190 L482 190" marker-end="url(#mf1mx)"/>
-  <path class="mf1x" d="M480 206 L530 206" marker-end="url(#mf1mx)"/>
+  <path class="mf1x" d="M480 210 L530 210" marker-end="url(#mf1mx)"/>
 </svg>
 
-黑线是数据和报单的主路，红色虚线是回报回来，棕色虚线是三块之间的连线。三块之间只有三条线：
+黑线是数据和报单的主路，红色虚线是回报回来，棕色虚线是三块之间的连线。框里最下面一行是开源框架 WonderTrader 对应的模块，对照和差别见 [3.8](#wondertrader)。三块之间只有三条线：
 
 - **行情程序把实盘行情录下来，成为投研的历史数据。** 研究和回测用的就是这份录像。
 - **研究定下来的因子写成一份 C++，投研和实盘都调它。** 这样回测里算出的值和实盘一样（[因子生产](/zh/ref/factor-production/#lifecycle)）。
@@ -215,6 +223,27 @@ math: true
 | 推送到交易员屏幕 | 几十 ms |
 
 整条链在毫秒级，一次几十纳秒的跨核交接放进去看不出来。这类系统值得花力气的是：开盘蜂拥时不积压、数据错了能发现、出事能止损和恢复（第 5 节）。只有整条链只有几微秒的高频系统才抠纳秒（[高频架构第 2 节](/zh/ref/hft-architecture/#numbers)）。
+
+### 3.8 开源框架 WonderTrader 里各框对应的模块 {#wondertrader}
+
+[WonderTrader](https://github.com/wondertrader/wondertrader) 是国内的 C++ 量化框架，MIT 许可，GitHub 上 6000 多 star。中低频用它的 CTA 引擎和 SEL 引擎，高频那两个引擎见[高频页 1.4](/zh/ref/hft-architecture/#wondertrader)。
+
+| 图里的框 | WonderTrader 的模块 | 做什么 |
+| --- | --- | --- |
+| 历史数据 | `WtDataStorage` | 行情落盘（`WtDataWriter`），实盘和回测读历史数据（`WtDataReader`、`WtBtDtReader`） |
+| 回测 | `WtBtCore` | 回放历史数据，策略代码和实盘同一份；多台机器分任务框架里没有 |
+| 行情程序 | `WtDtCore` 进程，或策略进程里直接挂 Parser | `WtDtCore` 单独一个进程，用 Parser 收厂商 SDK 的行情，落盘，再经共享内存或 UDP 转给策略进程 |
+| 策略引擎 | `WtSelEngine`、`WtCtaEngine` | SEL 引擎按配好的时间点调度，适合多只股票的截面选股；CTA 引擎按 K 线驱动，适合单个品种的时序策略 |
+| 风控、订单管理 | `WtExecMgr` 和执行单元，`TraderAdapter`，`WtSimpRiskMon` | 见下面第 1、2 条 |
+| 券商柜台 | 每个柜台一个 Trader（`TraderXTP`、`TraderHuaX`、`TraderOES`、`TraderCTP` 等） | 接柜台的 SDK |
+| 交易后台 | 主仓库里没有 | 配套的 Python 包 wtpy 有一个网页监控服务 `WtMonSvr`；引擎经 `EventNotifier` 把成交、日志这类事件发出去 |
+
+和本页的差别：
+
+1. **策略只给目标仓位，报单由执行层出。** CTA、SEL 策略说“这只股票要持有多少”，`WtExecMgr` 把和现有持仓的差交给执行单元，执行单元（`WtExeFact` 里的 TWAP、VWAP、MinImpact 等）再拆成一笔笔报单。所以 3.1 节第 4 步说的拆单，在它那里属于执行层，不算策略。
+2. **风控分两层：**
+   - 组合层：`WtSimpRiskMon` 盯回撤，调一个仓位缩放系数，引擎提交目标仓位时乘上它。日内回撤超限，仓位按配置的比例降；多日回撤超限，仓位降到 0；
+   - 下单前：`TraderAdapter` 查每个合约下单、撤单的次数，超了就禁止再交易这个合约；按 `ActionPolicyMgr` 的规则限当日开仓量；单笔太大就拆成几笔。资金检查没有找到。
 
 ## 4. 交易后台：交易员看到和操作的那一层 {#backend}
 

@@ -16,17 +16,19 @@ toc: true
 
 ## 1. 交易侧：一条行情到一笔报单 {#map}
 
-<svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="高频交易系统架构：交易所的组播行情经网卡进热线程，热线程里依次是行情接收、订单簿、策略、事前风控、订单管理、下单网关，报单经网卡发回交易所；回报从交易所回到下单网关，交给订单管理，再更新策略用的持仓；热线程把行情写进广播环，落盘、日志、监控在别的线程或进程里读。" style="display:block;width:760px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 760 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="高频交易系统架构：交易所的组播行情经网卡进热线程，热线程里依次是行情接收、订单簿、策略、事前风控、订单管理、下单网关，报单经网卡发回交易所；回报从交易所回到下单网关，交给订单管理，再更新策略用的持仓；热线程把行情写进广播环，落盘、日志、监控在别的线程或进程里读。每个框下面标了开源框架 WonderTrader 里对应的模块：行情接收是 ParserAdapter，订单簿 WonderTrader 没有，策略是 WtUftEngine，事前风控和订单管理都在 TraderAdapter，下单网关是 TraderXTP 这类柜台接口，旁路是 EventNotifier 和单独的 WtDtCore 进程。" style="display:block;width:760px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
     .hf1bg  { fill: #fbfaf7; }
     .hf1ex  { fill: #eef1f4; stroke: #b9c2cc; stroke-width: 1.3; }
     .hf1nic { fill: #f3efe6; stroke: #b8ab8c; stroke-width: 1.3; }
     .hf1hot { fill: none; stroke: #6f8f3f; stroke-width: 1.5; stroke-dasharray: 6 4; }
     .hf1box { fill: #dcecc6; stroke: #6f8f3f; stroke-width: 1.5; }
+    .hf1no  { fill: #fbfaf7; stroke: #6f8f3f; stroke-width: 1.5; stroke-dasharray: 4 3; }
     .hf1sd  { fill: none; stroke: #8c7a52; stroke-width: 1.3; stroke-dasharray: 5 4; }
     .hf1hd  { fill: #1c1b18; font-size: 13.5px; font-weight: 700; }
     .hf1ink { fill: #1c1b18; font-size: 13px; font-weight: 700; }
     .hf1sm  { fill: #6b6558; font-size: 11.5px; }
+    .hf1wt  { fill: #2f62a3; font-size: 11px; font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; }
     .hf1ln  { stroke: #4a463d; stroke-width: 1.5; fill: none; }
     .hf1rt  { stroke: #c0392b; stroke-width: 1.4; fill: none; stroke-dasharray: 5 3; }
     .hf1sl  { stroke: #8c7a52; stroke-width: 1.3; fill: none; stroke-dasharray: 5 4; }
@@ -38,9 +40,11 @@ toc: true
       :root:is([data-theme="dark"], [data-theme="black"]) .hf1nic { fill: #2a2721; stroke: #6b6250; }
       :root:is([data-theme="dark"], [data-theme="black"]) .hf1hot { stroke: #8fb257; }
       :root:is([data-theme="dark"], [data-theme="black"]) .hf1box { fill: #33421f; stroke: #8fb257; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .hf1no { fill: #17161b; stroke: #8fb257; }
       :root:is([data-theme="dark"], [data-theme="black"]) .hf1sd { stroke: #b8ab8c; }
       :root:is([data-theme="dark"], [data-theme="black"]) .hf1hd, :root:is([data-theme="dark"], [data-theme="black"]) .hf1ink { fill: #e9e7ef; }
       :root:is([data-theme="dark"], [data-theme="black"]) .hf1sm { fill: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .hf1wt { fill: #8ab8ff; }
       :root:is([data-theme="dark"], [data-theme="black"]) .hf1ln { stroke: #c3bfcc; }
       :root:is([data-theme="dark"], [data-theme="black"]) .hf1ah { fill: #c3bfcc; }
       :root:is([data-theme="dark"], [data-theme="black"]) .hf1rt { stroke: #ff7b72; }
@@ -53,61 +57,69 @@ toc: true
     <marker id="hf1mr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="hf1ar"/></marker>
     <marker id="hf1ms" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="hf1as"/></marker>
   </defs>
-  <rect class="hf1bg" x="0" y="0" width="760" height="330" rx="10"/>
+  <rect class="hf1bg" x="0" y="0" width="760" height="340" rx="10"/>
 
-  <rect class="hf1ex" x="16" y="80" width="86" height="196" rx="6"/>
-  <text class="hf1ink" x="59" y="172" text-anchor="middle">交易所</text>
-  <text class="hf1sm" x="59" y="192" text-anchor="middle">撮合</text>
+  <rect class="hf1ex" x="16" y="80" width="86" height="210" rx="6"/>
+  <text class="hf1ink" x="59" y="178" text-anchor="middle">交易所</text>
+  <text class="hf1sm" x="59" y="198" text-anchor="middle">撮合</text>
 
-  <rect class="hf1nic" x="122" y="62" width="22" height="232" rx="4"/>
+  <rect class="hf1nic" x="122" y="62" width="22" height="246" rx="4"/>
   <text class="hf1sm" x="133" y="54" text-anchor="middle">网卡</text>
 
-  <rect class="hf1hot" x="160" y="34" width="444" height="280" rx="10"/>
+  <rect class="hf1hot" x="160" y="34" width="444" height="290" rx="10"/>
   <text class="hf1hd" x="174" y="58">热线程：绑一个隔离核，忙等轮询</text>
 
-  <rect class="hf1box" x="176" y="80" width="120" height="56" rx="6"/>
-  <text class="hf1ink" x="236" y="104" text-anchor="middle">行情接收</text>
-  <text class="hf1sm" x="236" y="124" text-anchor="middle">解码、查缺口</text>
-  <rect class="hf1box" x="326" y="80" width="120" height="56" rx="6"/>
-  <text class="hf1ink" x="386" y="104" text-anchor="middle">订单簿</text>
-  <text class="hf1sm" x="386" y="124" text-anchor="middle">逐笔改盘口</text>
-  <rect class="hf1box" x="476" y="80" width="120" height="56" rx="6"/>
-  <text class="hf1ink" x="536" y="104" text-anchor="middle">策略</text>
-  <text class="hf1sm" x="536" y="124" text-anchor="middle">算信号</text>
+  <rect class="hf1box" x="176" y="80" width="120" height="70" rx="6"/>
+  <text class="hf1ink" x="236" y="102" text-anchor="middle">行情接收</text>
+  <text class="hf1sm" x="236" y="121" text-anchor="middle">解码、查缺口</text>
+  <text class="hf1wt" x="236" y="140" text-anchor="middle">ParserAdapter</text>
+  <rect class="hf1no" x="326" y="80" width="120" height="70" rx="6"/>
+  <text class="hf1ink" x="386" y="102" text-anchor="middle">订单簿</text>
+  <text class="hf1sm" x="386" y="121" text-anchor="middle">逐笔改盘口</text>
+  <text class="hf1wt" x="386" y="140" text-anchor="middle">WonderTrader 无</text>
+  <rect class="hf1box" x="476" y="80" width="120" height="70" rx="6"/>
+  <text class="hf1ink" x="536" y="102" text-anchor="middle">策略</text>
+  <text class="hf1sm" x="536" y="121" text-anchor="middle">算信号</text>
+  <text class="hf1wt" x="536" y="140" text-anchor="middle">WtUftEngine</text>
 
-  <rect class="hf1box" x="476" y="220" width="120" height="56" rx="6"/>
-  <text class="hf1ink" x="536" y="244" text-anchor="middle">事前风控</text>
-  <text class="hf1sm" x="536" y="264" text-anchor="middle">查限额</text>
-  <rect class="hf1box" x="326" y="220" width="120" height="56" rx="6"/>
-  <text class="hf1ink" x="386" y="244" text-anchor="middle">订单管理</text>
-  <text class="hf1sm" x="386" y="264" text-anchor="middle">在途单、状态</text>
-  <rect class="hf1box" x="176" y="220" width="120" height="56" rx="6"/>
-  <text class="hf1ink" x="236" y="244" text-anchor="middle">下单网关</text>
-  <text class="hf1sm" x="236" y="264" text-anchor="middle">编码、发出</text>
+  <rect class="hf1box" x="476" y="230" width="120" height="70" rx="6"/>
+  <text class="hf1ink" x="536" y="252" text-anchor="middle">事前风控</text>
+  <text class="hf1sm" x="536" y="271" text-anchor="middle">查限额</text>
+  <text class="hf1wt" x="536" y="290" text-anchor="middle">TraderAdapter</text>
+  <rect class="hf1box" x="326" y="230" width="120" height="70" rx="6"/>
+  <text class="hf1ink" x="386" y="252" text-anchor="middle">订单管理</text>
+  <text class="hf1sm" x="386" y="271" text-anchor="middle">在途单、状态</text>
+  <text class="hf1wt" x="386" y="290" text-anchor="middle">TraderAdapter</text>
+  <rect class="hf1box" x="176" y="230" width="120" height="70" rx="6"/>
+  <text class="hf1ink" x="236" y="252" text-anchor="middle">下单网关</text>
+  <text class="hf1sm" x="236" y="271" text-anchor="middle">编码、发出</text>
+  <text class="hf1wt" x="236" y="290" text-anchor="middle">TraderXTP 等</text>
 
-  <path class="hf1ln" d="M102 108 L174 108" marker-end="url(#hf1mh)"/>
-  <path class="hf1ln" d="M296 108 L324 108" marker-end="url(#hf1mh)"/>
-  <path class="hf1ln" d="M446 108 L474 108" marker-end="url(#hf1mh)"/>
-  <path class="hf1ln" d="M556 136 L556 218" marker-end="url(#hf1mh)"/>
-  <path class="hf1ln" d="M476 240 L448 240" marker-end="url(#hf1mh)"/>
-  <path class="hf1ln" d="M326 240 L298 240" marker-end="url(#hf1mh)"/>
-  <path class="hf1ln" d="M176 240 L104 240" marker-end="url(#hf1mh)"/>
+  <path class="hf1ln" d="M102 112 L174 112" marker-end="url(#hf1mh)"/>
+  <path class="hf1ln" d="M296 112 L324 112" marker-end="url(#hf1mh)"/>
+  <path class="hf1ln" d="M446 112 L474 112" marker-end="url(#hf1mh)"/>
+  <path class="hf1ln" d="M556 150 L556 228" marker-end="url(#hf1mh)"/>
+  <path class="hf1ln" d="M476 250 L448 250" marker-end="url(#hf1mh)"/>
+  <path class="hf1ln" d="M326 250 L298 250" marker-end="url(#hf1mh)"/>
+  <path class="hf1ln" d="M176 250 L104 250" marker-end="url(#hf1mh)"/>
 
-  <path class="hf1rt" d="M102 262 L174 262" marker-end="url(#hf1mr)"/>
-  <path class="hf1rt" d="M296 262 L324 262" marker-end="url(#hf1mr)"/>
-  <path class="hf1rt" d="M420 220 L510 138" marker-end="url(#hf1mr)"/>
+  <path class="hf1rt" d="M102 278 L174 278" marker-end="url(#hf1mr)"/>
+  <path class="hf1rt" d="M296 278 L324 278" marker-end="url(#hf1mr)"/>
+  <path class="hf1rt" d="M420 230 L510 152" marker-end="url(#hf1mr)"/>
 
-  <path class="hf1sl" d="M604 108 L626 108" marker-end="url(#hf1ms)"/>
-  <rect class="hf1sd" x="628" y="80" width="118" height="56" rx="6"/>
-  <text class="hf1ink" x="687" y="104" text-anchor="middle">广播环</text>
-  <text class="hf1sm" x="687" y="124" text-anchor="middle">写一条就走</text>
-  <path class="hf1sl" d="M687 136 L687 218" marker-end="url(#hf1ms)"/>
-  <rect class="hf1sd" x="628" y="220" width="118" height="56" rx="6"/>
-  <text class="hf1ink" x="687" y="244" text-anchor="middle">落盘、日志、监控</text>
-  <text class="hf1sm" x="687" y="264" text-anchor="middle">别的线程或进程</text>
+  <path class="hf1sl" d="M604 112 L626 112" marker-end="url(#hf1ms)"/>
+  <rect class="hf1sd" x="628" y="80" width="118" height="70" rx="6"/>
+  <text class="hf1ink" x="687" y="102" text-anchor="middle">广播环</text>
+  <text class="hf1sm" x="687" y="121" text-anchor="middle">写一条就走</text>
+  <text class="hf1wt" x="687" y="140" text-anchor="middle">EventNotifier</text>
+  <path class="hf1sl" d="M687 150 L687 228" marker-end="url(#hf1ms)"/>
+  <rect class="hf1sd" x="628" y="230" width="118" height="70" rx="6"/>
+  <text class="hf1ink" x="687" y="252" text-anchor="middle">落盘、日志、监控</text>
+  <text class="hf1sm" x="687" y="271" text-anchor="middle">别的线程或进程</text>
+  <text class="hf1wt" x="687" y="290" text-anchor="middle">WtDtCore 进程</text>
 </svg>
 
-绿色虚线框是一个热线程，里面六步按顺序调用，中间不过队列。黑线是行情到报单，红色虚线是回报回来，棕色虚线是旁路。
+绿色虚线框是一个热线程，里面六步按顺序调用，中间不过队列。黑线是行情到报单，红色虚线是回报回来，棕色虚线是旁路。每个框最下面一行是开源框架 WonderTrader 里对应的模块，订单簿它没有，所以画成空框；对照和差别见 [1.4](#wondertrader)。
 
 ### 1.1 一条行情的路：行情 → 报单 {#tick}
 
@@ -134,6 +146,37 @@ toc: true
 ### 1.3 旁路：慢了也不能拖住热路径 {#side}
 
 落盘、日志、监控都在旁路上：热线程只往广播环或队列里写一条就走，格式化、写盘、推送在别的线程或进程里做（[#4](/zh/posts/lock-free-queue-logger-micro-batching/)、[#5](/zh/posts/spmc-shared-memory-broadcast-ring/)）。不赶时间的读者隔一会读一批，别死循环盯着最新槽位，省得每条都把热线程要写的那一行抢走一次（[#5 1.6.3](/zh/posts/spmc-shared-memory-broadcast-ring/#163-读者该怎么等热路径盯着旁路攒着读)）。交易员的指令（启停、改参数、一键撤单）方向相反，经队列送进热线程，热线程在两条行情之间顺手读一下。
+
+### 1.4 开源框架 WonderTrader 里各框对应的模块 {#wondertrader}
+
+[WonderTrader](https://github.com/wondertrader/wondertrader) 是国内的 C++ 量化框架，MIT 许可，GitHub 上 6000 多 star。它有两个给高频用的引擎：
+
+- **HFT 引擎（`WtHftEngine`）**：兼顾给上层（比如 Python）提供接口，README 自报延迟 1–2 微秒；
+- **UFT 引擎（`WtUftEngine`）**：从核心库里剥出来，全用 C++，不给上层留接口，README 自报 175 纳秒。
+
+两个延迟数都是作者自己测的。下表按 UFT 那条路对照：
+
+| 图里的框 | WonderTrader 的模块 | 做什么 |
+| --- | --- | --- |
+| 行情接收 | 每个行情源一个 Parser（`ParserXTP`、`ParserHuaX`、`ParserOES` 等），外面包一层 `ParserAdapter` | Parser 接厂商 SDK 的回调，`ParserAdapter` 按快照、委托队列、逐笔委托、逐笔成交四种分别交给引擎 |
+| 订单簿 | 无 | 逐笔直接交给策略，盘口要策略自己建 |
+| 策略 | `WtUftEngine` 和策略上下文 `UftStraContext` | 引擎收到行情调策略的回调，策略直接调交易接口下单，中间不过队列 |
+| 事前风控 | `TraderAdapter` | 见下面第 3 条 |
+| 订单管理 | `TraderAdapter` | 记订单、成交、持仓、资金 |
+| 下单网关 | 每个柜台一个 Trader（`TraderXTP`、`TraderHuaX`、`TraderOES`、`TraderYD` 等） | 接柜台的 SDK，把报单交出去，回报回调回来 |
+| 广播环 | `EventNotifier` 经 `WtMsgQue` 发事件 | 成交、日志这类事件发给外部订阅，监控界面在配套的 Python 包 wtpy 里 |
+| 落盘 | `WtDtCore` 单独一个进程 | 用 Parser 收行情、经 `WtDataStorage` 落盘，再经共享内存（`ShmCaster`）或 UDP（`UDPCaster`）转给策略进程 |
+
+和本页通用架构的差别：
+
+1. **行情和报单都接在厂商 SDK 后面。** 1.1 节第 2、3 步（收包、解码、查缺口）在它那里由厂商的 SDK 做，框架只拿 SDK 回调出来的结构体。
+2. **没有订单簿。** 要完整盘口、排队位置，得自己拿逐笔建。
+3. **事前风控只有几项**，都在 `TraderAdapter` 里：
+   - 每个合约下单、撤单的总次数，和一段时间内的次数，超了就禁止再交易这个合约；
+   - 当日开仓量上限，按 `ActionPolicyMgr` 配的规则；
+   - 单笔太大就拆成几笔。
+   
+   自成交是收到成交回报以后才发现的，发现后禁掉这个合约，不是下单前拦。价格偏离、资金这类检查没有找到。UFT 版的 `TraderAdapter` 里，下单、撤单的次数检查被注释掉了。
 
 ## 2. 时间：tick-to-trade 拆成几段 {#numbers}
 
