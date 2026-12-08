@@ -635,7 +635,7 @@ r1 = y.load(); // ②       r2 = x.load(); // ④
 
 ---
 
-## 4. False Sharing: When Correctness Was Never the Question
+## 4. False Sharing: Separate Variables on One Cache Line, Bounced Between Cores {#false-sharing}
 
 This is where the two axes from the introduction split apart for good, so it's worth being explicit: **everything below can happen with code that is already 100% correct** — every read sees the right value, every `memory_order` is exactly right, there is no bug in the sense of Parts 1 and 2 at all. This is a pure performance problem, and no amount of atomics or fences fixes it.
 
