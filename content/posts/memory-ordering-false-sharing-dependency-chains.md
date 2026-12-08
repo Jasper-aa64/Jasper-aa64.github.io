@@ -13,8 +13,21 @@ homepage: false
 math: true
 ---
 
-- Thread A writes `data = 42` and then `ready = 1`. Thread B sees `ready == 1` and then reads `data`. Is it guaranteed to get 42?
-- Two threads each increment their own counter, with no shared variable. Why does the loop run several times slower when the two counters sit next to each other in one struct?
+Thread A writes the data and then sets a flag; thread B sees the flag and then reads the data. When B sees `ready == 1`, is it guaranteed to read 42?
+
+```cpp
+int data = 0;
+int ready = 0;
+
+// thread A
+data = 42;
+ready = 1;
+
+// thread B
+if (ready == 1) {
+    int r = data;   // is r always 42?
+}
+```
 
 <!--
 ╔══════════════════════════════════════════════════════════════════╗
@@ -77,14 +90,7 @@ math: true
    - **SC does not promise that a store is seen immediately**: two operations with no agreed order may come in either order, as long as the whole result fits on one timeline.
 
 2. **Only a result that no interleaving can explain is wrong**
-
-   ```text
-   // data and ready both start at 0
-   Thread A: data = 42; ready = 1;
-   Thread B: if (ready == 1) r = data;
-   ```
-
-   - **Under SC, seeing `ready == 1` guarantees reading 42**: in every interleaving `data = 42` comes before `ready = 1`, and B's load of `ready` comes before its load of `data`, so by the time B sees the new `ready`, `data` has long been written.
+   - **Under SC, the opening example always reads 42**: in every interleaving `data = 42` comes before `ready = 1`, and B's load of `ready` comes before its load of `data`, so by the time B sees the new `ready`, `data` has long been written.
    - **On a real machine `r == 0` can happen**: a new flag with old data, a result no interleaving produces. ARM hardware does this (1.2); x86 hardware does not, but the compiler may still swap the two stores or the two loads (2.4).
    - **Consequence**: the contract "once you see the flag, the data is ready" breaks, and B carries on with data that was never finished. Queues, double buffers and run-once initialisation all publish data through this contract.
    - **Another impossible result**: two threads each write their own flag and then read the other's, and both read 0; this one happens on x86 too (2.3).
@@ -178,7 +184,7 @@ math: true
    - **While the invalidation is still in the invalidate queue, the reader's state lags behind**: A has all its ACKs and is in M, yet B's copy is still marked S and still holds the old data. A load on B now reads that old copy.
 
 3. **Each load looks reasonable alone; together they fit on no timeline**
-   - **Walking through the example of 1.1 (ARM)**:
+   - **Walking through the opening example (ARM)**:
      - **The writer side reorders**: ARM's store buffer is not first-in-first-out, so `ready = 1` may reach the cache, and B, first.
      - **The reader side reorders**: the invalidation for `data` is still in B's invalidate queue, so B's load of `ready` gets the new value and its load of `data` gets the old copy in its own cache.
    - **The fix is to make it wait where it matters**: a release store waits until the stores before it are visible to other cores; loads after an acquire load cannot return anything older than it; seq_cst also waits for the store buffer to drain before loading (Part 3).
@@ -195,7 +201,7 @@ math: true
    - **Fix**: use `std::atomic`. The compiler can no longer hoist the load, so every iteration really loads; both buffers drain sooner or later, and the reader sees the store sooner or later.
 
 3. **Stores are seen in a different order from the one they were made in (ordering)**
-   - **The example is `data` and `ready` from 1.1**: B sees the new `ready` and the old `data`.
+   - **The example is the opening `data` and `ready`**: B sees the new `ready` and the old `data`.
    - **Each buffer breaks one kind of order**: the store buffer lets a later load pass an earlier store (StoreLoad); the invalidate queue lets a later load return something older than an earlier load (LoadLoad). x86 keeps loads in order, so only StoreLoad is left; ARM shows both, and reorders stores too (2.3).
    - **Fix**: make `ready` a release store and an acquire load; the `data` A wrote before the release is guaranteed visible to B after the acquire (3.3).
 
@@ -215,7 +221,7 @@ math: true
    - **Ordinary data need not be atomic**: two threads each `lock()`, modify a shared struct and `unlock()`; every field is a plain variable, and the result is still SC. A lock covers all three symptoms: locking and unlocking are themselves an acquire and a release.
 
 4. **release / acquire alone does not give SC**
-   - **It only guarantees that a matched pair sees each other's stores**: that is enough for `data` and `ready` in 1.1; but in the "each writes, then reads the other" example of 2.3, release stores and acquire loads still allow both to read 0. Forbidding store-then-load reordering takes `seq_cst` (3.5).
+   - **It only guarantees that a matched pair sees each other's stores**: that is enough for the opening `data` and `ready`; but in the "each writes, then reads the other" example of 2.3, release stores and acquire loads still allow both to read 0. Forbidding store-then-load reordering takes `seq_cst` (3.5).
 
 ---
 
