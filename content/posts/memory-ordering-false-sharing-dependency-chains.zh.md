@@ -385,6 +385,8 @@ x86 硬件保证读和读不乱序，所以在 x86 上，invalidate queue 造不
 
 > 图：A 的写进了自己的 store buffer，指令就退休了；B 收到作废请求，先放进 invalidate queue、马上回 ACK。B 在处理这条请求之前读 x，读到的还是旧值。两个缓冲存在的理由相同：别让流水线为一次跨核往返停下来。
 
+**x86 上没有这种“先回 ACK、以后再作废”的队列**：作废请求到了本核就处理，提前读过这一行、还没退休的 load 会被清掉重做，所以读和读不乱序（2.3）。上图读方的行为对应 ARM、POWER 这类弱内存序的机器。
+
 把这两个缓冲放回整块芯片上，一次写要走过的路径如下，按步骤点下去看。invalidate 请求经片上互连，只发给缓存里有这一行的核，谁有由 L3 旁的 snoop filter 记着；新值不会被推过去，读方要用时自己来取。最后一步，读方已经看到了新的 `ready`，读 `data` 却拿到旧值，这就是读和读的乱序。
 
 <iframe src="/maps/store-path.zh.html" title="写的路径：分步动画" loading="lazy" scrolling="no" style="display:block;width:min(100%,860px);height:806px;overflow:hidden;margin:2.2em auto 0;border:1px solid var(--rule);border-radius:12px;background:transparent"></iframe>
