@@ -13,9 +13,8 @@ homepage: false
 math: true
 ---
 
-Thread A writes `data = 42` and then `ready = 1`. Thread B sees `ready == 1` and then reads `data`. Is it guaranteed to get 42? Now a second, very different question: two threads each increment their *own* counter, with no shared variable and no bug anywhere — so why does the loop run ten times slower when the two counters sit next to each other in one struct?
-
-Both questions are answered by the same hardware — cores, 64-byte cache lines, the coherence protocol that keeps them consistent — and that's exactly why they get mixed up. "The cache line was invalidated and reloaded" appears in the explanation of both, for unrelated reasons. But they are different questions. The first is about **correctness**: is the value I read right? It has a yes-or-no answer, and the tool is the C++ memory model — `std::atomic`, `memory_order`, release/acquire. The second is about **performance**: assuming every value is already correct, how many cycles did it cost? It has no yes-or-no answer, only a number, and the tools are cache-line layout and instruction scheduling.
+- Thread A writes `data = 42` and then `ready = 1`. Thread B sees `ready == 1` and then reads `data`. Is it guaranteed to get 42?
+- Two threads each increment their own counter, with no shared variable. Why does the loop run several times slower when the two counters sit next to each other in one struct?
 
 <!--
 ╔══════════════════════════════════════════════════════════════════╗
@@ -64,10 +63,6 @@ Both questions are answered by the same hardware — cores, 64-byte cache lines,
 -->
 
 ![One cache line, two questions — a correctness stamp and a stopwatch pointed at the same 64-byte cache line](/images/memory-model-cache-line/two-axes.jpg)
-
-This post keeps the two on separate tracks. The first question is what people usually call "not thread-safe": Part 1 defines which results count as wrong, Part 2 is where reordering physically comes from, and Part 3 goes through the memory orders one by one, each buying back just enough order. Part 4 crosses to the performance axis with false sharing — the point where the two usually get confused, so the difference is spelled out there. Part 5 stays on performance but changes resource, from cache lines to the pipeline's dependency chains.
-
----
 
 ## 1. What Thread-Unsafety Really Is: Which Results Count as Wrong {#thread-safety}
 
