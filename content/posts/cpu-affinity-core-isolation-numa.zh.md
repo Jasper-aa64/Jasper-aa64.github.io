@@ -308,7 +308,7 @@ NUMA 讲的是内存离核有远有近。AMD 的 CPU 在一颗芯片里面又多
 - **跨组像一个缩小的跨 NUMA**：数据和交接都要走片间互联。EPYC 的 BIOS 有两个相关选项：
   - **NPS（NUMA nodes per socket）**：把一颗 CPU 按内存控制器切成 1、2 或 4 个 NUMA 节点，first-touch 和 `membind`（3.2、3.3）就按切出来的节点生效。
   - **L3 as NUMA**：把每个 CCX 报成一个 NUMA 节点，`numactl`、调度器就能直接按组绑。
-- **内存序上，AMD 和 Intel 一样**：两家都是 x86，内存模型都是 TSO，同一份同步代码不用为 AMD 另写。不一样的是 ARM，见[架构地图第 6 部分](/zh/ref/trading-architecture/#ccx)。
+- **内存序上，AMD 和 Intel 一样**：两家都是 x86，内存模型都是 TSO，同一份同步代码不用为 AMD 另写。不一样的是 ARM，见[高频交易系统架构第 5 部分](/zh/ref/hft-architecture/#ccx)。
 
 > **上了 AMD 的机器，绑核按组排**
 > - **先看分组**：`lscpu -e=CPU,CORE,SOCKET,NODE,CACHE` 里 L3 编号相同的核在一组，或者用 `lstopo` 画出来。

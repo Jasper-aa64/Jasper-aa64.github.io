@@ -67,7 +67,7 @@ L2 和 L3 差在同一个价位里面：L2 只说 10.01 元一共挂了 5000 股
 
 **kernel bypass 省掉的是内核这一段**：普通的收包是网卡中断，内核协议栈处理，再拷到用户态的 socket 缓冲区，每一步都有开销和抖动。DPDK 把网卡驱动搬到用户态（PMD，poll mode driver），一个独占的核一直轮询网卡，一次收一批包（burst）；包缓冲区放在大页（hugepage）里，减少 TLB miss。代价是这个核一直 100% 占着，协议栈要自己处理。收行情只需要 UDP 组播，协议简单，所以行情接收最适合用它。Solarflare 网卡上的 ef_vi 走同一条路，更底层；同一家的 Onload 不用改 socket 代码就能 bypass，快得少一些。
 
-再往前一步是把解码放进 FPGA，见[交易系统架构 3.1](/zh/ref/trading-architecture/#run-to-completion)。
+再往前一步是把解码放进 FPGA，见[高频交易系统架构 3.1](/zh/ref/hft-architecture/#run-to-completion)。
 
 ### 1.4 数据之外的限制：T+1 和程序化交易的规定 {#limits}
 
