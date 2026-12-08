@@ -11,7 +11,7 @@ math: true
 
 回测是拿历史行情模拟一遍交易，看一个策略能赚多少、亏多少。这页讲做这件事的平台：先看整个平台的图（第 1 节），再讲一个任务里跑的回测引擎（第 2 节），然后是量大了以后怎么分到很多台机器上跑（第 3–7 节）。
 
-因子值是怎么批量算出来的见[因子生产第 3 节](/zh/ref/factor-production/#batch)，实盘那一侧的线程和队列见[交易系统架构](/zh/ref/trading-architecture/)。
+因子值是怎么批量算出来的见[因子生产第 3 节](/zh/ref/factor-production/#batch)，实盘那一侧的线程和队列见[中低频交易系统架构](/zh/ref/trading-architecture/)。
 
 ## 1. 整个平台长什么样 {#map}
 
