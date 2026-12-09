@@ -52,7 +52,7 @@ toc: true
 
 [对接两家厂商的 Level-2 行情 SDK（快照、逐笔委托、逐笔成交），在 SDK 回调中转换为统一结构落盘](/zh/interview/md-feed-spmc/#usage)，[回调线程经 SPMC 广播队列向落盘线程交付数据](/zh/interview/md-feed-spmc/#ring)；[基于真实行情校验价格、委托类型、成交金额等字段](/zh/interview/md-feed-spmc/#md-verify)，[经整日 4.5 亿条行情回放验证](/zh/interview/md-feed-spmc/#md-replay)，[开启 SDK 断点续传并断网验证不丢不重](/zh/interview/md-feed-spmc/#md-reconnect)。
 
-> **实习在行情这里做了什么**：
+> **实习在行情这里做了什么**： {{< star-link anchor="ring-star" >}}
 >
 > - 对接一家数据商、一家券商的 Level-2 行情 SDK，收快照、逐笔委托、逐笔成交。
 > - SDK 回调里转成统一结构，经 SPMC 广播环交给落盘进程。
@@ -93,7 +93,7 @@ toc: true
 
 [SPMC 广播队列的读写计数按缓存行隔离，消除伪共享](/zh/interview/md-feed-spmc/#false-sharing)；[启动时预触队列内存页，消除回调线程首轮缺页](/zh/interview/md-feed-spmc/#prefault)；[小结构清零改为定长 SSE2 存储，避开 `rep stos` 的启动开销](/zh/interview/md-feed-spmc/#zero)；[回调自行读时钟，去掉对共享时间字段的跨核读取](/zh/interview/md-feed-spmc/#clock)；[市场开关在初始化时算好，证券代码只拷贝一次](/zh/interview/md-feed-spmc/#market-flags)。[回调单包处理延迟中位数降低约 40%、P99 降低约 80%](/zh/interview/md-feed-spmc/#opt-measure)
 
-→ 代码：[伪共享改之前 / 改之后](/zh/interview/md-feed-spmc/#false-sharing)、[预触](/zh/interview/md-feed-spmc/#prefault)、[清零](/zh/interview/md-feed-spmc/#zero)、[读时钟](/zh/interview/md-feed-spmc/#clock)、[市场开关和代码](/zh/interview/md-feed-spmc/#market-flags)；完整程序 [SPMC 专页 3.2](/zh/interview/md-feed-spmc/#hw-md-opt)
+→ 代码：[伪共享改之前 / 改之后](/zh/interview/md-feed-spmc/#false-sharing)、[预触](/zh/interview/md-feed-spmc/#prefault)、[清零](/zh/interview/md-feed-spmc/#zero)、[读时钟](/zh/interview/md-feed-spmc/#clock)、[市场开关和代码](/zh/interview/md-feed-spmc/#market-flags)；完整程序 [SPMC 专页 3.2](/zh/interview/md-feed-spmc/#hw-md-opt) {{< star-link anchor="cb-star" >}}
 
 ### 2.3 因子开发 {#factor-dev}
 

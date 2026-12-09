@@ -2691,3 +2691,15 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--rule-str
 @media (max-width: 760px) {
   .hero__chart .about-chart__m, .hero__chart .about-chart__n { font-size: 18px; }
 }
+
+/* 本机全景图的 STAR 按钮（star-link 短代码；线上不渲染） */
+.prose a.star-link, :root[data-theme] .prose a.star-link {
+  display: inline-flex; align-items: center; gap: 4px;
+  margin-left: 6px; padding: 1px 9px;
+  border: 1px solid var(--rule-strong); border-radius: 999px;
+  font-size: 12.5px; font-weight: 600; line-height: 1.6;
+  color: var(--ink-2); background: transparent;
+  text-decoration: none; vertical-align: 1px;
+  transition: border-color .2s, color .2s, background-color .2s;
+}
+:root .prose a.star-link:hover, :root[data-theme] .prose a.star-link:hover { border-color: var(--ink); color: var(--ink); background: var(--card); }
