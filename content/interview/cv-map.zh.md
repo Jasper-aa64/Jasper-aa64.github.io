@@ -91,9 +91,9 @@ toc: true
 
 ### 2.2 行情优化 {#md-opt}
 
-[SPMC 广播队列的读写计数按缓存行隔离、消除伪共享，高频读取场景下写入延迟中位数降低约 40%](/zh/interview/md-feed-spmc/#false-sharing)；[启动时预触内存页消除首轮缺页](/zh/interview/md-feed-spmc/#prefault)，[去掉回调中对共享时间字段的跨核读取](/zh/interview/md-feed-spmc/#clock)，[单包处理延迟中位数降低约 17%、P99 降低约 57%](/zh/interview/md-feed-spmc/#opt-measure)。
+[SPMC 广播队列的读写计数按缓存行隔离，消除伪共享](/zh/interview/md-feed-spmc/#false-sharing)；[启动时预触队列内存页，消除回调线程首轮缺页](/zh/interview/md-feed-spmc/#prefault)；[小结构清零改为定长 SSE2 存储，避开 `rep stos` 的启动开销](/zh/interview/md-feed-spmc/#zero)；[回调自行读时钟，去掉对共享时间字段的跨核读取](/zh/interview/md-feed-spmc/#clock)；[市场开关在初始化时算好，证券代码只拷贝一次](/zh/interview/md-feed-spmc/#market-flags)。[回调单包处理延迟中位数降低约 40%、P99 降低约 80%](/zh/interview/md-feed-spmc/#opt-measure)
 
-→ 代码：[伪共享改之前 / 改之后](/zh/interview/md-feed-spmc/#false-sharing)、[预触](/zh/interview/md-feed-spmc/#prefault)、[读时钟](/zh/interview/md-feed-spmc/#clock)；完整程序 [SPMC 专页 3.2](/zh/interview/md-feed-spmc/#hw-md-opt)
+→ 代码：[伪共享改之前 / 改之后](/zh/interview/md-feed-spmc/#false-sharing)、[预触](/zh/interview/md-feed-spmc/#prefault)、[清零](/zh/interview/md-feed-spmc/#zero)、[读时钟](/zh/interview/md-feed-spmc/#clock)、[市场开关和代码](/zh/interview/md-feed-spmc/#market-flags)；完整程序 [SPMC 专页 3.2](/zh/interview/md-feed-spmc/#hw-md-opt)
 
 ### 2.3 因子开发 {#factor-dev}
 
