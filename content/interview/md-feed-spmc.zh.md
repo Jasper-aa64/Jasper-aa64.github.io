@@ -14,7 +14,7 @@ math: true
 
 ### 1.1 概览 {#pitch}
 
-> 1. **按配置接一家行情的 SDK，Level-2 的快照、逐笔委托、逐笔成交每一路一个环**：这一路的回调线程把厂商的结构转成统一结构，直接写进共享内存里的广播环。每个环只有这一路的回调在写，是唯一的生产者。
+> 1. **按配置接一家行情的 SDK，Level-2 每一路一个环，一共四个**：快照；深圳逐笔委托、逐笔成交；上海委托、撤单、成交合成的一路。这一路的回调线程把厂商的结构转成统一结构，直接写进共享内存里的广播环。每个环只有这一路的回调在写，是唯一的生产者。
 > 2. **环的大小取 2 的幂，下标用 `& (N − 1)`，每格带一个序号戳**：写就是三步，取下一格、原地填、最后用 release 盖戳，不等任何读者。
 > 3. **每个读者自己记“下一条要第几条”，不放进共享区**：acquire 读格子里的戳，算 `int(戳 − 我要的)`，小于 0 是还没写到，等于 0 是正好，大于 0 是被套圈。
 > 4. **落盘是另一个进程，按名字映射同一组环，里面的落盘线程睡几毫秒醒一次**：读到没有为止，批量写文件。代价是读者落后满一圈会被覆盖。
@@ -112,13 +112,15 @@ template <class Q> Q* shmmap(const char* name) {
 
 ### 1.4 每一路一个回调、一个环，落盘进程挨个读 {#usage}
 
-SDK 按数据类型分路推送，每一路注册一个回调：快照一个，逐笔委托一个，逐笔成交一个。**每个回调只写自己那一路的环**，所以每个环都只有一个写者。
+SDK 按数据类型分路推送，每一路注册一个回调，一共四路：快照一个；深圳逐笔委托、逐笔成交分两路推，各一个；上海委托、撤单、成交合在一路推，一个。**每个回调只写自己那一路的环**，所以每个环都只有一个写者。
 
 ```cpp
-// 每一路一个环：接入进程和每个读者进程都按名字拿到同一组环
-auto* snap_q  = shmmap<SPMCQueue<Snapshot, 1 << 19>>("/md_snapshot");  // 快照
-auto* order_q = shmmap<SPMCQueue<Order,    1 << 22>>("/md_order");     // 逐笔委托
-auto* trade_q = shmmap<SPMCQueue<Trade,    1 << 22>>("/md_trade");     // 逐笔成交
+// 每一路一个环，一共四个：接入进程和每个读者进程都按名字拿到同一组环
+// 每个环单独映射一段共享内存，起点按页对齐，环和环之间不会挤在同一条缓存行
+auto* snap_q  = shmmap<SPMCQueue<Snapshot, 1 << 19>>("/md_snapshot");  // 快照（两市共用）
+auto* order_q = shmmap<SPMCQueue<Order,    1 << 22>>("/md_sz_order");  // 深圳逐笔委托
+auto* trade_q = shmmap<SPMCQueue<Trade,    1 << 22>>("/md_sz_trade");  // 深圳逐笔成交（撤单也在这一路）
+auto* tick_q  = shmmap<SPMCQueue<Tick,     1 << 23>>("/md_sh_tick");   // 上海逐笔（委托、撤单、成交合一路）
 
 // 快照回调：厂商的快照结构 → 统一的 Snapshot
 //   伪码：write 交出环里的下一格 → 逐字段转换填进去（代码定长拷贝，时间换成毫秒，
@@ -162,6 +164,20 @@ void on_trade(const VendorTrade* in) {
     });
 }
 
+// 上海逐笔回调：委托、撤单、成交在同一路，按业务序号排 → 统一的 Tick
+//   伪码：先看类型字段，再按类型填对应的字段；三类共用一个环，顺序就是交易所的顺序
+void on_sh_tick(const VendorShTick* in) {
+    tick_q->write([&](Tick& out) {
+        copy_code(out.code, in->code);
+        out.biz_no = in->biz_index;              // 业务序号，三类一起连续编号
+        out.kind   = to_tick_kind(in->tick_type); // 新增委托 / 撤单 / 成交
+        out.price  = in->price / 10000.0;
+        out.qty    = in->qty;
+        out.bid_no = in->buy_no;
+        out.ask_no = in->sell_no;
+    });
+}
+
 // 落盘进程里的落盘线程（另一个进程，按名字拿到同一组环）
 //   伪码：每一路建一个读者（在接入开始写之前建好）；循环：每个环都 read() 到 nullptr，
 //         拿到一条就格式化进这一路的缓冲、不留指针 → 一批写一次文件 → 睡几毫秒
@@ -169,10 +185,12 @@ void disk_loop() {
     auto rs = snap_q->getReader();
     auto ro = order_q->getReader();
     auto rt = trade_q->getReader();
+    auto rk = tick_q->getReader();
     for (;;) {
         while (Snapshot* s = rs.read()) append_line(snap_buf,  *s);
         while (Order*    o = ro.read()) append_line(order_buf, *o);
         while (Trade*    t = rt.read()) append_line(trade_buf, *t);
+        while (Tick*     k = rk.read()) append_line(tick_buf,  *k);
         flush_all();
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
@@ -181,7 +199,7 @@ void disk_loop() {
 
 - **回调里做的就是结构体转换**：厂商的结构和统一结构字段名、单位、枚举都不一样，所以是逐字段转换，不能整块 `memcpy`，也不能 `reinterpret_cast` 过去。
 - **转换直接写进环里的格子**：`write` 把那一格的引用交给 lambda，填完才盖戳，所以统一结构不用先在栈上构造一份再拷进去。
-- **上海不一样**：委托、撤单、成交在同一路里推，按业务序号排，所以是一个回调、一个环，格子里带一个字段区分是哪一类。
+- **上海不一样**：委托、撤单、成交在同一路里推，按业务序号排，所以是一个回调、一个环，格子里带一个字段区分是哪一类；这个环开得最大，三类都挤在里面。
 - **逐笔的环开得比快照大**：逐笔一天几亿条，快照一天几百万条，落盘线程每次醒来，逐笔积压得多。
 
 ### 1.5 架构：接入进程写，落盘进程读，都放在网卡那个插槽上 {#arch}
@@ -322,7 +340,7 @@ void disk_loop() {
 
 ### 2.2 在原来的代码上消伪共享：写序号和读游标分开 {#false-sharing}
 
-这是第一项，在原来那份环的代码上改的。
+这是第一项，在原来那份环的代码上改的。四个环用的是同一个模板，每个环都有这个问题；先以一个环为例，最后给出四个环改完怎么排。
 
 **原来的布局**：落盘线程的读游标放在共享内存的队列里，紧挨着写序号。落盘线程在另一个进程里，但两个进程映射的是同一批物理页，同一条缓存行就是同一条，伪共享照样发生（[1.5 节](#arch)）。两个变量逻辑上毫无关系，可在同一条缓存行上：回调线程每写一条改 `write_idx`，落盘线程每读一条改 `disk_next`，哪个核要写，都得先把整条行独占过来，另一个核的副本就作废了。这条行每条行情都在两个核之间搬一趟。
 
@@ -358,6 +376,27 @@ static_assert(offsetof(NQ, write_idx) % 128 == 0, "写序号要从 128 字节边
 static_assert(sizeof(NQ) - offsetof(NQ, write_idx) == 128, "写序号后面不能再挤别的成员");
 static_assert(sizeof(NQ::Reader) == 128, "读游标独占一块");
 ```
+
+**四个环放在一起看**：四个环各映射一段共享内存，起点按页对齐，所以一个环的 `write_idx` 不会和另一个环的挤在同一行。落盘线程手里有四个 `Reader`，放在它自己进程的一个对象里；每个 `Reader` 独占 128 字节，读一个环的游标不会碰到另一个环的。
+
+```cpp
+// 接入进程：四个环，每个环的写序号各在自己那段共享内存里，各占一块
+auto* snap_q  = shmmap<NewQueue<Snapshot, 1 << 19>>("/md_snapshot");
+auto* order_q = shmmap<NewQueue<Order,    1 << 22>>("/md_sz_order");
+auto* trade_q = shmmap<NewQueue<Trade,    1 << 22>>("/md_sz_trade");
+auto* tick_q  = shmmap<NewQueue<Tick,     1 << 23>>("/md_sh_tick");
+
+// 落盘进程：四个读游标放一起，但每个 Reader 都是 alignas(128)，互相不挤
+struct DiskReaders {
+    NewQueue<Snapshot, 1 << 19>::Reader snap;
+    NewQueue<Order,    1 << 22>::Reader order;
+    NewQueue<Trade,    1 << 22>::Reader trade;
+    NewQueue<Tick,     1 << 23>::Reader tick;
+};
+static_assert(sizeof(DiskReaders) == 4 * 128, "四个读游标各占一块");
+```
+
+- **如果四个环的计数放在同一个对象里**（不是每个环一段共享内存），还要多防一种：不同环的计数挤在一行。几路行情由不同线程回调时，这几个线程会互相把这一行抢走。做法一样：环指针这类启动后只读的放一起，每个环的计数各占一块 128 字节。
 
 - **为什么读游标挪出去，而不是在队列里也 `alignas(128)`**：游标只有这个读者自己用，放进共享区没有任何好处；挪到读者自己的对象里，加读者就是多建一个 `Reader`，队列的布局一点不用动。
 - **为什么是 128，不是 64**：Intel 的相邻行预取会把同一个 128 字节块里的两条行成对取进来，只隔 64 还可能被顺带拉走。
