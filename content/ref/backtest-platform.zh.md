@@ -4,6 +4,8 @@ description: "一个回测平台长什么样：单机上的回测引擎怎么用
 date: 2026-11-12
 lastmod: 2026-11-12
 slug: "backtest-platform"
+chapter: "0"
+categories: [Systems]
 weight: 19
 toc: true
 math: true

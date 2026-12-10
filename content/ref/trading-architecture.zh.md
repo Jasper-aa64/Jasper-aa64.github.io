@@ -4,6 +4,8 @@ description: "中低频量化（多因子选股、大单拆单这类按 bar 截�
 date: 2026-10-20
 lastmod: 2026-12-08
 slug: "trading-architecture"
+chapter: "0"
+categories: [Systems]
 weight: 15
 toc: true
 math: true

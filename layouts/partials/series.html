@@ -22,7 +22,7 @@
 {{ else if $isLL }}
   {{ $ch := string (.Params.chapter | default 1) }}
   {{ $key = "lowlatency" }}{{ $sub = print "ch" $ch }}
-  {{ with index hugo.Data.chapters $lang $ch }}{{ $label = .name }}{{ $subLabel = print .n (cond (eq $lang "zh") "、" " · ") .name }}{{ else }}{{ $label = i18n "catLowLatency" }}{{ $subLabel = $label }}{{ end }}
+  {{ with index hugo.Data.chapters $lang $ch }}{{ $label = .name }}{{ $subLabel = cond (eq .n "") .name (print .n (cond (eq $lang "zh") "、" " · ") .name) }}{{ else }}{{ $label = i18n "catLowLatency" }}{{ $subLabel = $label }}{{ end }}
 {{ else if intersect $cats (slice "Combinatorics" "Number Theory" "Matrix" "Problem Solving") }}
   {{ $key = "algorithms" }}{{ $c := index $cats 0 }}{{ $sub = $c | urlize }}
   {{ $label = partial "cat-name.html" $c }}{{ $subLabel = $label }}

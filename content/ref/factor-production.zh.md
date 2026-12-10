@@ -4,6 +4,8 @@ description: "一个因子从研究原型、批量回算成因子库、回测到
 date: 2026-11-03
 lastmod: 2026-11-12
 slug: "factor-production"
+chapter: "0"
+categories: [Systems]
 aliases: ["/interview/python-cpp-consistency/", "/ref/factor-consistency/"]
 weight: 18
 toc: true

@@ -4,6 +4,8 @@ description: "Which threads and data structures a market data message passes thr
 date: 2026-10-20
 lastmod: 2026-11-07
 slug: "trading-architecture"
+chapter: "0"
+categories: [Systems]
 weight: 15
 toc: true
 ---
