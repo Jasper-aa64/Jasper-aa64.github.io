@@ -153,10 +153,13 @@ toc: true
 
 [WonderTrader](https://github.com/wondertrader/wondertrader) 是国内的 C++ 量化框架，MIT 许可，GitHub 上 6000 多 star。它有两个给高频用的引擎：
 
-- **HFT 引擎（`WtHftEngine`）**：兼顾给上层（比如 Python）提供接口，README 自报延迟 1–2 微秒；
-- **UFT 引擎（`WtUftEngine`）**：从核心库里剥出来，全用 C++，不给上层留接口，README 自报 175 纳秒。
+- **HFT 引擎（`WtHftEngine`）是通用版，README 自报延迟 1–2 微秒。** 行情交给策略之前，引擎的 `on_tick` 比 UFT 多做三件事：
+  - 先调基类引擎 `WtEngine` 的 `on_tick`；
+  - 检查引擎是否已就绪；
+  - 策略订阅的是复权价时，把行情拷一份，开、高、低和最新价乘上复权因子再交出去。
+- **UFT 引擎（`WtUftEngine`）是 0.9 版从核心库剥出来的极速版，只服务 C++ 策略，README 自报 200 纳秒以内。** 行情交给数据管理器缓存一份后，同一个指针直接交给策略，上面三件事都没有。
 
-两个延迟数都是作者自己测的。下表按 UFT 那条路对照：
+两个延迟数都是作者自己测的，差别取自两个引擎的 `on_tick` 源码。下表按 UFT 那条路对照：
 
 | 图里的框 | WonderTrader 的模块 | 做什么 |
 | --- | --- | --- |
