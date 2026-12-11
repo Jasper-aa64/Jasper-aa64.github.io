@@ -155,7 +155,7 @@ math: true
 1. **先用工具找热点，再打点量链路**
    - **`perf`**：先看时间花在哪个函数、CPU 在算还是在等（[perf 专题](/zh/posts/low-latency-perf-profiling/)）。它告诉你“哪里”，打点告诉你“每一段多久”。
    - **`numastat`**：看一个进程的内存分在哪几个 NUMA 节点上（`numastat -p <pid>`）。热线程用到的内存应该几乎全在它自己的节点上；不在，就是分配内存时没绑好节点（[#1](/zh/posts/cpu-affinity-core-isolation-numa/)）。
-   - **`valgrind --tool=cachegrind`**：在软件里模拟一套缓存，数出每行代码的缓存缺失。它慢 20–100 倍，量不了真实延迟，但每次的结果都一样，适合拿来比较两种数据布局。
+   - **`valgrind --tool=cachegrind`**：在软件里模拟一套缓存，数出每行代码的缓存缺失。它慢 20–100 倍，量不了真实延迟，但每次的结果都一样，适合拿来比较两种数据布局（[Valgrind 专题](/zh/posts/low-latency-valgrind/#cache-sim)）。
    - **VTune（Intel）、uProf（AMD）**：厂商的分析工具，能把流水线卡在哪一步分得更细。
    - **计时用的时钟**：区间用 TSC 或 `steady_clock`，不用 `high_resolution_clock`：它在 GCC 的标准库里就是会被 NTP 拨动的 `system_clock`（[#20](/zh/posts/tsc-latency-measurement/) 2.3）。
 

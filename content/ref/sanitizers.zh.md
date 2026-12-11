@@ -76,7 +76,7 @@ ASan 换掉了 `malloc` 和 `free`。每次分配，它在块的前后各多分�
 - **越过红区的越界**：见 1.3。
 - **隔离区轮转之后的释放后使用**：见 1.4。
 - **没插桩的代码**：没用 `-fsanitize=address` 编译的第三方库，里面的读写不检查。
-- **读未初始化的值**：ASan 不管，这是 MSan 的事，而 MSan 只有 Clang 有。
+- **读未初始化的值**：ASan 不管，这是 MSan 的事，而 MSan 只有 Clang 有。用 gcc 时可以换 [memcheck](/zh/posts/low-latency-valgrind/#vs-asan)，它不用重新编译。
 
 ## 2. TSan：怎么判断两次访问之间有没有同步 {#tsan}
 

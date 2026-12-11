@@ -73,6 +73,7 @@ report 里的函数名来自二进制里的符号表。看到的是一串十六�
 - **`cpu-clock` 是软件事件**。由内核里每个 CPU 一个的高精度定时器按时间触发（perf_event_open(2) 对 `PERF_COUNT_SW_CPU_CLOCK` 的说明），不需要硬件支持，虚拟机上也能用。第 4 部分 record 用的是默认频率，每秒 4000 次。
 - **`cycles` 是硬件事件**。由 CPU 里的 PMU（performance monitoring unit，性能监控单元）计数。IPC、缓存缺失、分支失败和 c2c 都要用 PMU；精确采样也要它，Intel 上叫 PEBS，AMD 上叫 IBS（perf-list(1)）。
 - **虚拟机常常不给 PMU**。这时 `cycles` 拿不到，`cpu-clock` 照样能采。所以先探测再用（4.2）。
+- **没有 PMU 时，想知道为什么慢**：用 callgrind 数出每个函数的指令数，和 `cpu-clock` 的时间占比相除，能分出是活太多还是在等，见 [Valgrind 第 4 节](/zh/posts/low-latency-valgrind/#with-perf)。
 
 ## 3. 指标和判读线：数到多少该往哪查 {#thresholds}
 

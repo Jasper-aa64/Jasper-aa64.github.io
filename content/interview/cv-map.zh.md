@@ -236,3 +236,6 @@ toc: true
 | SPMC 撕裂读怎么防 | 撕裂读是读者读到一半，生产者绕一圈回来重写同一格，读到的一半旧一半新。<br>防法：生产者先把戳作废成 0，再写数据，最后 release 盖新号。读者复制完再读一次戳，变了就丢。 | [SPMC 专页 1.7](/zh/interview/md-feed-spmc/#classic) |
 | SPMC 跨进程怎么传下标 | 不传。读者的进度 `next_idx` 各自私有，不放进共享内存，生产者从不看读者。<br>共享内存里是环、每格的戳和写序号 `write_idx`，新读者只在 `getReader` 时读一次 `write_idx` 定起点。 | [SPMC 专页 1.2](/zh/interview/md-feed-spmc/#ring) |
 | 系统调用为什么慢 | 要切到内核态、保存恢复寄存器，还会污染缓存和 TLB。热路径上避免，读时钟这类走 vDSO。 | [epoll 4.1](/zh/ref/epoll-internals/#41-系统调用不等于切换线程)、[SPMC 专页 2.4](/zh/interview/md-feed-spmc/#clock) |
+| Valgrind 是干什么的 | 在软件模拟的 CPU 上跑程序，每条指令都经过它，所以不用重新编译就能查内存错误、数指令。 | [Valgrind 第 1 节](/zh/posts/low-latency-valgrind/#what) |
+| memcheck 和 ASan 怎么选 | 日常用 ASan，慢约 2 倍，能抓栈上越界。查未初始化的值，或者只有二进制时用 memcheck，慢约 15 倍。 | [Valgrind 2.4](/zh/posts/low-latency-valgrind/#vs-asan) |
+| 没有硬件计数器，怎么知道函数为什么慢 | perf 的时间占比除以 callgrind 的指令占比。接近 1 是活多，几十倍是系统调用，3–5 倍且函数很短多半是原子指令。 | [Valgrind 4.1](/zh/posts/low-latency-valgrind/#ratio) |
