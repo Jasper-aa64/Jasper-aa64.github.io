@@ -19,6 +19,7 @@ mermaid: true
 ## 1. 整体：一个热线程，旁路出去，指令进来 {#overview}
 
 ```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 18, "rankSpacing": 20, "padding": 6, "subGraphTitleMargin": {"top": 2, "bottom": 16}}, "themeVariables": {"fontSize": "13px"}}}%%
 flowchart TB
   subgraph HOT[热线程：实线都是函数调用]
     MD[行情接收：收包、解码、查序号] --> BOOK[订单簿]
