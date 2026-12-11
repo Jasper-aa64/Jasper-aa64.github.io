@@ -161,7 +161,7 @@ ERROR SUMMARY: 4 errors from 4 contexts (suppressed: 0 from 0)
 
 ## 3. callgrind：数指令 {#callgrind}
 
-**痛点**：一处改动让每笔快了约 100 ns，计时本身却有 ±140 ns 的波动，分不清是真快了还是碰巧。
+**痛点**：一处改动让每笔快了约 100 ns，单独一轮的差却能上下波动 100 多 ns。只跑几轮，分不清是真快了还是碰巧。
 
 > **callgrind 的本质：不采样，逐条计数，所以同一个程序跑两次结果几乎一样**。
 
