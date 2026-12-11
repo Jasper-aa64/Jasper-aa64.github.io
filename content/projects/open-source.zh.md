@@ -1,5 +1,5 @@
 ---
-title: "开源贡献"
+title: "Open-Source Contributions"
 date: 2026-12-11
 slug: "open-source"
 description: "给开源项目提的 PR：每个写清楚问题、影响、改法和验证。目前一个：WonderTrader #318，订阅前复权代码却收到后复权行情。"
