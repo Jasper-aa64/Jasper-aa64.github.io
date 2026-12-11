@@ -8,7 +8,7 @@ toc: true
 math: true
 ---
 
-这一页把简历项目 1 逐条拆开，一条一节；项目 2 雅思平台在[另一页](/zh/interview/cv-projects/)。代码都是为了讲清楚做法重写的简化版，名字和结构不是原工程的。数字一律是百分比，因为测试机是虚拟机，绝对值偏高。
+这一页把简历项目 1 逐条拆开，一条一节；项目 2 雅思平台在[另一页](/zh/interview/cv-projects/)。代码都是为了讲清楚做法重写的简化版，名字和结构不是原工程的。耗时一律写百分比，因为测试机多是虚拟机，绝对值偏高。
 
 ## 1. 项目 1 整体：三种常见的坏结果，对应三道关 {#skill-why}
 
@@ -37,14 +37,134 @@ performance-optimization/
 ├── SKILL.md                    入口：分诊表、实验约定、筛选与确认、停的规则、落地前检查
 ├── references/
 │   ├── evidence.md             形成假设时的证据清单
+│   ├── decision-rule.md        小改动怎么判：置信区间加最小收益
 │   ├── floors.md               两个“地板”：算的下限、等数据的下限
+│   ├── splitting-machines.md   一台数指令、另一台计时，怎么分工
+│   ├── virtual-machine.md      只在虚拟机上读：没有硬件计数器怎么办
+│   ├── windows-machine.md      只在 Windows 物理机上读：怎么读计数器
 │   ├── continuous-line.md      一条优化线持续做下去时的授权、台账、恢复
 │   └── convergence.md          收敛图怎么画
 └── scripts/
-    └── render_convergence_chart.py
+    ├── render_convergence_chart.py
+    └── windows/                读计数器的小工具和检验它的程序
 ```
 
 - **每类性能瓶颈的成因和修法不放在 skill 里，放在博客的“瓶颈卡片”里**：`SKILL.md` 只写怎么按信号去查（见第 3 节），这样 skill 本身不会随着瓶颈种类变多而变长。
+
+### 1.3 一轮优化怎么走：一台机器数指令，另一台计时 {#skill-loop}
+
+<figure>
+<svg viewBox="0 0 680 452" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="一轮优化的流程。机器 A 能数指令，负责用 callgrind 数每笔指令数并在终测时复核；机器 B 计时最稳，负责配对计时和读硬件计数器。每个候选依次经过五步：找原因、改一处、比输出、筛选、确认。确认通过的成为新的基线，回到第一步；输出不一致或筛选、确认没过的记进台账。预算用完后，原版和最终版一起重测，再出报告。">
+  <style>
+    .wf1bg  { fill: #fbfaf7; }
+    .wf1a   { fill: #e6eef8; stroke: #5b7fa8; stroke-width: 1.4; }
+    .wf1b   { fill: #e6f2ec; stroke: #5f9a80; stroke-width: 1.4; }
+    .wf1fr  { fill: #ffffff; stroke: #8a8f98; stroke-width: 1.3; }
+    .wf1ink { fill: #1c1b18; font-size: 13.5px; font-weight: 700; }
+    .wf1sm  { fill: #4a463e; font-size: 12px; }
+    .wf1ar  { stroke: #6b6558; stroke-width: 1.5; fill: none; }
+    .wf1hh  { fill: #6b6558; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .wf1bg { fill: #17161b; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .wf1a { fill: #1b2430; stroke: #6d93bf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .wf1b { fill: #1c2a24; stroke: #5f9a80; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .wf1fr { fill: #1d1c22; stroke: #6f7380; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .wf1ink { fill: #e9e7ef; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .wf1sm { fill: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .wf1ar { stroke: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .wf1hh { fill: #a19caf; }
+  </style>
+  <defs><marker id="wf1ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="wf1hh"/></marker></defs>
+  <rect class="wf1bg" x="0" y="0" width="680" height="452" rx="10"/>
+  <rect class="wf1a" x="20" y="16" width="310" height="92" rx="8"/>
+  <text class="wf1ink" x="175" y="38" text-anchor="middle">机器 A：能数指令，虚拟机也行</text>
+  <text class="wf1sm" x="175" y="57" text-anchor="middle">callgrind 数每笔执行多少条指令</text>
+  <text class="wf1sm" x="175" y="76" text-anchor="middle">改动是不是真的少做了事</text>
+  <text class="wf1sm" x="175" y="95" text-anchor="middle">终测时再复核一次</text>
+  <rect class="wf1b" x="350" y="16" width="310" height="92" rx="8"/>
+  <text class="wf1ink" x="505" y="38" text-anchor="middle">机器 B：计时最稳，一般是物理机</text>
+  <text class="wf1sm" x="505" y="57" text-anchor="middle">新旧版本配对计时，判断快没快</text>
+  <text class="wf1sm" x="505" y="76" text-anchor="middle">硬件计数器：L1 缺失、分支预测失败</text>
+  <text class="wf1sm" x="505" y="95" text-anchor="middle">剩下的时间花在哪</text>
+  <rect class="wf1fr" x="20" y="152" width="104" height="78" rx="8"/>
+  <text class="wf1ink" x="72" y="176.5" text-anchor="middle">① 找原因</text>
+  <text class="wf1sm" x="72" y="195.5" text-anchor="middle">A 数指令</text>
+  <text class="wf1sm" x="72" y="214.5" text-anchor="middle">B 读计数器</text>
+  <rect class="wf1fr" x="154" y="152" width="104" height="78" rx="8"/>
+  <text class="wf1ink" x="206" y="176.5" text-anchor="middle">② 改一处</text>
+  <text class="wf1sm" x="206" y="195.5" text-anchor="middle">先写下</text>
+  <text class="wf1sm" x="206" y="214.5" text-anchor="middle">能省什么</text>
+  <rect class="wf1fr" x="288" y="152" width="104" height="78" rx="8"/>
+  <text class="wf1ink" x="340" y="176.5" text-anchor="middle">③ 比输出</text>
+  <text class="wf1sm" x="340" y="195.5" text-anchor="middle">A、B 都跑</text>
+  <text class="wf1sm" x="340" y="214.5" text-anchor="middle">不一致就否决</text>
+  <rect class="wf1b" x="422" y="152" width="104" height="78" rx="8"/>
+  <text class="wf1ink" x="474" y="176.5" text-anchor="middle">④ 筛选</text>
+  <text class="wf1sm" x="474" y="195.5" text-anchor="middle">B 上 8–12 轮</text>
+  <text class="wf1sm" x="474" y="214.5" text-anchor="middle">只看方向</text>
+  <rect class="wf1b" x="556" y="152" width="104" height="78" rx="8"/>
+  <text class="wf1ink" x="608" y="176.5" text-anchor="middle">⑤ 确认</text>
+  <text class="wf1sm" x="608" y="195.5" text-anchor="middle">B 上新跑 32 轮</text>
+  <text class="wf1sm" x="608" y="214.5" text-anchor="middle">看区间和大小</text>
+  <path class="wf1ar" d="M124 191 L152 191" marker-end="url(#wf1ah)"/>
+  <path class="wf1ar" d="M258 191 L286 191" marker-end="url(#wf1ah)"/>
+  <path class="wf1ar" d="M392 191 L420 191" marker-end="url(#wf1ah)"/>
+  <path class="wf1ar" d="M526 191 L554 191" marker-end="url(#wf1ah)"/>
+  <path class="wf1ar" d="M72 108 L72 150" marker-end="url(#wf1ah)"/>
+  <path class="wf1ar" d="M608 108 L608 150" marker-end="url(#wf1ah)"/>
+  <rect class="wf1fr" x="20" y="276" width="238" height="54" rx="8"/>
+  <text class="wf1ink" x="139" y="298" text-anchor="middle">过了：成为新的基线</text>
+  <text class="wf1sm" x="139" y="317" text-anchor="middle">下一个候选和它比</text>
+  <rect class="wf1fr" x="288" y="276" width="372" height="54" rx="8"/>
+  <text class="wf1ink" x="474" y="298" text-anchor="middle">没过：记进台账，写明卡在哪一步</text>
+  <text class="wf1sm" x="474" y="317" text-anchor="middle">前面的大头去掉以后，可以再试一次</text>
+  <path class="wf1ar" d="M340 230 L340 274" marker-end="url(#wf1ah)"/>
+  <path class="wf1ar" d="M474 230 L474 274" marker-end="url(#wf1ah)"/>
+  <path class="wf1ar" d="M632 230 L632 274" marker-end="url(#wf1ah)"/>
+  <path class="wf1ar" d="M608 230 L608 252 L208 252 L208 274" marker-end="url(#wf1ah)"/>
+  <path class="wf1ar" d="M72 276 L72 232" marker-end="url(#wf1ah)"/>
+  <rect class="wf1fr" x="20" y="374" width="640" height="58" rx="8"/>
+  <text class="wf1ink" x="340" y="398" text-anchor="middle">预算用完就停：原版和最终版放在一起重测</text>
+  <text class="wf1sm" x="340" y="417" text-anchor="middle">B 上再跑 32 轮，A 上复核方向，然后出报告</text>
+  <path class="wf1ar" d="M139 330 L139 372" marker-end="url(#wf1ah)"/>
+  <path class="wf1ar" d="M474 330 L474 372" marker-end="url(#wf1ah)"/>
+</svg>
+<figcaption>蓝色是机器 A 的活，绿色是机器 B 的活。白色的步骤两台都用到，或者和机器无关。</figcaption>
+</figure>
+
+1. **为什么要两台机器**
+   - **虚拟机计时不稳**：同一个版本自己和自己比，也会差出几十纳秒。它数指令却很准，同一个程序数两次，只差万分之几。
+   - **物理机计时稳**：没有别的虚拟机抢 CPU，还能读硬件计数器。
+   - **两台的时间不能相减，也不能取平均**：CPU 和编译器都不同，只比方向和大致幅度。
+
+2. **每台机器回答什么**
+   - **指令数回答“活少了没有”**：少了几百条指令，说明确实少做了事。它不能证明变快，变快要看计时。
+   - **计时回答“快了没有”**：采纳与否只看这一项，规则在[第 4 节](#skill-verify)。
+   - **硬件计数器回答“时间花在哪”**：L1 缺失多，就改数据布局。分支预测失败多，就改分支。两样都少，剩下的就是活多，继续减指令。
+
+3. **Windows 物理机能读到哪些命中率**
+   - **能读到**：指令数、L1 数据缺失、分支预测失败、TLB 缺失。
+   - **读不到**：L2 和 L3 的缺失，在我这台 AMD 机器上一直是 0。
+   - **用的不是 `perf`**：`perf` 只在 Linux 上有。Windows 用系统自带的事件跟踪 ETW，需要管理员权限。
+   - **先用已知答案的小程序检验每个事件**：事件名是老型号 CPU 留下来的，有的名不副实。比如一个叫 `DCRefillFromSystem` 的事件，数出来的其实是全部 L1 缺失。
+
+4. **一次两小时的实测**：程序是一个开源 C++ 交易框架，量的是从收到一笔行情到发出报单
+   - **计数器的结论**：每笔只有约 1 次 L1 缺失，分支预测失败 0.02 次。程序不在等内存，也没有猜错分支，所以候选都朝“少做事”找。
+   - **结果**：试了 15 个候选，11 个分成 5 组通过确认。物理机上每笔耗时降了 51%，虚拟机上降了 36%，指令数降了 38%。
+   - **没有采纳的也要说清楚**：有一处改动还能再快 20% 左右，但要改策略接口的类型，这要由项目负责人决定，所以只留了数据。
+
+### 1.4 主流程只写通用的，特定环境单独成文 {#skill-layers}
+
+- **主流程里没有具体的机器，也没有某个项目的数字**：只写“计时放在最安静的机器上”，不写是哪一台。
+- **特定环境的做法各占一个文件，遇到了才读**：
+
+| 遇到什么 | 才去读 |
+|---|---|
+| 一台机器只能数不能计时，或者反过来 | `splitting-machines.md` |
+| 开发机是虚拟机，没有硬件计数器 | `virtual-machine.md` |
+| 计时机是 Windows 物理机 | `windows-machine.md` |
+| 某个具体项目的命令、阈值、结论标签 | 那个项目自己仓库里的适配说明 |
+
+- **这和第 3 节的瓶颈卡片是同一个办法**：先给一行“什么时候读”，命中了再加载全文。
 
 > **讲的时候按这个顺序**
 >
@@ -259,6 +379,9 @@ print(f"mean {mean:+.1%}, 95% CI [{lo:+.1%}, {hi:+.1%}]")
 - **A/A 的区间如果偏离 0，或者宽得离谱**：测量入口有问题（顺序没真随机、有残留状态、机器太吵），这时候的“提速”一律不算数，先修测量。
 - **A/A 的宽度告诉你能测到多小的提速**：A/A 的区间是 ±2%，那 1% 的提速就测不出来。
 - **再加一个已知的变慢**：人为加几十纳秒的空转，测量流程必须判得出来。
+- **查清楚计时本身要多久**：空量一次。它混在每个读数里，算差值时会抵消，算百分比时要扣掉。
+- **查清楚代码换个位置会差多少**：同一份源码，只在中间垫几个字节再编译，也会差几纳秒。比这更小的提速，要有别的证据，比如指令数确实少了。
+- **刚编译出来的程序先跑几遍**：前几次可能明显更慢，等读数稳定了再开始记。
 - **不要拿 A/A 里最大的一次差当门槛**：A/A 跑得越多，最大值只会越大，门槛反而越严。候选多跑几轮，门槛也不会降。
 - **用平均差的置信区间当门槛**：轮数翻四倍，区间大约缩到一半，想测更小的提速就多跑几轮。
 
