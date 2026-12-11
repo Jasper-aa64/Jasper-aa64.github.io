@@ -184,7 +184,7 @@ void Strategy::on_book(const Book& book, const BookUpdate& u, uint64_t rx_tsc) {
 ## 5. 内存：热路径上不分配 {#memory}
 
 - **订单、在途单从对象池取。** 启动时一次分配好，热路径上只是从空闲链表拿一个、还一个（[#3](/zh/posts/hot-path-memory-allocators/#pool)）。
-- **订单簿的价位和委托节点也预分配。** 委托按编号放进数组或预先开好的哈希表，价位按价格算下标；具体怎么存是订单簿项目要做的取舍。
+- **订单簿的价位和委托节点也预分配。** 委托按编号放进数组或预先开好的哈希表，价位按价格算下标；怎么选见[订单簿设计](/zh/posts/order-book-design/#choices)。
 - **证券、账户全用下标。** 启动时把代码映射成 0..N-1，之后不再查字符串。
 - **内存页启动时就碰一遍。** 不然第一次写到某一页时会缺页，那一条行情就慢几微秒（[#14](/zh/posts/prefetch-warmup-double-buffer/)）。
 
