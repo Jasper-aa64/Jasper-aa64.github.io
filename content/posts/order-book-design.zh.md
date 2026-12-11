@@ -2,7 +2,7 @@
 title: "交易系统笔记 #24：订单簿设计"
 date: 2026-12-11
 slug: "order-book-design"
-description: "订单簿要同时回答三个问题：这个价位上有谁、这个委托号在哪、现在最优价是多少。先讲价格优先、时间优先的撮合规则和一个能当场写的版本，再讲五处取舍：价格档用树、排序数组还是按价格下标，要不要记每一笔委托，委托号用哈希表还是序号下标，撤单怎么做到 O(1)，节点从哪来。最后给出数组版的完整代码、算自己排队位置的办法和检查办法。"
+description: "先用一张图看订单簿长什么样，在图上走一遍新增、撤单、成交和读盘口。再讲价格优先、时间优先的撮合规则和一个能当场写的版本，然后讲五处取舍：价格档用树、排序数组还是按价格下标，要不要记每一笔委托，委托号用哈希表还是序号下标，撤单怎么做到 O(1)，节点从哪来。最后给出数组版的完整代码、算自己排队位置的办法和检查办法。"
 summary: "撮合规则、能当场写的版本、五处取舍（价格档、逐笔还是总量、委托定位、O(1) 撤单、内存），按 A 股涨跌停写的数组版，以及怎么算自己的排队位置。"
 chapter: 5
 categories: [Systems]
@@ -10,26 +10,79 @@ tags: [order-book, matching-engine, data-structures, cpp, hft, low-latency]
 toc: true
 ---
 
-订单簿按价格和时间排着所有还没成交的委托。难点在于同一批委托要按三种方式找：按价格找、按委托号找、直接取最优价，而且行情高峰时每一种都不能慢。这篇先写一个能当场写出来的版本，再看每一块换成什么会更快、代价是什么。
+订单簿是一只股票当前所有还没成交的委托，按价格分档，同一档里先来的排前面。下面是某只股票某一刻的订单簿，号码是委托号，越小来得越早：
+
+<svg viewBox="0 0 760 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="一本订单簿某一刻的样子。卖方三档：10.03 元 600 股，10.02 元 400 股，10.01 元 800 股，其中 103 号 300 股在前，106 号 500 股在后。买方三档：10.00 元 1000 股，依次是 102 号 200 股、105 号 700 股、108 号 100 股；9.99 元 900 股；9.97 元 300 股。左边是每档总量，右边是每一笔委托的排队顺序。" style="display:block;width:760px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+  <style>
+    .obk-bg { fill: #fbfaf7; }
+    .obk-s { fill: #e3f0e4; stroke: #5d9467; stroke-width: 1.3; }
+    .obk-b { fill: #f8e3df; stroke: #bf6a5c; stroke-width: 1.3; }
+    .obk-hd { fill: #1c1b18; font-size: 13px; font-weight: 700; }
+    .obk-t { fill: #1c1b18; font-size: 13px; }
+    .obk-m { fill: #6b6558; font-size: 12px; }
+    .obk-ts { fill: #35693f; font-size: 14px; font-weight: 700; }
+    .obk-tb { fill: #a8402f; font-size: 14px; font-weight: 700; }
+    .obk-l { stroke: #b9b3a5; stroke-width: 1.2; fill: none; }
+    :root:is([data-theme="dark"], [data-theme="black"]) .obk-bg { fill: #17161b; }
+    :root:is([data-theme="dark"], [data-theme="black"]) .obk-s { fill: #1f3325; stroke: #6fae7b; }
+    :root:is([data-theme="dark"], [data-theme="black"]) .obk-b { fill: #3b2422; stroke: #d98476; }
+    :root:is([data-theme="dark"], [data-theme="black"]) .obk-hd { fill: #e9e7ef; }
+    :root:is([data-theme="dark"], [data-theme="black"]) .obk-t { fill: #e9e7ef; }
+    :root:is([data-theme="dark"], [data-theme="black"]) .obk-m { fill: #a19caf; }
+    :root:is([data-theme="dark"], [data-theme="black"]) .obk-ts { fill: #8fce9b; }
+    :root:is([data-theme="dark"], [data-theme="black"]) .obk-tb { fill: #f2a093; }
+    :root:is([data-theme="dark"], [data-theme="black"]) .obk-l { stroke: #55505f; }
+  </style>
+  <rect class="obk-bg" width="760" height="372" rx="10"/>
+  <text class="obk-hd" x="24" y="30">行情软件显示的：每档总量</text>
+  <text class="obk-hd" x="300" y="30">订单簿里记着的：每一笔委托，左边先到</text>
+  <g class="obk-m"><text x="24" y="56">档位</text><text x="88" y="56">价格（元）</text><text x="184" y="56">总量（股）</text><text x="300" y="56">队头</text></g>
+  <path class="obk-l" d="M276 18 V354"/>
+  <text class="obk-t" x="24" y="93">卖三</text><text class="obk-ts" x="88" y="93">10.03</text><text class="obk-t" x="184" y="93">600</text>
+  <rect class="obk-s" x="300" y="68" width="130" height="38" rx="5"/><text class="obk-t" x="365" y="92" text-anchor="middle">101 号 · 600 股</text>
+  <text class="obk-t" x="24" y="138">卖二</text><text class="obk-ts" x="88" y="138">10.02</text><text class="obk-t" x="184" y="138">400</text>
+  <rect class="obk-s" x="300" y="113" width="130" height="38" rx="5"/><text class="obk-t" x="365" y="137" text-anchor="middle">107 号 · 400 股</text>
+  <text class="obk-t" x="24" y="183">卖一</text><text class="obk-ts" x="88" y="183">10.01</text><text class="obk-t" x="184" y="183">800</text>
+  <rect class="obk-s" x="300" y="158" width="130" height="38" rx="5"/><text class="obk-t" x="365" y="182" text-anchor="middle">103 号 · 300 股</text>
+  <rect class="obk-s" x="442" y="158" width="130" height="38" rx="5"/><text class="obk-t" x="507" y="182" text-anchor="middle">106 号 · 500 股</text>
+  <path class="obk-l" stroke-dasharray="5 4" d="M24 212 H736"/>
+  <text class="obk-t" x="24" y="248">买一</text><text class="obk-tb" x="88" y="248">10.00</text><text class="obk-t" x="184" y="248">1000</text>
+  <rect class="obk-b" x="300" y="223" width="130" height="38" rx="5"/><text class="obk-t" x="365" y="247" text-anchor="middle">102 号 · 200 股</text>
+  <rect class="obk-b" x="442" y="223" width="130" height="38" rx="5"/><text class="obk-t" x="507" y="247" text-anchor="middle">105 号 · 700 股</text>
+  <rect class="obk-b" x="584" y="223" width="130" height="38" rx="5"/><text class="obk-t" x="649" y="247" text-anchor="middle">108 号 · 100 股</text>
+  <text class="obk-t" x="24" y="293">买二</text><text class="obk-tb" x="88" y="293">9.99</text><text class="obk-t" x="184" y="293">900</text>
+  <rect class="obk-b" x="300" y="268" width="130" height="38" rx="5"/><text class="obk-t" x="365" y="292" text-anchor="middle">104 号 · 900 股</text>
+  <text class="obk-t" x="24" y="338">买三</text><text class="obk-tb" x="88" y="338">9.97</text><text class="obk-t" x="184" y="338">300</text>
+  <rect class="obk-b" x="300" y="313" width="130" height="38" rx="5"/><text class="obk-t" x="365" y="337" text-anchor="middle">100 号 · 300 股</text>
+</svg>
+
+- **卖方在上，买方在下。** 最低的卖价 10.01 叫卖一，最高的买价 10.00 叫买一，两者差的 0.01 元叫价差。买一低于卖一，所以这些委托暂时都不能成交，只能挂着。
+- **一行是一档，一档是一条队。** 10.00 元这一档有三笔委托在排队：102 号先到，排在队头，108 号最晚，排在队尾。有人来卖，先成交的是 102 号。
+- **左边的总量是右边加出来的。** 200 + 700 + 100 = 1000。行情软件只给你看 1000 这个数，订单簿还知道它由哪三笔组成、谁先谁后。
+- **没人挂的价位就没有这一档。** 9.98 元没有委托，所以买二 9.99 往下直接是买三 9.97。
+
+这篇讲怎么用代码存这张图，让它每来一条消息都能很快改好。先写一个能当场写出来的版本，再看每一块换成什么会更快、代价是什么。
 
 ## 1. 订单簿要支持的操作 {#ops}
 
-1. **一本订单簿有四种操作**
+1. **四种操作，在上面那张图上各走一遍**
 
-   | 操作 | 手里有什么 | 要找到什么 |
-   |---|---|---|
-   | 新增委托 | 价格、方向、数量 | 这个价位的队尾 |
-   | 撤单 | 只有委托号 | 那笔委托，以及它在哪一档 |
-   | 成交 | 撮合时是对面最优价；重建时是双方的委托号 | 最优价那一档的队头，或者那笔委托 |
-   | 读盘口 | 什么都没有 | 买一、卖一，以及往外几档 |
+   每一行都从图上那一刻开始，互不影响。
+
+   | 操作 | 例子 | 手里有什么 | 要找到什么 | 图上怎么变 |
+   |---|---|---|---|---|
+   | 新增委托 | 109 号，10.00 元买 300 股 | 价格、方向、数量 | 10.00 这一档的队尾 | 排到 108 号后面，总量 1000 → 1300 |
+   | 撤单 | 撤掉 105 号 | 只有委托号 | 105 号在哪一档、排在哪 | 从队伍中间拿走，102 号后面直接是 108 号，总量 1000 → 300 |
+   | 成交 | 有人按 10.00 元卖出 200 股 | 卖出的数量 | 买一那一档的队头 | 102 号全部成交、离开，105 号变成队头，总量 1000 → 800 |
+   | 读盘口 | 策略要看现在的价格 | 什么都没有 | 买一和卖一 | 不变，读到买一 10.00 有 1000 股，卖一 10.01 有 800 股 |
 
    - **新增和撤单最多**：大部分委托没成交就撤了，所以这两种操作最该快。
    - **撤单只带委托号**：深圳的撤单消息里价格是 0，价格、方向、剩余量都要自己记着（[A 股行情 3.3](/zh/ref/a-share-market/#lookup)）。
 
 2. **三份数据各管一种找法**
-   - **价格 → 档**：新增时定位队尾，读盘口时往外走几档。
-   - **委托号 → 委托**：撤单和成交回报用。
-   - **最优价**：单独记着，不用每次去找。
+   - **价格 → 档**：给 10.00，找到图上那一行。新增时定位队尾，读盘口时往外走几档。
+   - **委托号 → 委托**：给 105，找到图上那个格子。撤单用，重建时处理成交消息也用。
+   - **最优价**：直接知道买一是 10.00、卖一是 10.01，不用每次去找。
 
 3. **撮合和重建用同一套结构**
    - **撮合自己决定谁和谁成交**：交易所、回测里的模拟撮合、测试用的模拟交易所都是这样。
@@ -43,18 +96,18 @@ toc: true
    - **价格相同比先后**：同一个价位上，先到的先成交，所以每一档是一个先进先出的队列。
 
 2. **一笔买单吃掉两档**
-   - **原来的卖盘**：10.01 元有 1 号 300 股、2 号 500 股，10.02 元有 3 号 400 股。
-   - **来一笔买单**：4 号，限价 10.02 元，买 1000 股。
+   - **还是开头那本订单簿**：卖方 10.01 元有 103 号 300 股、106 号 500 股，10.02 元有 107 号 400 股。
+   - **来一笔买单**：109 号，限价 10.02 元，买 1000 股。
 
-   | 次序 | 和谁成交 | 成交价 | 数量 | 4 号还剩 |
+   | 次序 | 和谁成交 | 成交价 | 数量 | 109 号还剩 |
    |---|---|---|---|---|
-   | 1 | 1 号 | 10.01 | 300 | 700 |
-   | 2 | 2 号 | 10.01 | 500 | 200 |
-   | 3 | 3 号 | 10.02 | 200 | 0 |
+   | 1 | 103 号 | 10.01 | 300 | 700 |
+   | 2 | 106 号 | 10.01 | 500 | 200 |
+   | 3 | 107 号 | 10.02 | 200 | 0 |
 
-   - **成交价是挂着的那笔的价格**：4 号愿意出 10.02，前 800 股仍按 10.01 成交。
-   - **部分成交不丢位置**：3 号剩下的 200 股还在 10.02 的队头。
-   - **买单没买够，剩下的就挂上去**：如果 4 号要买 2000 股，吃完 1200 股以后，剩下的 800 股排到买方 10.02 的队尾，成为新的买一。
+   - **成交价是挂着的那笔的价格**：109 号愿意出 10.02，前 800 股仍按 10.01 成交。
+   - **部分成交不丢位置**：107 号剩下的 200 股还在 10.02 的队头。
+   - **买单没买够，剩下的就挂上去**：如果 109 号要买 2000 股，吃完 1200 股以后，剩下的 800 股排到买方 10.02 的队尾，成为新的买一。
 
    - **由此得到一条不变的事实**：撮合完以后，买一一定低于卖一。只要还有价格够得着的两笔，撮合就不会停。这条后面拿来检查代码。
 
