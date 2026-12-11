@@ -1,6 +1,6 @@
 ---
 title: "高频系统的代码骨架：组件交换什么、怎么接、热循环长什么样"
-description: "高频架构页讲一条行情经过哪几段，这页讲代码怎么写：组件之间交出去的是哪几种定长结构体，热路径上为什么是直接调用、队列只放在线程边界，一个热线程的主循环长什么样，热路径上为什么不分配内存，打点放在哪；最后标出订单簿项目和实习的行情接入各在这条链的哪一段。"
+description: "高频架构页讲一条行情经过哪几段，这页讲代码怎么写：组件之间交出去的是哪几种定长结构体，热路径上为什么是直接调用、队列只放在线程边界，一个热线程的主循环长什么样、为什么一轮行情要有上限，发现缺口时哪个线程做什么，回报怎么改订单状态和风控额度，热路径上为什么不分配内存，打点放在哪；最后标出订单簿项目和实习的行情接入各在这条链的哪一段。"
 date: 2026-12-10
 slug: "hft-skeleton"
 chapter: "0"
@@ -14,7 +14,7 @@ mermaid: true
 
 > 代码骨架的本质：一个热线程从收包一路调用到发单，组件之间传的是定长结构体，队列只放在线程边界上。
 
-下面的代码是示意，没有编译，只用来说明结构。
+下面的代码只用来说明结构，省掉了成员定义。[4.4](#exec-report) 的订单状态和额度那段逻辑最容易错，单独编译过，用打乱、重复的回报随机测过。
 
 ## 1. 整体：一个热线程，旁路出去，指令进来 {#overview}
 
@@ -78,10 +78,9 @@ struct OrderRequest {
 struct ExecReport {
     uint64_t cl_ord_id;
     uint64_t exch_ord_id;
-    OrdStatus status;    // 已报、部分成交、全部成交、已撤、拒绝
+    OrdStatus status;    // 已报、部分成交、全部成交、已撤、撤单被拒、拒单
     int64_t  fill_price;
-    int64_t  fill_qty;
-    int64_t  leaves_qty; // 还剩多少没成交
+    int64_t  cum_qty;    // 到这条回报为止累计成交多少，去重靠它（4.4）
 };
 ```
 
@@ -106,9 +105,13 @@ public:
     void on_packet(const Packet& p, uint64_t rx_tsc) {
         for (const auto& raw : messages_in(p)) {
             MdEvent ev = decode(raw, rx_tsc);
-            if (!seq_.accept(ev)) continue;   // 重复的丢掉；缺口登记，见第 6 节
-            book_.apply(ev);                  // 直接调用，不经过队列
+            switch (seq_.check(ev.channel, ev.seq)) {
+                case Seq::Dup: break;                        // 另一路已经给过，丢掉
+                case Seq::Gap: on_gap(ev); break;            // 缺了，先存起来，见 3.3
+                case Seq::Next: book_.apply(ev); break;      // 直接调用，不经过队列
+            }
         }
+        book_.flush(rx_tsc);   // 整包处理完，才通知策略，见 4.3
     }
 
 private:
@@ -123,12 +126,36 @@ private:
 
 ### 3.2 线程边界上：队列 {#queues}
 
-| 方向 | 放什么 | 用什么 |
-|---|---|---|
-| 热线程 → 落盘、多个监控读者 | 行情、订单事件 | SPMC 广播环（[#5](/zh/posts/spmc-shared-memory-broadcast-ring/)） |
-| 热线程 → 日志线程 | 日志参数，格式化留给日志线程 | SPSC 队列（[#4](/zh/posts/lock-free-queue-logger-micro-batching/)） |
-| 热线程 → 统计线程 | 打点记录 | SPSC 队列（[#20 1.5](/zh/posts/tsc-latency-measurement/#15-热路径打点先记-tick换算和输出交给别的线程)） |
-| 控制台 → 热线程 | 启停、改参数、一键撤单 | SPSC 队列，热线程在两条行情之间 `try_pop` |
+| 方向 | 放什么 | 用什么 | 满了怎么办 |
+|---|---|---|---|
+| 热线程 → 落盘、多个监控读者 | 行情、订单事件 | SPMC 广播环（[#5](/zh/posts/spmc-shared-memory-broadcast-ring/)） | 不存在满：写者一直往前写，被套圈的读者自己发现、自己补 |
+| 热线程 → 日志线程 | 日志参数，格式化留给日志线程 | SPSC 队列（[#4](/zh/posts/lock-free-queue-logger-micro-batching/)） | 丢这一条，计数加一，事后能看出丢了多少 |
+| 热线程 → 统计线程 | 打点记录 | SPSC 队列（[#20 1.5](/zh/posts/tsc-latency-measurement/#15-热路径打点先记-tick换算和输出交给别的线程)） | 丢，计数加一。满的时候往往正是最忙的时候，丢多了，算出来的尾延迟会偏低 |
+| 控制台 → 热线程 | 启停、改参数、一键撤单 | SPSC 队列，热线程在两条行情之间 `try_pop` | 控制台那边等着重试。一键撤单绝不能丢 |
+
+- **队列满了的处理，原则是热线程永远不等别人。** 往外的队列，热线程发现满了就丢或者覆盖，因为等一次旁路线程，延迟就没有上限了。往里的队列反过来，热线程是读的一方，满了由控制台等。
+- **丢了必须能看见。** 每个会丢的队列都带一个丢弃计数，监控定时读。日志悄悄少几行，排查问题时会把人带偏。
+
+### 3.3 发现缺口：哪个线程做什么 {#gap}
+
+判断丢、重、乱只靠一个数：这个频道下一条要几号。规则见[行情接入 2.2](/zh/interview/market-access/#seq)，这里讲落到线程上谁做什么。
+
+```cpp
+enum class Seq : uint8_t { Next, Dup, Gap };
+
+Seq SeqTracker::check(uint32_t channel, uint64_t seq) {
+    uint64_t& next = next_[channel];
+    if (seq == next) { ++next; return Seq::Next; }
+    return seq < next ? Seq::Dup : Seq::Gap;
+}
+```
+
+1. **先等另一路。** A、B 两路发的内容一样，A 路少了一个包，B 路的那份多半几微秒后就到。所以刚发现缺口时，热线程只把后面的消息存进缓存，不急着去要重传。
+2. **等不到就把整个频道标成不可信。** 丢掉的那条是哪只股票的，没收到就不知道，所以不能只停一只。热线程通知策略撤掉这个频道里所有股票的挂单，停止报价。
+3. **重传交给另一个线程。** 重传走 TCP，要连接、要等、可能限流，放在热线程里会卡住别的频道。补数据线程把要回来的消息放进 SPSC 队列。
+4. **补回来的消息仍由热线程处理。** 它从队列里取出来，按序号先补缺的，再接上缓存里的，追上实时以后恢复报价。订单簿从头到尾只有一个线程写，所以不用加锁。
+
+- **缓存要有上限。** 缺口长时间补不上，缓存会一直涨。超过上限就放弃这段，把频道从头重放，这期间保持停报。
 
 ## 4. 热线程的主循环 {#hot-loop}
 
@@ -139,11 +166,13 @@ void HotThread::run() {
     pin_to_isolated_core(cfg_.core);   // 绑一个隔离核，见 #1
     warmup();                          // 开盘前用假行情把整条路跑几遍，见 #14
     while (running_) {
-        // 1. 行情：非阻塞地收，有多少处理多少
-        while (const Packet* p = md_rx_.poll()) {
+        // 1. 行情：非阻塞地收，一轮最多处理 kMaxBurst 个包
+        for (int i = 0; i < kMaxBurst; ++i) {
+            const Packet* p = md_rx_.poll();
+            if (!p) break;
             decoder_.on_packet(*p, rdtsc());   // 解码 → 查序号 → 改订单簿 → 策略
         }
-        // 2. 回报
+        // 2. 回报：一定要全部处理完，策略才知道自己现在的持仓
         while (const ExecReport* r = order_rx_.poll()) {
             om_.on_exec_report(*r);            // 改订单状态和持仓，再通知策略
         }
@@ -159,6 +188,10 @@ void HotThread::run() {
 
 - **不睡眠，一直轮询。** 睡下去再被唤醒要几微秒，比整条 tick-to-trade 还长（[#1](/zh/posts/cpu-affinity-core-isolation-numa/)）。
 - **收包是非阻塞的。** 内核旁路时是轮询网卡的收包队列；走内核时是非阻塞的 `recv` 或 `recvmmsg`。
+- **行情一轮要有上限，不能写成“有多少处理多少”。**
+  - 开盘那几秒，包来得比处理得快，`while (poll())` 会一直出不来。
+  - 这期间成交回报没人收，策略以为自己还没成交，可能重复下单。一键撤单和超时撤单也轮不上。
+- **上限取多大是个取舍。** 取小，回报和指令等得短，但每轮都要多轮询几次空队列。取大，行情吞吐高，回报等得久。常见是几个到几十个包，按“回报最多能等多久 ÷ 处理一个包多久”来定。例如回报最多等 10 µs，一个包 0.5 µs，上限就是 20。
 
 ### 4.2 一条行情触发一笔报单：策略 → 风控 → 订单管理 → 下单网关 {#tick-to-order}
 
@@ -179,7 +212,104 @@ void Strategy::on_book(const Book& book, const BookUpdate& u, uint64_t rx_tsc) {
 ```
 
 - **风控在发单前同步检查。** 全在内存里查表；检查不过就不发，订单管理把这笔记成拒绝。
+- **持仓检查要把在途单也算进去，见 [4.4](#exec-report)。**
 - **下单网关不现拼报文。** 报文模板提前填好固定字段，热路径上只改几个字段（[高频架构 6.1](/zh/ref/hft-architecture/#md-vs-order)）。
+
+### 4.3 什么时候叫策略：一条消息一次，还是一个包一次 {#when-to-call}
+
+1. **每条消息都叫一次，会算在半成品的盘口上。** 深圳一笔能立即成交的买单，先发一条逐笔委托，紧跟着才是几条成交。只处理完第一条时，买一已经高于卖一，这个盘口在交易所里从来没有出现过（[A 股行情 5.1](/zh/ref/a-share-market/#book-rules)）。
+2. **处理完整个包再叫，大部分半成品就过去了。** `book_.apply()` 只改订单簿，记下哪些股票变了；`book_.flush()` 在包尾对每只变过的股票叫一次策略。一只股票在一个包里变了 5 次，策略也只算 1 次。
+3. **一串消息可能跨两个包，所以还要再查一次。** 叫策略之前看买一是不是低于卖一，不是就先跳过，等下一个包。
+
+- **代价：包里第一条消息要等后面几条解码完。** 一个包几条到几十条，多等的是几百纳秒到几微秒。极端追求首条延迟的策略会反过来做，每条都触发，自己识别半成品。
+- **积压时这样做更划算。** 落后很多时，中间状态已经过时，先把订单簿追到最新再算一次就够。注意只能合并策略的计算，订单簿的每一条都不能跳。
+
+### 4.4 收到回报：订单状态、持仓和额度一起改 {#exec-report}
+
+一笔单发出去以后，状态不是由自己决定的，是跟着回报走的：
+
+```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 26, "rankSpacing": 34, "padding": 6}, "themeVariables": {"fontSize": "13px"}}}%%
+flowchart LR
+  P[已发出] -->|已报| L[挂单中]
+  P -->|拒单| R[已拒绝]
+  L -->|全部成交| F[全部成交]
+  L -->|发出撤单| C[撤单中]
+  C -->|撤单被拒| L
+  C -->|已撤| X[已撤]
+  C -->|撤单到达前先成交了| F
+```
+
+```cpp
+enum class OrdState : uint8_t { PendingNew, Live, PendingCancel, Filled, Canceled, Rejected };
+inline bool is_final(OrdState s) { return s >= OrdState::Filled; }
+
+struct LiveOrder {
+    uint32_t sec;
+    Side     side;
+    int64_t  qty;
+    int64_t  filled   = 0;   // 已经记进持仓的成交量
+    int64_t  reserved = 0;   // 还占着风控额度的量
+    OrdState state    = OrdState::PendingNew;
+};
+
+// 每只股票一份。buy_open、sell_open 是发出去还没了结的量
+struct Exposure { int64_t pos = 0, buy_open = 0, sell_open = 0; };
+
+// 发单前：按“在途单全部成交”算最坏的持仓
+bool check_position(const Exposure& e, Side side, int64_t qty, int64_t limit) {
+    if (side == Side::Buy) return e.pos + e.buy_open + qty <= limit;
+    return e.pos - e.sell_open - qty >= -limit;
+}
+
+void reserve(LiveOrder& o, Exposure& e) {
+    o.reserved = o.qty;
+    (o.side == Side::Buy ? e.buy_open : e.sell_open) += o.qty;
+}
+
+void release(LiveOrder& o, Exposure& e, int64_t qty) {
+    qty = std::min(qty, o.reserved);
+    o.reserved -= qty;
+    (o.side == Side::Buy ? e.buy_open : e.sell_open) -= qty;
+}
+
+void on_exec_report(LiveOrder& o, Exposure& e, const ExecReport& r) {
+    // 1. 先记成交。用累计成交量算差，重复的、晚到的回报算出来不大于 0
+    int64_t newly = r.cum_qty - o.filled;
+    if (newly > 0) {
+        o.filled = r.cum_qty;
+        e.pos += (o.side == Side::Buy ? newly : -newly);
+        release(o, e, newly);
+    }
+    // 2. 再改状态。已经了结的不再往回改
+    if (is_final(o.state)) return;
+    switch (r.status) {
+        case OrdStatus::Accepted:                     // 撤单已经发出去的，保持“撤单中”
+            if (o.state == OrdState::PendingNew) o.state = OrdState::Live;
+            break;
+        case OrdStatus::PartFilled:
+            if (o.state == OrdState::PendingNew) o.state = OrdState::Live;
+            break;
+        case OrdStatus::CancelRejected:               // 撤单被拒：单子还在
+            if (o.state == OrdState::PendingCancel) o.state = OrdState::Live;
+            break;
+        case OrdStatus::Filled:   o.state = OrdState::Filled;   break;
+        case OrdStatus::Canceled: o.state = OrdState::Canceled; break;
+        case OrdStatus::Rejected: o.state = OrdState::Rejected; break;
+    }
+    // 3. 了结了，把没成交的那部分额度还回去
+    if (is_final(o.state)) release(o, e, o.reserved);
+}
+```
+
+1. **撤单发出去不等于撤掉了。** 撤单在路上时，这笔单照样可能成交。所以“撤单中”仍然要能接收成交，持仓照改，额度要等到“已撤”回来才能全部放掉。
+2. **成交量用累计值算差，不用单次成交量累加。** 断线重连后柜台常把回报重发一遍，两条回报也可能先后颠倒。用 `cum_qty` 减去已经记过的量，重复的算出来是 0，晚到的算出来是负数，都自动跳过。
+3. **先记成交，再看状态。** “已撤”先到、最后一笔成交后到的情况是有的。如果一看到单子已了结就直接返回，这笔成交就漏了，持仓从此对不上。
+4. **额度按最坏情况占。** 例子：持仓上限 1000 股，现在持仓 0，已经挂出去一笔 1000 股的买单。只看持仓，还能再买 1000；算上在途单，一股都不能再买。发单时占住，成交的部分转成持仓，没成交的部分等了结时还回去。
+   - **A 股卖出还要看可卖数量**：当天买的不能卖，可卖量是昨天的持仓减去今天已卖的，再减去在途的卖单。
+5. **柜台一直不回怎么办。** 发出去很久没有任何回报，不能当成没发。定时器发现超时就去查单，查清楚之前额度一直占着，宁可少下单，不能重复下单。
+
+- **自成交也在发单前查。** 自己在 10.00 挂着买单，又要发一笔 10.00 的卖单，两笔会互相成交，交易所会当成异常交易来查。做法是按股票记下自己买单的最高价和卖单的最低价，新单价格够得着就先撤旧单，或者不发。
 
 ## 5. 内存：热路径上不分配 {#memory}
 
