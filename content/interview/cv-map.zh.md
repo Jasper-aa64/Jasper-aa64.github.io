@@ -143,7 +143,7 @@ toc: true
 
 ### 3.4 性能验证 {#verify}
 
-[提速必须稳定地超出程序自身的运行波动才采纳](/zh/interview/cv-skill/#verify-model)。[先不改代码，把同一个程序成对多跑几轮（A/A 测试），量出这个波动有多大，据此定轮数](/zh/interview/cv-skill/#verify-aa)；[再让新旧版本逐轮交替运行、先后随机，使机器状态的起伏和先跑后跑的差别对两边一样](/zh/interview/cv-skill/#verify-paired)；[最后在新跑的数据上看差值的置信区间是否全在提速一侧](/zh/interview/cv-skill/#verify-confirm)。
+[提速必须稳定地超出程序自身的运行波动才采纳](/zh/interview/cv-skill/#verify-model)。[先不改代码，把同一个程序成对多跑几轮（A/A 测试），量出这个波动有多大，据此定轮数](/zh/interview/cv-skill/#verify-aa)；[再让新旧版本逐轮交替运行、先后随机，抵消机器状态变化和运行顺序的影响](/zh/interview/cv-skill/#verify-paired)；[最后在新跑的数据上看差值的置信区间是否全在提速一侧](/zh/interview/cv-skill/#verify-confirm)。
 
 → 比对输出（简历没写，被问再讲）：[skill 4.3](/zh/interview/cv-skill/#verify-correctness)
 
