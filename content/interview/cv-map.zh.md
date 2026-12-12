@@ -141,9 +141,11 @@ toc: true
 
 [开跑前写好测量条件，看到候选数据后不再改](/zh/interview/cv-skill/#verify-contract)：[编译器版本、优化级别与全部编译选项与生产构建一致](/zh/interview/cv-skill/#verify-contract)；[记录 CPU 频率策略与睿频、绑核与隔离核、大页、NUMA 放置与预热，排除其他负载干扰](/zh/interview/cv-skill/#verify-contract)；[采纳规则和轮数也在看到结果前定好](/zh/interview/cv-skill/#verify-confirm)。
 
-### 3.4 正确性与性能验证 {#verify}
+### 3.4 性能验证 {#verify}
 
-[每个改动先比对全部输出内容，与原版不一致即否决](/zh/interview/cv-skill/#verify-correctness)；[计时按轮配对，每轮新旧版本各跑一次、先后顺序随机](/zh/interview/cv-skill/#verify-paired)；[先做 A/A 测试：代码不改，同一个程序配对多跑几轮，看结果天然差多少，据此定轮数](/zh/interview/cv-skill/#verify-aa)；[筛选与确认分开，确认用新数据，差值的置信区间整个落在“更快”一侧才采纳](/zh/interview/cv-skill/#verify-confirm)。
+[提速必须稳定地超出程序自身的运行波动才采纳](/zh/interview/cv-skill/#verify-model)。[先不改代码，把同一个程序成对多跑几轮（A/A 测试），量出这个波动有多大，据此定轮数](/zh/interview/cv-skill/#verify-aa)；[再让新旧版本逐轮交替运行、先后随机，使机器状态的起伏和先跑后跑的差别对两边一样](/zh/interview/cv-skill/#verify-paired)；[最后在新跑的数据上看差值的置信区间是否全在提速一侧](/zh/interview/cv-skill/#verify-confirm)。
+
+→ 比对输出（简历没写，被问再讲）：[skill 4.3](/zh/interview/cv-skill/#verify-correctness)
 
 → 流程：[回测专页第 4 节](/zh/interview/backtest-framework/#backtest-flow)
 
