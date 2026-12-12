@@ -119,11 +119,11 @@ toc: true
 
 → 代码：[改之前的定长数组](/zh/interview/backtest-framework/#load)、[改之后的 `Tick`、`StockDay`、`Arena`](/zh/interview/backtest-framework/#data)；完整程序 [回测专页 7.1](/zh/interview/backtest-framework/#hw-backtest-opt) {{< star-link anchor="backtest-star" >}}
 
-## 3. 项目 1：C++ 性能自动优化 Agent Skill {#project}
+## 3. 项目 1：C++ 性能优化 Agent Skill {#project}
 
 专页：[项目 1](/zh/interview/cv-skill/)，一条一节。
 
-针对 coding agent 自动优化 C++ 时的两类问题：一是[缺少领域经验，优化补丁效果不稳定](/zh/interview/cv-skill/#skill-signals)；二是[缺少可靠的性能测量方法，常把测量波动误判为提速](/zh/interview/cv-skill/#verify-paired)。为此[设计性能优化流程并封装为 Agent skill](/zh/interview/cv-skill/#skill-what)，[由 Agent 按流程自主完成剖析、改写、验证与决策，全程留痕、结果可复现](/zh/interview/cv-skill/#skill-why)。
+针对 coding agent 榨干 C++ 程序性能时的两类问题：一是[缺少领域经验，优化补丁效果不稳定](/zh/interview/cv-skill/#skill-signals)；二是[缺少可靠的性能测量方法，常把测量波动误判为提速](/zh/interview/cv-skill/#verify-paired)。为此[设计性能优化流程并封装为 Agent skill](/zh/interview/cv-skill/#skill-what)，[由 Agent 按流程自主完成剖析、改写、验证与决策，全程留痕、结果可复现](/zh/interview/cv-skill/#skill-why)。
 
 ### 3.1 分诊与 perf 剖析 {#triage}
 
