@@ -139,7 +139,7 @@ toc: true
 
 ### 3.3 开跑前锁定条件 {#contract}
 
-[编译器版本、-O2 或 -O3 这类优化级别以及全部编译选项都与生产构建一致](/zh/interview/cv-skill/#verify-contract)；[CPU 频率与睿频、绑核与隔离核、大页、NUMA 放置固定并记录，看到结果后不再改](/zh/interview/cv-skill/#verify-contract)。
+[编译器版本、-O2 或 -O3 这类优化级别以及全部编译选项都与生产构建一致](/zh/interview/cv-skill/#verify-contract)；[固定并记录 CPU 频率与睿频、绑核与隔离核、大页和 NUMA 放置](/zh/interview/cv-skill/#verify-contract)。
 
 ### 3.4 性能验证 {#verify}
 
