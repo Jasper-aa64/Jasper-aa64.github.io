@@ -139,11 +139,11 @@ toc: true
 
 ### 3.3 实验约定 {#contract}
 
-[开跑前写好测量条件，看到候选数据后不再改](/zh/interview/cv-skill/#verify-contract)：[编译器版本、优化级别与全部编译选项与生产构建一致](/zh/interview/cv-skill/#verify-contract)；[记录 CPU 频率策略与睿频、绑核与隔离核、大页、NUMA 放置与预热，排除其他负载干扰](/zh/interview/cv-skill/#verify-contract)；[判定规则与最小收益同样事先定好](/zh/interview/cv-skill/#verify-confirm)。
+[开跑前写好测量条件，看到候选数据后不再改](/zh/interview/cv-skill/#verify-contract)：[编译器版本、优化级别与全部编译选项与生产构建一致](/zh/interview/cv-skill/#verify-contract)；[记录 CPU 频率策略与睿频、绑核与隔离核、大页、NUMA 放置与预热，排除其他负载干扰](/zh/interview/cv-skill/#verify-contract)；[采纳规则和轮数也在看到结果前定好](/zh/interview/cv-skill/#verify-confirm)。
 
 ### 3.4 正确性与性能验证 {#verify}
 
-[每个改动先比对全部输出内容，与原版不一致即否决](/zh/interview/cv-skill/#verify-correctness)；[计时按轮配对，每轮新旧版本各跑一次、先后顺序随机](/zh/interview/cv-skill/#verify-paired)；[先让同一版本自比量出噪声，据此定轮数](/zh/interview/cv-skill/#verify-aa)；[筛选与确认分开，确认用新数据，差值的置信区间不含 0 且达到最小收益才采纳](/zh/interview/cv-skill/#verify-confirm)。
+[每个改动先比对全部输出内容，与原版不一致即否决](/zh/interview/cv-skill/#verify-correctness)；[计时按轮配对，每轮新旧版本各跑一次、先后顺序随机](/zh/interview/cv-skill/#verify-paired)；[先做 A/A 测试：代码不改，同一个程序配对多跑几轮，看结果天然差多少，据此定轮数](/zh/interview/cv-skill/#verify-aa)；[筛选与确认分开，确认用新数据，差值的置信区间整个落在“更快”一侧才采纳](/zh/interview/cv-skill/#verify-confirm)。
 
 → 流程：[回测专页第 4 节](/zh/interview/backtest-framework/#backtest-flow)
 

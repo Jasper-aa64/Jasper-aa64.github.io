@@ -37,7 +37,7 @@ performance-optimization/
 ├── SKILL.md                    入口：分诊表、实验约定、筛选与确认、停的规则、落地前检查
 ├── references/
 │   ├── evidence.md             形成假设时的证据清单
-│   ├── decision-rule.md        小改动怎么判：置信区间加最小收益
+│   ├── decision-rule.md        小改动怎么判：配对区间、轮数、代码位置
 │   ├── floors.md               两个“地板”：算的下限、等数据的下限
 │   ├── splitting-machines.md   一台数指令、另一台计时，怎么分工
 │   ├── virtual-machine.md      只在虚拟机上读：没有硬件计数器怎么办
@@ -319,13 +319,13 @@ grep -rH "^signal:" --include="*.md" --exclude="*.zh.md" <blog-root>/content/bot
 
 > **简历原文**
 >
-> **实验约定**：开跑前写好测量条件，看到候选数据后不再改：编译器版本、优化级别与全部编译选项与生产构建一致；记录 CPU 频率策略与睿频、绑核与隔离核、大页、NUMA 放置与预热，排除其他负载干扰；判定规则与最小收益同样事先定好
+> **实验约定**：开跑前写好测量条件，看到候选数据后不再改：编译器版本、优化级别与全部编译选项与生产构建一致；记录 CPU 频率策略与睿频、绑核与隔离核、大页、NUMA 放置与预热，排除其他负载干扰；采纳规则和轮数也在看到结果前定好
 >
-> **正确性与性能验证**：每个改动先比对全部输出内容，与原版不一致即否决；计时按轮配对，每轮新旧版本各跑一次、先后顺序随机；先让同一版本自比量出噪声，据此定轮数；筛选与确认分开，确认用新数据，差值的置信区间不含 0 且达到最小收益才采纳
+> **正确性与性能验证**：每个改动先比对全部输出内容，与原版不一致即否决；计时按轮配对，每轮新旧版本各跑一次、先后顺序随机；先做 A/A 测试：代码不改，同一个程序配对多跑几轮，看结果天然差多少，据此定轮数；筛选与确认分开，确认用新数据，差值的置信区间整个落在“更快”一侧才采纳
 
 ### 4.1 开跑前写实验约定：编译和机器状态先定死 {#verify-contract}
 
-- **约定在看到任何候选数据之前写好**：看了结果再定条件，等于让数据自己挑门槛。约定里写编译配置、机器状态、判定规则和最小收益，后面几小节都以它为准。
+- **约定在看到任何候选数据之前写好**：看了结果再定条件，等于让数据自己挑门槛。约定里写编译配置、机器状态、采纳规则和轮数，后面几小节都以它为准。
 - **编译配置要和生产一致**：
   - **要记的**：编译器和版本、优化级别和每一个编译选项、构建类型、是否开 LTO 和 PGO、是否带 sanitizer。
   - **为什么**：同一份代码在 `-O0` 和 `-O2` 下热点完全不同；ASan 给每次访存加检查，测出来的瓶颈是检查本身。调试版和 sanitizer 版跑出来的数只能证明对不对，不能证明快不快。
@@ -336,7 +336,7 @@ grep -rH "^signal:" --include="*.md" --exclude="*.zh.md" <blog-root>/content/bot
   - **别的负载怎么挡**：加锁独占机器，或者挑安静的时段跑。
   - **大页、NUMA 放置、预热**：大页影响 TLB 缺失；跨 NUMA 节点访存慢一截；刚启动的程序前几次偏慢，要先跑几遍再记。
   - **记实际看到的值，不记打算怎么设**：为这次实验改过的设置，跑完恢复，前后两个值都写下来。
-- **判定规则一起写进约定**：筛选和确认各用什么规则、最小收益多少、跑多少轮、什么时候停，都在这里定，做法见 [4.6](#verify-confirm)。
+- **判定规则一起写进约定**：筛选和确认各用什么规则、想测出多大的提速、跑多少轮、什么时候停，都在这里定，做法见 [4.6](#verify-confirm)，为什么这样定见 [4.8](#verify-model)。
 
 ### 4.2 每个改动单独验证：一次只改一件事 {#verify-one-change}
 
@@ -386,18 +386,18 @@ def paired(base, cand, rounds=30):
 
 mean, (lo, hi) = paired("./prog_base", "./prog_cand")
 print(f"mean {mean:+.1%}, 95% CI [{lo:+.1%}, {hi:+.1%}]")
-# 区间整个在 0 的负侧，而且平均差达到事先定的最小收益：采纳
+# 区间整个在 0 的负侧：采纳
 # 区间跨过 0：没有确认，不采纳
 ```
 
 ### 4.5 先证明测量本身可靠：A/A {#verify-aa}
 
-- **A/A 是拿同一个版本当新旧两边**：按同样的流程跑，两边的差应该围着 0，区间要跨过 0。
+- **A/A 测试：代码不改，同一个程序配对多跑几轮，看结果天然差多少**：代码没动，两次跑出来的差只能来自机器，所以这个差就是噪声。它应该围着 0，区间要跨过 0。
 - **A/A 的区间如果偏离 0，或者宽得离谱**：测量入口有问题（顺序没真随机、有残留状态、机器太吵），这时候的“提速”一律不算数，先修测量。
 - **A/A 的宽度告诉你能测到多小的提速**：A/A 的区间是 ±2%，那 1% 的提速就测不出来。
 - **再加一个已知的变慢**：人为加几十纳秒的空转，测量流程必须判得出来。
 - **查清楚计时本身要多久**：空量一次。它混在每个读数里，算差值时会抵消，算百分比时要扣掉。
-- **查清楚代码换个位置会差多少**：同一份源码，只在中间垫几个字节再编译，也会差几纳秒。比这更小的提速，要有别的证据，比如指令数确实少了。
+- **查清楚代码换个位置会差多少**：同一份源码，只在源码里垫几个永远执行不到的字节再编译，按配对多轮比。WonderTrader 线 3 实测最多约 4 ns。比这更小的提速分不清是改动还是位置，所以每边轮换几种只差位置的构建，让位置的差混进噪声里，见 [4.8](#verify-model)。
 - **刚编译出来的程序先跑几遍**：前几次可能明显更慢，等读数稳定了再开始记。
 - **不要拿 A/A 里最大的一次差当门槛**：A/A 跑得越多，最大值只会越大，门槛反而越严。候选多跑几轮，门槛也不会降。
 - **用平均差的置信区间当门槛**：轮数翻四倍，区间大约缩到一半，想测更小的提速就多跑几轮。
@@ -406,7 +406,8 @@ print(f"mean {mean:+.1%}, 95% CI [{lo:+.1%}, {hi:+.1%}]")
 
 - **筛选用来选候选**：便宜，样本少，只决定哪些候选值得确认。
 - **筛选要宁松勿严**：放错一个，只是多跑一次确认。错杀一个，这个优化就丢了。
-- **确认要同时看显著和大小**：区间不含 0，说明确实变快了。平均差还要达到最小收益，比如 3%，否则跑够多轮，再小的改动都能通过。
+- **确认看区间**：配对差的 95% 置信区间整个落在“更快”一侧才采纳；跨过 0 就是没有确认。
+- **想测出多大的提速，事先声明，只用来定轮数**：比如想测出 5 ns，按 A/A 的噪声算出要跑多少轮。它不当采纳门槛：门槛如果没有测量上的来源，就是拍脑袋。
 - **轮数开跑前定死**：不能看着差一点就加跑。没过只能说“没有确认”，不能说“没效果”。
 - **确认用新跑的数据**：同一批候选，筛选里最好的那个数是被“挑出来”的，天然偏乐观；确认必须重新测，报告里写确认的数。
 - **每个候选还有守卫指标**：目标指标变好的同时，内存、启动时间、另一端的尾部延迟不能变差，超过容差就否决。
@@ -421,7 +422,97 @@ print(f"mean {mean:+.1%}, 95% CI [{lo:+.1%}, {hi:+.1%}]")
 > 1. **一次一个改动**：改动混在一起，快了不知道是谁，错了也不知道是谁。
 > 2. **先比输出**：不一致直接否决，不看速度；浮点用容差，容差开跑前定。
 > 3. **再配对计时**：新旧紧挨着各跑一次，顺序随机，逐轮算差，因为频率温度会随时间漂，按轮配对能抵消。
-> 4. **采纳的条件**：平均差的 95% 置信区间整个落在更快的一侧，并且达到事先定的最小收益。先做 A/A 证明测量可靠，确认用新跑的数据，不用筛选时的。
+> 4. **采纳的条件**：平均差的 95% 置信区间整个落在更快的一侧。先做 A/A 证明测量可靠、量出噪声，按噪声和想测出的提速定轮数；确认用新跑的数据，不用筛选时的。
+
+### 4.8 把这套流程写成统计模型：每一步消掉哪一项 {#verify-model}
+
+- **第 i 轮，旧版和新版各跑一次，读数写成**：
+
+  $$\begin{aligned} T^{\text{旧}}_i &= \mu + b_i + o^{\text{旧}}_i + c^{\text{旧}} + e^{\text{旧}}_i \\ T^{\text{新}}_i &= \mu + \delta + b_i + o^{\text{新}}_i + c^{\text{新}} + L + e^{\text{新}}_i \end{aligned}$$
+
+- **每一项是什么，流程里怎么处理**：
+
+  | 项 | 含义 | 怎么处理 |
+  |---|---|---|
+  | $\delta$ | 改动本身带来的提速，**要估的就是它** | — |
+  | $b_i$ | 这一轮的机器状态：频率、温度、别的进程 | **配对**：两版在同一轮里跑，相减就消掉 |
+  | $o$ | 先跑还是后跑：后跑的沾前一个热缓存的光 | **轮内随机顺序**：一半轮次沾光、一半吃亏，期望是 0 |
+  | $c$ | 这一份可执行文件的加载地址带来的偏差 | **每边多份拷贝轮换**：各份的偏差互相平均掉 |
+  | $L$ | 改代码以后，后面的代码整体挪位置带来的差 | **每边轮换几种只差位置的构建**，见下面 |
+  | $e$ | 剩下的随机噪声 | **多跑几轮**，用区间描述 |
+
+- **两版相减，每轮的差是**：
+
+  $$d_i = T^{\text{新}}_i - T^{\text{旧}}_i = \delta + L + (o^{\text{新}}_i - o^{\text{旧}}_i) + (c^{\text{新}} - c^{\text{旧}}) + (e^{\text{新}}_i - e^{\text{旧}}_i)$$
+
+  $b_i$ 已经消掉；顺序随机、拷贝轮换以后，$o$ 和 $c$ 的平均是 0。剩下的平均值是 $\delta + L$。
+- **A/A 检验的就是上面这些消法有没有生效**：A/A 两边是同一个程序，$\delta = L = 0$。如果区间围着 0，说明 $b$、$o$、$c$ 确实消掉了；它的标准差 $\sigma_d$ 就是噪声大小，下面定轮数要用。
+- **置信区间**：$\bar d \pm t_{0.975,\,n-1}\, s_d / \sqrt{n}$。整个落在“更快”一侧才采纳。
+- **轮数怎么定**：
+
+  $$n \approx \left( \frac{(z_{0.975} + z_{0.8})\, \sigma_d}{\Delta} \right)^2 = \left( \frac{2.8\, \sigma_d}{\Delta} \right)^2$$
+
+  - **$z_{0.975} = 1.96$**：显著性 0.05；**$z_{0.8} = 0.84$**：真有这么大的提速时，80% 的把握测出来。两者相加就是 2.8。
+  - **$\Delta$ 是“想测出的最小提速”**：统计上叫最小关注效应量（SESOI）。它必须事先声明，**只用来定轮数，不当采纳门槛**。例：$\sigma_d = 10$ ns、想测出 5 ns，约 31 轮。
+- **$L$ 计时分不开，所以让它变成噪声**：
+  - **为什么分不开**：改一行代码，后面的函数整体挪位置，对齐和缓存落点跟着变。这部分差和 $\delta$ 一起出现在每一轮里，跑多少轮都分不开。
+  - **做法**：每边编几种只差位置的构建（源码里垫几个永远执行不到的字节），和拷贝一起轮换。这样 $L$ 就在各轮之间随机变化，被算进区间的宽度里。这是 STABILIZER 的思路，它在运行时反复随机化代码、栈和堆的位置。
+  - **实测有多大**：WonderTrader 线 3 在本机按 32 轮配对重测，同一份源码只垫字节挪位置，6 对比较里只有 1 对刚过线，差约 4 ns；12-11 只跑 8 轮时估的 7 ns 没有复现。
+- **模型的两个前提**：
+  - **各轮独立**：一轮的状态不拖到下一轮。所以每轮重新启动进程、轮换拷贝。
+  - **差值没有极端轮**：t 区间用的是平均值，一轮异常会把它拉偏。下一节拿真实数据检查。
+
+### 4.9 这套做法准不准：同一份数据换三种算法 {#verify-check}
+
+- **三种算法**：
+  - **配对 t 区间**：上一节的公式，现在用的。
+  - **自助法**：把 32 轮的差有放回地抽 2 万次，看平均值落在哪，不假设差值长什么样。
+  - **Hodges–Lehmann 估计**：所有两两差值平均的中位数，按秩算，一轮异常拉不动它。
+- **WonderTrader 线 3 的真实数据**：
+
+  | 数据 | t 区间（ns） | 自助法（ns） | Hodges–Lehmann（ns） |
+  |---|---|---|---|
+  | 终测，32 轮 | −225.1 到 −217.1 | −224.9 到 −217.4 | −220.6 |
+  | G2，32 轮 | −33.7 到 −27.0 | −33.5 到 −27.2 | −30.3 |
+  | A/A，32 轮 | −2.0 到 +3.8 | −1.8 到 +3.6 | +0.8 |
+  | G1，32 轮 | −49.0 到 −33.6 | −49.6 到 −35.2 | −36.6 |
+
+  - **前三行三种算法几乎一样**：换算法不改变任何结论。
+  - **G1 有一轮离中位数 14 倍 MAD**：平均值被拉到 −41.3，Hodges–Lehmann 只有 −36.6，差约 5 ns。这次不影响结论，提速小的时候就可能影响。
+- **真正的弱点有三个，各有对应的改进**：
+  1. **一轮异常会拉偏平均值**：平均值旁边同时报 Hodges–Lehmann，两者差得多就先查那一轮。
+  2. **贴着 0 的结果是在掷硬币**：12-11 的一组 A/A（16 轮），t 区间 −0.0 到 +6.6，自助法 +0.3 到 +6.2，同一个程序换种算法就“显著”了。事先按计划分批加跑（序贯检验），比临时加跑严谨，也省轮数。
+  3. **候选一多，误收会累积**：每个没效果的候选有约 2.5% 被误收，试 40 个平均误收 1 个。筛选和确认分开、确认用新数据，是主要的防线。
+- **收益最大的改进是降噪本身**：现在每轮的差的标准差是 7–12 ns。噪声减半，同样精度只要四分之一的轮数，换算法换不来这么多。办法是固定频率、关睿频、热线程独占隔离核、每次运行处理更多条行情。
+- **它回答的问题有边界**：区间说的是“这台机器、这份负载上更快”。换到生产机不一定，所以最后在最接近生产的机器上再复核一次方向。
+
+### 4.10 文献和可以对照的仓库 {#verify-refs}
+
+| 做法 | 出处 |
+|---|---|
+| 不能只跑一次，用置信区间报性能 | Georges, Buytaert, Eeckhout. [Statistically Rigorous Java Performance Evaluation](https://doi.org/10.1145/1297027.1297033). OOPSLA 2007 |
+| 多层随机效应模型，按各层方差决定每层跑多少次；提速报比值的置信区间 | Kalibera, Jones. [Rigorous Benchmarking in Reasonable Time](https://doi.org/10.1145/2464157.2464160). ISMM 2013 |
+| 每轮把各版本按随机顺序各跑一次（RMIT） | Abedi, Brecht. [Conducting Repeatable Experiments in Highly Variable Cloud Computing Environments](https://doi.org/10.1145/3030207.3030229). ICPE 2017 |
+| 新旧版同时跑，同时受干扰、互相抵消 | Bulej, Horký, Tůma, Farquet, Prokopec. [Duet Benchmarking: Improving Measurement Accuracy in the Cloud](https://doi.org/10.1145/3358960.3379132). ICPE 2020 |
+| 链接顺序、环境变量长度这类“无害”的设置会造成系统偏差 | Mytkowicz, Diwan, Hauswirth, Sweeney. [Producing Wrong Data Without Doing Anything Obviously Wrong!](https://doi.org/10.1145/1508244.1508275). ASPLOS 2009 |
+| 反复随机化代码、栈、堆的位置，让位置效应变成噪声 | Curtsinger, Berger. [STABILIZER: Statistically Sound Performance Evaluation](https://doi.org/10.1145/2451116.2451141). ASPLOS 2013 |
+| 预热不一定会稳定下来，用变点分析判断 | Barrett, Bolz-Tereick, Killick, Mount, Tratt. [Virtual Machine Warmup Blows Hot and Cold](https://doi.org/10.1145/3133876). OOPSLA 2017 |
+| 报告规范：环境、统计量、次数怎么定都要写清 | Hoefler, Belli. [Scientific Benchmarking of Parallel Computing Systems](https://doi.org/10.1145/2807591.2807644). SC 2015 |
+| 同一实例上新旧按随机顺序跑，用秩和检验和自助区间找回归 | Laaber, Scheuner, Leitner. [Software Microbenchmarking in the Cloud. How Bad Is It Really?](https://doi.org/10.1007/s10664-019-09681-1). Empirical Software Engineering, 2019 |
+| A/A 测试 | Kohavi, Tang, Xu. [Trustworthy Online Controlled Experiments](https://www.cambridge.org/universitypress/subjects/computer-science/knowledge-management-databases-and-data-mining/trustworthy-online-controlled-experiments-practical-guide-b-testing), 第 19 章 The A/A Test. Cambridge, 2020 |
+| 最小关注效应量（SESOI）：事先声明，用来定样本量和等效区间 | Lakens. [Equivalence Tests: A Practical Primer for t Tests, Correlations, and Meta-Analyses](https://pmc.ncbi.nlm.nih.gov/articles/PMC5502906). Social Psychological and Personality Science, 2017 |
+| 按秩的位置估计 | Hodges, Lehmann. [Estimates of Location Based on Rank Tests](https://doi.org/10.1214/aoms/1177704172). Annals of Mathematical Statistics, 1963 |
+| 自助法 | Efron, Tibshirani. An Introduction to the Bootstrap. Chapman & Hall, 1993 |
+| 分批判定、不够清楚再按计划加跑 | Jennison, Turnbull. Group Sequential Methods with Applications to Clinical Trials. Chapman & Hall/CRC, 2000 |
+| 噪声环境下的计时估计 | Chen, Revels, Edelman. [Robust Benchmarking in Noisy Environments](https://arxiv.org/abs/1608.04295). arXiv, 2016 |
+
+| 仓库 | 可以学它什么 |
+|---|---|
+| [STABILIZER](https://people.cs.umass.edu/~emery/plasma/emery/stabilizer.html) | 运行时随机化代码、栈、堆的位置。已不维护，只支持很老的 LLVM，适合读思路 |
+| [softdevteam/krun](https://github.com/softdevteam/krun) 和 [warmup_stats](https://github.com/softdevteam/warmup_stats) | krun 控制混杂因素，比如每次运行前重启机器；warmup_stats 分析预热，读 krun 的结果 |
+| [pyperf](https://pyperf.readthedocs.io/en/latest/system.html) | `pyperf system tune` 检查和设置隔离核、睿频；工作进程自动绑到隔离核 |
+| [Criterion.rs](https://github.com/bheisler/criterion.rs) | 自助法求区间；“噪声阈值”会把统计上显著但很小的变化当成噪声过滤掉，阈值是经验值（旧版文档写 1%，现在的用户指南写 ±2%） |
+| [BenchmarkTools.jl](https://github.com/JuliaCI/BenchmarkTools.jl) | 上面 Chen 等人论文的实现，用在 Julia 语言自己的持续集成里 |
 
 ## 5. 缓存性能瓶颈案例：卡在等内存，先让缺失重叠，再分给两个核 {#skill-case}
 
