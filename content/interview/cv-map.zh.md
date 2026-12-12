@@ -96,7 +96,7 @@ toc: true
 
 ### 2.3 因子开发 {#factor-dev}
 
-[将研究侧的因子落地为 C++ 生产实现，按逐 tick 增量计算（on_tick）编写](/zh/interview/cv-factor/#factor-ontick)；[以研究原型或旧系统结果逐值对拍保证研究与生产一致](/zh/interview/cv-factor/#factor-diff)；[上线前完成计时、优化与回归验证](/zh/interview/cv-factor/#factor-release)。
+[将研究侧的因子落地为 C++ 逐 tick 增量实现（on_tick）](/zh/interview/cv-factor/#factor-ontick)，[与研究原型逐值对拍，保证研究与生产结果一致](/zh/interview/cv-factor/#factor-diff)。
 
 → 实习迁的因子：[加权买卖价差率突变](/zh/interview/cv-factor/#factor-spread)；代码：[增量滚动标准差](/zh/interview/cv-factor/#factor-ontick)；完整程序 [因子专页 4.1](/zh/interview/cv-factor/#hw-factor-dev)（增量算法、按 key 对拍、边界单元测试） {{< star-link anchor="factor-star" >}}
 
@@ -108,7 +108,7 @@ toc: true
 
 ### 2.5 因子回测框架 {#backtest-flow}
 
-[回测框架按交易日回放历史行情](/zh/interview/backtest-framework/#steps)。[为其搭建性能验证流程](/zh/interview/backtest-framework/#backtest-flow)：[每次改动先比对输出、确认结果不变](/zh/interview/backtest-framework/#flow-output)，[再与原版配对计时](/zh/interview/backtest-framework/#flow-paired)。
+[回测框架按交易日回放历史行情](/zh/interview/backtest-framework/#steps)。[为其性能优化搭建验证流程](/zh/interview/backtest-framework/#backtest-flow)：[改动后先确认输出与原版一致](/zh/interview/backtest-framework/#flow-output)，[再与原版交替运行多轮对比耗时，提速超出程序自身的运行波动才保留](/zh/interview/backtest-framework/#flow-paired)。
 
 → 代码：[框架一天 4 步](/zh/interview/backtest-framework/#steps)、[装载](/zh/interview/backtest-framework/#load)、[回放和写结果](/zh/interview/backtest-framework/#replay)、[框架完整程序](/zh/interview/backtest-framework/#full)；验证流程 [回测专页第 4 节](/zh/interview/backtest-framework/#backtest-flow) {{< star-link anchor="backtest-flow-star" >}}
 
