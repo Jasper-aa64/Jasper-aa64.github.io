@@ -133,7 +133,7 @@ toc: true
 
 ### 3.2 按信号渐进式披露性能瓶颈修复方法 {#signals}
 
-[Agent 从剖析结果或源码中识别信号，例如某条缓存行被多个核反复争抢写入、热点循环只用一个累加器串行累加，据此匹配对应的性能瓶颈](/zh/interview/cv-skill/#signals-index)；[命中后才加载该瓶颈的成因、修复方法与验证方法](/zh/interview/cv-skill/#signals-card)，[按需加载以控制上下文占用](/zh/interview/cv-skill/#signals-why)；[新增一类瓶颈只需新增一条信号索引](/zh/interview/cv-skill/#signals-add)。
+[Agent 根据剖析结果或源码中的信号判断瓶颈类型（如热点循环只用一个累加器串行累加，即判定为依赖链过长）](/zh/interview/cv-skill/#signals-index)；[命中后才加载该瓶颈的成因、修复方法与验证方法](/zh/interview/cv-skill/#signals-card)，[按需加载以控制上下文占用](/zh/interview/cv-skill/#signals-why)；[新增一类瓶颈只需新增一条信号索引](/zh/interview/cv-skill/#signals-add)。
 
 → 信号表：[性能瓶颈速查](/zh/ref/bottlenecks/)
 
