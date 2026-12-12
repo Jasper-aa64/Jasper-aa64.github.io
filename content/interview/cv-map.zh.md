@@ -133,7 +133,7 @@ toc: true
 
 ### 3.2 按信号渐进式披露性能瓶颈修复方法 {#signals}
 
-[Agent 以剖析结果或源码中的信号（如某缓存行跨核争用严重、热点循环为单一累加器串行累加）匹配对应的性能瓶颈](/zh/interview/cv-skill/#signals-index)，[命中后才加载其成因、修复方法与验证方法](/zh/interview/cv-skill/#signals-card)；[按需加载控制上下文占用](/zh/interview/cv-skill/#signals-why)，[新增一类性能瓶颈只需新增一条信号索引](/zh/interview/cv-skill/#signals-add)。
+[Agent 从剖析结果或源码中识别信号，例如某条缓存行被多个核反复争抢写入、热点循环只用一个累加器串行累加，据此匹配对应的性能瓶颈](/zh/interview/cv-skill/#signals-index)；[命中后才加载该瓶颈的成因、修复方法与验证方法](/zh/interview/cv-skill/#signals-card)，[按需加载以控制上下文占用](/zh/interview/cv-skill/#signals-why)；[新增一类瓶颈只需新增一条信号索引](/zh/interview/cv-skill/#signals-add)。
 
 → 信号表：[性能瓶颈速查](/zh/ref/bottlenecks/)
 
@@ -151,7 +151,7 @@ toc: true
 
 ### 3.5 缓存性能瓶颈案例 {#case}
 
-[公开 C++ 低延迟案例（期权定价，单条行情访问上百条缓存行，性能瓶颈在访存延迟与长依赖链）](/zh/interview/cv-skill/#case-what)，[Agent 按流程优化](/zh/interview/cv-skill/#case-diagnose)，采用[双核分担](/zh/interview/cv-skill/#case-split)、[软件预取](/zh/interview/cv-skill/#case-prefetch)、[SIMD 向量化](/zh/interview/cv-skill/#case-simd)，[P50 延迟降低约 67%](/zh/interview/cv-skill/#case-honest)。
+[以公开的 C++ 低延迟期权定价程序为案例，每条行情要访问上百条缓存行，瓶颈在访存延迟和长依赖链](/zh/interview/cv-skill/#case-what)；[Agent 按流程](/zh/interview/cv-skill/#case-diagnose)依次采用[批量访存以提高内存级并行（MLP）](/zh/interview/cv-skill/#case-batch)、[软件预取](/zh/interview/cv-skill/#case-prefetch)、[双核分担](/zh/interview/cv-skill/#case-split)和[SIMD 向量化](/zh/interview/cv-skill/#case-simd)，[P50 延迟降低约 67%](/zh/interview/cv-skill/#case-honest)。
 
 → 代码：[缓存案例博客](/zh/posts/low-latency-cache-case-study/)里的 8 段，[1.1 数据布局](/zh/posts/low-latency-cache-case-study/#11-数据怎么摆期权的地址在股票记录里)、[1.2 基线](/zh/posts/low-latency-cache-case-study/#12-基线一个期权一个期权地取数计算)、[2.2 两趟](/zh/posts/low-latency-cache-case-study/#22-两趟先把一批的行都要过来再集中算)、[3.2 预取](/zh/posts/low-latency-cache-case-study/#32-什么时候要第一趟之后第二趟之前)、[4.2 clflushopt](/zh/posts/low-latency-cache-case-study/#42-clflush-与-clflushopt一个串行一个能并行)、[5.1 两个核 40 / 24](/zh/posts/low-latency-cache-case-study/#51-怎么拆主核留-40-个辅核拿-24-个)、[5.2 读回刚写的行](/zh/posts/low-latency-cache-case-study/#52-读回自己刚写的行对面一读副本就没了)、[6.2 SIMD](/zh/posts/low-latency-cache-case-study/#simd-code)；四个版本的完整程序 [第 12 节](/zh/interview/cv-skill/#handwrite)
 
