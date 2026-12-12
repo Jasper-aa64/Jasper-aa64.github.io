@@ -127,7 +127,7 @@ toc: true
 
 ### 3.1 分诊与 perf 剖析 {#triage}
 
-[先比较墙钟与 CPU 时间等低成本指标](/zh/interview/cv-skill/#triage-two-clocks)，[判断瓶颈属于 CPU 热点、等待与 I/O、锁竞争还是多核扩展，再选剖析手段](/zh/interview/cv-skill/#triage-four-classes)；[CPU 热点用 perf 逐层深入：perf stat 看整体指标，perf report 找热点函数，perf annotate 看热点汇编](/zh/interview/cv-skill/#triage-perf-three)；[跨核争用用 perf c2c 定位到具体缓存行](/zh/interview/cv-skill/#triage-c2c)。
+[先比较墙钟与 CPU 时间](/zh/interview/cv-skill/#triage-two-clocks)，[据此把瓶颈分为 CPU 热点、等待与 I/O、锁竞争和多核扩展四类，再选剖析手段](/zh/interview/cv-skill/#triage-four-classes)；[CPU 热点用 perf 逐层深入：perf stat 看整体指标，perf report 找热点函数，perf annotate 看热点汇编](/zh/interview/cv-skill/#triage-perf-three)；[多核扩展问题用 perf c2c 定位跨核争用的缓存行](/zh/interview/cv-skill/#triage-c2c)。
 
 → 命令和输出：[perf 专题](/zh/posts/low-latency-perf-profiling/)
 

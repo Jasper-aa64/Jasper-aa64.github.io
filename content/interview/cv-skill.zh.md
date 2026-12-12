@@ -177,7 +177,7 @@ performance-optimization/
 
 > **简历原文**
 >
-> 先比较墙钟与 CPU 时间等低成本指标，判断瓶颈属于 CPU 热点、等待与 I/O、锁竞争还是多核扩展，再选剖析手段；CPU 热点用 perf 逐层深入：perf stat 看整体指标，perf report 找热点函数，perf annotate 看热点汇编；跨核争用用 perf c2c 定位到具体缓存行
+> 先比较墙钟与 CPU 时间，据此把瓶颈分为 CPU 热点、等待与 I/O、锁竞争和多核扩展四类，再选剖析手段；CPU 热点用 perf 逐层深入：perf stat 看整体指标，perf report 找热点函数，perf annotate 看热点汇编；多核扩展问题用 perf c2c 定位跨核争用的缓存行
 
 ### 2.1 第一步只比两个数：墙钟时间和 CPU 时间 {#triage-two-clocks}
 
