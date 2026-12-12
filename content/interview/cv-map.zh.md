@@ -137,9 +137,9 @@ toc: true
 
 → 信号表：[性能瓶颈速查](/zh/ref/bottlenecks/)
 
-### 3.3 实验约定 {#contract}
+### 3.3 开跑前锁定条件 {#contract}
 
-[开跑前写好测量条件，看到候选数据后不再改](/zh/interview/cv-skill/#verify-contract)：[编译器版本、优化级别与全部编译选项与生产构建一致](/zh/interview/cv-skill/#verify-contract)；[记录 CPU 频率策略与睿频、绑核与隔离核、大页、NUMA 放置与预热，排除其他负载干扰](/zh/interview/cv-skill/#verify-contract)；[采纳规则和轮数也在看到结果前定好](/zh/interview/cv-skill/#verify-confirm)。
+[编译器版本、-O2 或 -O3 这类优化级别以及全部编译选项都与生产构建一致](/zh/interview/cv-skill/#verify-contract)；[CPU 频率与睿频、绑核与隔离核、大页、NUMA 放置固定并记录，看到结果后不再改](/zh/interview/cv-skill/#verify-contract)。
 
 ### 3.4 性能验证 {#verify}
 
