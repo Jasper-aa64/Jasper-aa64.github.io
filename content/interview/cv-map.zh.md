@@ -137,24 +137,28 @@ toc: true
 
 → 信号表：[性能瓶颈速查](/zh/ref/bottlenecks/)
 
-### 3.3 正确性与性能验证 {#verify}
+### 3.3 实验约定 {#contract}
 
-[每个改动单独验证](/zh/interview/cv-skill/#verify-one-change)：[先比对输出，与原版不一致即否决](/zh/interview/cv-skill/#verify-correctness)；[再测速度，每轮让新旧版本紧挨着各跑一次、先后顺序随机，逐轮对比，避免机器频率、温度等随时间漂移偏向某一方](/zh/interview/cv-skill/#verify-paired)，[多轮结果稳定更快才采纳](/zh/interview/cv-skill/#verify-confirm)。
+[开跑前写好测量条件，看到候选数据后不再改](/zh/interview/cv-skill/#verify-contract)：[编译器版本、优化级别与全部编译选项与生产构建一致，调试或 sanitizer 构建只用于验证正确性](/zh/interview/cv-skill/#verify-contract)；[记录 CPU 频率策略与睿频、绑核与隔离核、大页、NUMA 放置与预热，排除其他负载干扰](/zh/interview/cv-skill/#verify-contract)；[判定规则与最小收益同样事先定好](/zh/interview/cv-skill/#verify-confirm)。
+
+### 3.4 正确性与性能验证 {#verify}
+
+[每个改动先比对全部输出内容，与原版不一致即否决](/zh/interview/cv-skill/#verify-correctness)；[计时按轮配对，每轮新旧版本各跑一次、先后顺序随机](/zh/interview/cv-skill/#verify-paired)；[先让同一版本自比量出噪声，据此定轮数](/zh/interview/cv-skill/#verify-aa)；[筛选与确认分开，确认用新数据，差值的置信区间不含 0 且达到最小收益才采纳](/zh/interview/cv-skill/#verify-confirm)。
 
 → 流程：[回测专页第 4 节](/zh/interview/backtest-framework/#backtest-flow)
 
-### 3.4 缓存性能瓶颈案例 {#case}
+### 3.5 缓存性能瓶颈案例 {#case}
 
 [公开 C++ 低延迟案例（期权定价，单条行情访问上百条缓存行，性能瓶颈在访存延迟与长依赖链）](/zh/interview/cv-skill/#case-what)，[Agent 按流程优化](/zh/interview/cv-skill/#case-diagnose)，采用[双核分担](/zh/interview/cv-skill/#case-split)、[软件预取](/zh/interview/cv-skill/#case-prefetch)、[SIMD 向量化](/zh/interview/cv-skill/#case-simd)，[P50 延迟降低约 67%](/zh/interview/cv-skill/#case-honest)。
 
 → 代码：[缓存案例博客](/zh/posts/low-latency-cache-case-study/)里的 8 段，[1.1 数据布局](/zh/posts/low-latency-cache-case-study/#11-数据怎么摆期权的地址在股票记录里)、[1.2 基线](/zh/posts/low-latency-cache-case-study/#12-基线一个期权一个期权地取数计算)、[2.2 两趟](/zh/posts/low-latency-cache-case-study/#22-两趟先把一批的行都要过来再集中算)、[3.2 预取](/zh/posts/low-latency-cache-case-study/#32-什么时候要第一趟之后第二趟之前)、[4.2 clflushopt](/zh/posts/low-latency-cache-case-study/#42-clflush-与-clflushopt一个串行一个能并行)、[5.1 两个核 40 / 24](/zh/posts/low-latency-cache-case-study/#51-怎么拆主核留-40-个辅核拿-24-个)、[5.2 读回刚写的行](/zh/posts/low-latency-cache-case-study/#52-读回自己刚写的行对面一读副本就没了)、[6.2 SIMD](/zh/posts/low-latency-cache-case-study/#simd-code)；四个版本的完整程序 [第 12 节](/zh/interview/cv-skill/#handwrite)
 
-### 3.5 项目 1 按 STAR 讲 {#project-star}
+### 3.6 项目 1 按 STAR 讲 {#project-star}
 
 > **S（背景）**：我让 Agent 自己做 C++ 性能优化，发现两个问题：
 >
 > - 缺少这个领域的经验，给出的优化补丁效果不稳定：同一段代码让它改几次，方案都不一样，有时有用，有时没用（[第 3 节](/zh/interview/cv-skill/#skill-signals)）。
-> - 缺少可靠的性能测量方法，常把测量波动误判为提速：机器频率、温度、别的进程会让同一个程序两次运行差几个百分点，一个改动的收益往往也就这么多，只测一次分不出是改动起了作用还是碰巧赶上机器状态好（[4.3](/zh/interview/cv-skill/#verify-paired)）。
+> - 缺少可靠的性能测量方法，常把测量波动误判为提速：机器频率、温度、别的进程会让同一个程序两次运行差几个百分点，一个改动的收益往往也就这么多，只测一次分不出是改动起了作用还是碰巧赶上机器状态好（[4.4](/zh/interview/cv-skill/#verify-paired)）。
 >
 > **T（任务）**：把性能优化的流程写成一个 Agent skill，让 Agent 按流程自己走完：找瓶颈、改代码、验证、决定留不留。
 >
