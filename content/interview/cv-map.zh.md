@@ -133,7 +133,7 @@ toc: true
 
 ### 3.2 按信号渐进式披露性能瓶颈修复方法 {#signals}
 
-[Agent 根据剖析结果或源码中的信号判断性能瓶颈类型（如热点集中在一条浮点加法指令上，IPC 低但缓存缺失不多，即判定为单累加器串行累加）](/zh/interview/cv-skill/#signals-index)；[瓶颈类型命中后才加载该瓶颈的成因、修复方法与验证方法](/zh/interview/cv-skill/#signals-card)，[按需加载以控制上下文占用](/zh/interview/cv-skill/#signals-why)；[新增一类瓶颈只需新增一条信号索引](/zh/interview/cv-skill/#signals-add)。
+[Agent 根据剖析结果或源码中的信号判断性能瓶颈类型（如热点集中在一条浮点加法指令上，同时 IPC 低、缓存缺失少，即判定为单累加器串行累加）](/zh/interview/cv-skill/#signals-index)；[瓶颈类型命中后才加载该瓶颈的成因、修复方法与验证方法](/zh/interview/cv-skill/#signals-card)，[按需加载以控制上下文占用](/zh/interview/cv-skill/#signals-why)；[新增一类瓶颈只需新增一条信号索引](/zh/interview/cv-skill/#signals-add)。
 
 → 信号表：[性能瓶颈速查](/zh/ref/bottlenecks/)
 
