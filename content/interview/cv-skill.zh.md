@@ -37,7 +37,7 @@ performance-optimization/
 ├── SKILL.md                    入口：分诊表、实验约定、筛选与确认、停的规则、落地前检查
 ├── references/
 │   ├── evidence.md             形成假设时的证据清单
-│   ├── decision-rule.md        小改动怎么判：配对区间、轮数、代码位置
+│   ├── decision-rule.md        小改动怎么判：配对区间、轮数、输出内容
 │   ├── floors.md               两个“地板”：算的下限、等数据的下限
 │   ├── splitting-machines.md   一台数指令、另一台计时，怎么分工
 │   ├── virtual-machine.md      只在虚拟机上读：没有硬件计数器怎么办
@@ -397,7 +397,6 @@ print(f"mean {mean:+.1%}, 95% CI [{lo:+.1%}, {hi:+.1%}]")
 - **A/A 的宽度告诉你能测到多小的提速**：A/A 的区间是 ±2%，那 1% 的提速就测不出来。
 - **再加一个已知的变慢**：人为加几十纳秒的空转，测量流程必须判得出来。
 - **查清楚计时本身要多久**：空量一次。它混在每个读数里，算差值时会抵消，算百分比时要扣掉。
-- **查清楚代码换个位置会差多少**：同一份源码，只在源码里垫几个永远执行不到的字节再编译，按配对多轮比。WonderTrader 线 3 实测最多约 4 ns。比这更小的提速分不清是改动还是位置，所以每边轮换几种只差位置的构建，让位置的差混进噪声里，见 [4.8](#verify-model)。
 - **刚编译出来的程序先跑几遍**：前几次可能明显更慢，等读数稳定了再开始记。
 - **不要拿 A/A 里最大的一次差当门槛**：A/A 跑得越多，最大值只会越大，门槛反而越严。候选多跑几轮，门槛也不会降。
 - **用平均差的置信区间当门槛**：轮数翻四倍，区间大约缩到一半，想测更小的提速就多跑几轮。
@@ -438,14 +437,14 @@ print(f"mean {mean:+.1%}, 95% CI [{lo:+.1%}, {hi:+.1%}]")
   | $b_i$ | 这一轮的机器状态：频率、温度、别的进程 | **配对**：两版在同一轮里跑，相减就消掉 |
   | $o$ | 先跑还是后跑：后跑的沾前一个热缓存的光 | **轮内随机顺序**：一半轮次沾光、一半吃亏，期望是 0 |
   | $c$ | 这一份可执行文件的加载地址带来的偏差 | **每边多份拷贝轮换**：各份的偏差互相平均掉 |
-  | $L$ | 改代码以后，后面的代码整体挪位置带来的差 | **每边轮换几种只差位置的构建**，见下面 |
+  | $L$ | 改代码以后，后面的代码整体挪位置带来的差 | **不处理**：算补丁自己的效果，见下面 |
   | $e$ | 剩下的随机噪声 | **多跑几轮**，用区间描述 |
 
 - **两版相减，每轮的差是**：
 
   $$d_i = T^{\text{新}}_i - T^{\text{旧}}_i = \delta + L + (o^{\text{新}}_i - o^{\text{旧}}_i) + (c^{\text{新}} - c^{\text{旧}}) + (e^{\text{新}}_i - e^{\text{旧}}_i)$$
 
-  $b_i$ 已经消掉；顺序随机、拷贝轮换以后，$o$ 和 $c$ 的平均是 0。剩下的平均值是 $\delta + L$。
+  $b_i$ 已经消掉；顺序随机、拷贝轮换以后，$o$ 和 $c$ 的平均是 0。剩下的平均值是 $\delta + L$，也就是补丁的全部效果。
 - **A/A 检验的就是上面这些消法有没有生效**：A/A 两边是同一个程序，$\delta = L = 0$。如果区间围着 0，说明 $b$、$o$、$c$ 确实消掉了；它的标准差 $\sigma_d$ 就是噪声大小，下面定轮数要用。
 - **置信区间**：$\bar d \pm t_{0.975,\,n-1}\, s_d / \sqrt{n}$。整个落在“更快”一侧才采纳。
 - **轮数怎么定**：
@@ -454,10 +453,7 @@ print(f"mean {mean:+.1%}, 95% CI [{lo:+.1%}, {hi:+.1%}]")
 
   - **$z_{0.975} = 1.96$**：显著性 0.05；**$z_{0.8} = 0.84$**：真有这么大的提速时，80% 的把握测出来。两者相加就是 2.8。
   - **$\Delta$ 是“想测出的最小提速”**：统计上叫最小关注效应量（SESOI）。它必须事先声明，**只用来定轮数，不当采纳门槛**。例：$\sigma_d = 10$ ns、想测出 5 ns，约 31 轮。
-- **$L$ 计时分不开，所以让它变成噪声**：
-  - **为什么分不开**：改一行代码，后面的函数整体挪位置，对齐和缓存落点跟着变。这部分差和 $\delta$ 一起出现在每一轮里，跑多少轮都分不开。
-  - **做法**：每边编几种只差位置的构建（源码里垫几个永远执行不到的字节），和拷贝一起轮换。这样 $L$ 就在各轮之间随机变化，被算进区间的宽度里。这是 STABILIZER 的思路，它在运行时反复随机化代码、栈和堆的位置。
-  - **实测有多大**：WonderTrader 线 3 在本机按 32 轮配对重测，同一份源码只垫字节挪位置，6 对比较里只有 1 对刚过线，差约 4 ns；12-11 只跑 8 轮时估的 7 ns 没有复现。
+- **$L$ 算进补丁的效果，不单独剔除**：改代码必然挪位置，上线跑的就是这份二进制，这部分快慢是真的。所以 $\delta + L$ 合起来就是要估的“补丁效果”。
 - **模型的两个前提**：
   - **各轮独立**：一轮的状态不拖到下一轮。所以每轮重新启动进程、轮换拷贝。
   - **差值没有极端轮**：t 区间用的是平均值，一轮异常会把它拉偏。下一节拿真实数据检查。
@@ -495,7 +491,6 @@ print(f"mean {mean:+.1%}, 95% CI [{lo:+.1%}, {hi:+.1%}]")
 | 每轮把各版本按随机顺序各跑一次（RMIT） | Abedi, Brecht. [Conducting Repeatable Experiments in Highly Variable Cloud Computing Environments](https://doi.org/10.1145/3030207.3030229). ICPE 2017 |
 | 新旧版同时跑，同时受干扰、互相抵消 | Bulej, Horký, Tůma, Farquet, Prokopec. [Duet Benchmarking: Improving Measurement Accuracy in the Cloud](https://doi.org/10.1145/3358960.3379132). ICPE 2020 |
 | 链接顺序、环境变量长度这类“无害”的设置会造成系统偏差 | Mytkowicz, Diwan, Hauswirth, Sweeney. [Producing Wrong Data Without Doing Anything Obviously Wrong!](https://doi.org/10.1145/1508244.1508275). ASPLOS 2009 |
-| 反复随机化代码、栈、堆的位置，让位置效应变成噪声 | Curtsinger, Berger. [STABILIZER: Statistically Sound Performance Evaluation](https://doi.org/10.1145/2451116.2451141). ASPLOS 2013 |
 | 预热不一定会稳定下来，用变点分析判断 | Barrett, Bolz-Tereick, Killick, Mount, Tratt. [Virtual Machine Warmup Blows Hot and Cold](https://doi.org/10.1145/3133876). OOPSLA 2017 |
 | 报告规范：环境、统计量、次数怎么定都要写清 | Hoefler, Belli. [Scientific Benchmarking of Parallel Computing Systems](https://doi.org/10.1145/2807591.2807644). SC 2015 |
 | 同一实例上新旧按随机顺序跑，用秩和检验和自助区间找回归 | Laaber, Scheuner, Leitner. [Software Microbenchmarking in the Cloud. How Bad Is It Really?](https://doi.org/10.1007/s10664-019-09681-1). Empirical Software Engineering, 2019 |
@@ -508,7 +503,6 @@ print(f"mean {mean:+.1%}, 95% CI [{lo:+.1%}, {hi:+.1%}]")
 
 | 仓库 | 可以学它什么 |
 |---|---|
-| [STABILIZER](https://people.cs.umass.edu/~emery/plasma/emery/stabilizer.html) | 运行时随机化代码、栈、堆的位置。已不维护，只支持很老的 LLVM，适合读思路 |
 | [softdevteam/krun](https://github.com/softdevteam/krun) 和 [warmup_stats](https://github.com/softdevteam/warmup_stats) | krun 控制混杂因素，比如每次运行前重启机器；warmup_stats 分析预热，读 krun 的结果 |
 | [pyperf](https://pyperf.readthedocs.io/en/latest/system.html) | `pyperf system tune` 检查和设置隔离核、睿频；工作进程自动绑到隔离核 |
 | [Criterion.rs](https://github.com/bheisler/criterion.rs) | 自助法求区间；“噪声阈值”会把统计上显著但很小的变化当成噪声过滤掉，阈值是经验值（旧版文档写 1%，现在的用户指南写 ±2%） |
