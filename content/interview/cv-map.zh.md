@@ -123,7 +123,7 @@ toc: true
 
 专页：[项目 1](/zh/interview/cv-skill/)，一条一节。
 
-针对 coding agent 自动优化 C++ 时的两类问题：一是[缺少领域经验，优化补丁效果不稳定](/zh/interview/cv-skill/#skill-signals)；二是[改动带来的提速常小于同一程序两次运行之间的波动，提速真假难判](/zh/interview/cv-skill/#verify-paired)。为此[设计性能优化流程并封装为 Agent skill](/zh/interview/cv-skill/#skill-what)，[由 Agent 按流程自主完成剖析、改写、验证与决策，全程留痕、结果可复现](/zh/interview/cv-skill/#skill-why)。
+针对 coding agent 自动优化 C++ 时的两类问题：一是[缺少领域经验，优化补丁效果不稳定](/zh/interview/cv-skill/#skill-signals)；二是[缺少可靠的性能测量方法，常把测量波动误判为提速](/zh/interview/cv-skill/#verify-paired)。为此[设计性能优化流程并封装为 Agent skill](/zh/interview/cv-skill/#skill-what)，[由 Agent 按流程自主完成剖析、改写、验证与决策，全程留痕、结果可复现](/zh/interview/cv-skill/#skill-why)。
 
 ### 3.1 分诊与 perf 剖析 {#triage}
 
@@ -154,7 +154,7 @@ toc: true
 > **S（背景）**：我让 Agent 自己做 C++ 性能优化，发现两个问题：
 >
 > - 缺少这个领域的经验，给出的优化补丁效果不稳定：同一段代码让它改几次，方案都不一样，有时有用，有时没用（[第 3 节](/zh/interview/cv-skill/#skill-signals)）。
-> - 提速真假难判：机器频率、温度、别的进程会让同一个程序两次运行差几个百分点，一个改动的收益往往也就这么多，测一次分不出是改动起了作用还是碰巧赶上机器状态好（[4.3](/zh/interview/cv-skill/#verify-paired)）。
+> - 缺少可靠的性能测量方法，常把测量波动误判为提速：机器频率、温度、别的进程会让同一个程序两次运行差几个百分点，一个改动的收益往往也就这么多，只测一次分不出是改动起了作用还是碰巧赶上机器状态好（[4.3](/zh/interview/cv-skill/#verify-paired)）。
 >
 > **T（任务）**：把性能优化的流程写成一个 Agent skill，让 Agent 按流程自己走完：找瓶颈、改代码、验证、决定留不留。
 >
