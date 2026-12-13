@@ -147,6 +147,8 @@ toc: true
        std::map<int32_t, Queue> asks_;                          // 价格从低到高，begin() 是卖一
        std::unordered_map<uint64_t, Queue::iterator> where_;    // 委托号 → 它在队列里的位置
 
+       // 撮合：拿进来的委托 in 去吃对面 side，从最优价一档档往外吃，
+       // 直到 in 吃完或价格够不着。crosses(价格) 判断对面这个价能不能成交
        template <class Side, class Crosses>
        void match(Order& in, Side& side, Crosses crosses, std::vector<Trade>& out) {
            while (in.qty > 0 && !side.empty()) {
@@ -157,21 +159,23 @@ toc: true
                out.push_back({maker.id, in.id, best->first, q});// 按挂着的那笔的价格成交
                in.qty -= q;
                maker.qty -= q;
-               if (maker.qty == 0) {
-                   where_.erase(maker.id);
+               if (maker.qty == 0) {                            // 挂着的这笔成交完了
+                   where_.erase(maker.id);                      // 先删索引，再出队
                    best->second.pop_front();
-                   if (best->second.empty()) side.erase(best);
+                   if (best->second.empty()) side.erase(best);  // 这一档空了，删档
                }
            }
        }
 
+       // 挂单：没成交完的部分排到自己这边、自己价格那一档的队尾
        template <class Side>
-       void rest(const Order& o, Side& side) {                  // 剩下的排到这一档队尾
-           Queue& q = side[o.px];
+       void rest(const Order& o, Side& side) {
+           Queue& q = side[o.px];                               // 没有这一档就新建
            q.push_back(o);
-           where_[o.id] = std::prev(q.end());
+           where_[o.id] = std::prev(q.end());                   // 记下位置，撤单时用
        }
 
+       // 从队列里删掉 it 指的那一笔，这一档空了就删档
        template <class Side>
        void erase(Queue::iterator it, Side& side) {
            auto level = side.find(it->px);
@@ -180,17 +184,20 @@ toc: true
        }
 
    public:
+       // 下单：一笔新委托进来，先和对面撮合，没成交完的挂上去。
+       // 成交记录追加到 out，每笔一条
        void submit(uint64_t id, bool is_bid, int32_t px, int64_t qty, std::vector<Trade>& out) {
            Order in{id, is_bid, px, qty};
-           if (is_bid) {
+           if (is_bid) {                                        // 买单吃卖盘：卖价不高于限价就能成交
                match(in, asks_, [&](int32_t ask) { return ask <= px; }, out);
                if (in.qty > 0) rest(in, bids_);
-           } else {
+           } else {                                             // 卖单吃买盘：买价不低于限价就能成交
                match(in, bids_, [&](int32_t bid) { return bid >= px; }, out);
                if (in.qty > 0) rest(in, asks_);
            }
        }
 
+       // 撤单：按委托号找到那一笔，把它没成交的部分从订单簿里删掉
        bool cancel(uint64_t id) {
            auto it = where_.find(id);
            if (it == where_.end()) return false;                // 已经成交完，或者撤过了
@@ -563,12 +570,13 @@ toc: true
            return true;
        }
 
+       // 撤单：把这笔剩下的量全部扣掉
        bool cancel(uint64_t id) {
            uint32_t s = store_.find(id);
            return s != kNil && reduce(id, store_[s].qty);
        }
 
-       // 撮合：先吃对面，剩下的挂上去
+       // 下单：先和对面撮合，没成交完的挂上去。和第 3 节 MapBook::submit 一样
        void submit(uint64_t id, bool is_bid, int32_t px, int64_t qty, std::vector<Trade>& out) {
            Side& opp = side(!is_bid);
            int32_t limit = px - lo_;
