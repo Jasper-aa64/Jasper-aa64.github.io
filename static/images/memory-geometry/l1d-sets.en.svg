@@ -13,7 +13,7 @@
   </defs>
   <rect x="0" y="0" width="1100" height="600" fill="#ffffff"/>
   <text x="20" y="34" class="h">Inside L1D: a cabinet of 64 rows × 8 slots (32 KiB, 8-way, one 64 B line per slot)</text>
-  <text x="20" y="56" class="s">Where: inside the "L1D 32 KiB · 8-way" box on the hardware map. L2 and L3 are the same kind of cabinet, with different sizes.</text>
+  <text x="20" y="56" class="s">Where: inside the "L1D 32 KiB, 8-way" box on the hardware map. L2 and L3 are the same kind of cabinet, with different sizes.</text>
 
   <!-- address -->
   <text x="20" y="100" class="t">Address to read: 10000 (decimal)</text>

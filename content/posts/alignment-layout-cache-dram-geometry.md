@@ -385,7 +385,7 @@ Parts 1 and 2 asked how many lines an access touches. Part 3 goes one level down
 
 #### 3.1.1 Where It Happens and What Problem It Solves
 
-On the <a href="/maps/hardware-map.en.html" target="_blank" rel="noopener">hardware map</a> this is the **inside** of the "L1D 32 KiB · 8-way" box; L2 and L3 have the same structure, only bigger. It happens at the first step of a load: the CPU takes an address to L1D and asks "do you have this line?" — set associativity is **how L1D answers that question**.
+On the <a href="/maps/hardware-map.en.html" target="_blank" rel="noopener">hardware map</a> this is the **inside** of the "L1D 32 KiB, 8-way" box; L2 and L3 have the same structure, only bigger. It happens at the first step of a load: the CPU takes an address to L1D and asks "do you have this line?" — set associativity is **how L1D answers that question**.
 
 <a href="/images/memory-geometry/l1d-sets.en.svg" target="_blank" rel="noopener"><img src="/images/memory-geometry/l1d-sets.en.svg" alt="L1D as a cabinet of 64 rows by 8 slots: an address splits into tag, set index and offset; the set index picks one row, and 8 tags are compared in parallel" loading="lazy" decoding="async"></a>
 

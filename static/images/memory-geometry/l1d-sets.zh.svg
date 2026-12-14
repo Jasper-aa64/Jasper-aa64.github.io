@@ -13,7 +13,7 @@
   </defs>
   <rect x="0" y="0" width="1100" height="600" fill="#ffffff"/>
   <text x="20" y="34" class="h">L1D 内部:64 行 × 8 格的柜子(32 KiB,8 路,每格放一条 64 B 缓存行)</text>
-  <text x="20" y="56" class="s">位置:硬件地图里"L1D 32 KiB · 8 路"那个框的内部。L2、L3 也是这种柜子,只是行数、格数不同。</text>
+  <text x="20" y="56" class="s">位置:硬件地图里"L1D 32 KiB，8 路组相联"那个框的内部。L2、L3 也是这种柜子,只是行数、格数不同。</text>
 
   <!-- address -->
   <text x="20" y="100" class="t">要读的地址:10000(十进制)</text>

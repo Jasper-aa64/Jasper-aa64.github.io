@@ -385,7 +385,7 @@ static_assert(sizeof(First) == 36 && sizeof(Second) == 16);
 
 #### 3.1.1 在哪、要解决什么问题
 
-在<a href="/maps/hardware-map.zh.html" target="_blank" rel="noopener">硬件地图</a>上，这是“L1D 32 KiB · 8 路”那个框的**内部**；L2、L3 框里面也是同样的结构，只是尺寸不同。发生的时刻是一次 load 的第一步：CPU 拿着地址去 L1D 问“你有没有这条行”——组相联就是 L1D **怎么回答这个问题**。
+在<a href="/maps/hardware-map.zh.html" target="_blank" rel="noopener">硬件地图</a>上，这是“L1D 32 KiB，8 路组相联”那个框的**内部**；L2、L3 框里面也是同样的结构，只是尺寸不同。发生的时刻是一次 load 的第一步：CPU 拿着地址去 L1D 问“你有没有这条行”——组相联就是 L1D **怎么回答这个问题**。
 
 <a href="/images/memory-geometry/l1d-sets.zh.svg" target="_blank" rel="noopener"><img src="/images/memory-geometry/l1d-sets.zh.svg" alt="L1D 是一个 64 行 × 8 格的柜子:地址拆成 tag、组号和行内偏移;组号选中一行,8 个 tag 并行比较" loading="lazy" decoding="async"></a>
 

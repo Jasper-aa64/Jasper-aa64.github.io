@@ -98,12 +98,12 @@
   <text x="894" y="384" class="tag">#2 invalidate queue</text>
   <text x="894" y="401" class="tag">#2 acquire</text>
   <rect x="730" y="490" width="290" height="80" rx="6" class="cache"/>
-  <text x="742" y="513" class="t">L1D 32 KiB · 8 路（数据缓存）</text>
+  <text x="742" y="513" class="t">L1D 32 KiB，8 路组相联（数据缓存）</text>
   <text x="742" y="531" class="s">LFB（行填充缓冲）· L1 预取器</text>
   <text x="742" y="548" class="tag">#6 对齐 / 跨行 · 组相联</text>
   <text x="742" y="565" class="tag">速查 2.3 LFB · 预取器</text>
   <rect x="60" y="605" width="960" height="64" rx="6" class="cache"/>
-  <text x="72" y="630" class="t">L2 512 KiB · 8 路（本核私有，指令和数据共用）</text>
+  <text x="72" y="630" class="t">L2 512 KiB，8 路组相联（本核私有，指令和数据共用）</text>
   <text x="72" y="652" class="tag">#6 关键步长 64 KiB · #2 L1/L2 私有</text>
   <text x="540" y="630" class="s">L2 预取器（streamer）：请求挂在 L2 的 MSHR（30–60 项），不占 LFB</text>
   <text x="540" y="650" class="s">L1 预取器（next-line、按指令地址猜步长）占 LFB；都不跨 4 KiB 页</text>
@@ -197,7 +197,7 @@
   <path d="M1022,637 L1078,637" class="coh" marker-start="url(#arrG)" marker-end="url(#arrG)"/>
   <text x="1050.0" y="628" class="lab" text-anchor="middle" style="font-size:10.5px">一致性</text>
   <rect x="40" y="770" width="1520" height="64" rx="6" class="cache"/>
-  <text x="56" y="795" class="t">L3 16 MiB · 16 路（全部核共享）</text>
+  <text x="56" y="795" class="t">L3 16 MiB，16 路组相联（全部核共享）</text>
   <text x="56" y="817" class="tag">#2 L3 共享 · #6 高位哈希选组</text>
   <path d="M930,669 L930,768" class="line" marker-start="url(#arr)" marker-end="url(#arr)"/>
   <path d="M1310,669 L1310,768" class="line" marker-start="url(#arr)" marker-end="url(#arr)"/>
