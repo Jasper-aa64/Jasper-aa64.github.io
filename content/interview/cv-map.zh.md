@@ -244,3 +244,4 @@ toc: true
 | Valgrind 是干什么的 | 在软件模拟的 CPU 上跑程序，每条指令都经过它，所以不用重新编译就能查内存错误、数指令。 | [Valgrind 第 1 节](/zh/posts/low-latency-valgrind/#what) |
 | memcheck 和 ASan 怎么选 | 日常用 ASan，慢约 2 倍，能抓栈上越界。查未初始化的值，或者只有二进制时用 memcheck，慢约 15 倍。 | [Valgrind 2.4](/zh/posts/low-latency-valgrind/#vs-asan) |
 | 没有硬件计数器，怎么知道函数为什么慢 | perf 的时间占比除以 callgrind 的指令占比。接近 1 是活多，几十倍是系统调用，3–5 倍且函数很短多半是原子指令。 | [Valgrind 4.1](/zh/posts/low-latency-valgrind/#ratio) |
+| AVL 和红黑树 | AVL 左右高度最多差 1，树更矮、查得快，删除可能旋转到根。红黑树最长路径不超过最短的 2 倍，插入最多旋转 2 次、删除最多 3 次，`std::map` 用它。 | [#24 订单簿 4.1](/zh/posts/order-book-design/#levels) |
