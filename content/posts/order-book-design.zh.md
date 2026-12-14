@@ -376,7 +376,7 @@ toc: true
    | 队尾 | 改成空 | 没有后一笔 | 不变 | 改成前一笔 |
    | 只有它一笔 | 没有 | 没有 | 改成空 | 改成空，这一档也空了 |
 
-   - **代码里只有两行**：有前一笔就改前一笔的 `next`，没有就改队头；有后一笔就改后一笔的 `prev`，没有就改队尾。四种情况都包含在里面。
+   - **写成代码只有两行**：有前一笔就改前一笔的 `next`，没有就改队头；有后一笔就改后一笔的 `prev`，没有就改队尾。四种情况都包含在里面。
    - **只有从队头往后走才会 pointer chasing**：要读到当前这笔，才知道下一笔在哪。这只发生在自己撮合、一笔大单连吃好几笔的时候，被吃的每一笔本来也要访问，可以顺手预取下一笔的下一笔。撤单、重建时的成交、算排队位置（第 7 节）都按编号直接找到那一笔，不走链表。
 
 3. **另一种是标记删除**
@@ -398,7 +398,7 @@ toc: true
 
 3. **池子用完要有明确的处理**
    - **大小按峰值留余量**：看的是同时挂着的委托数，不是一天的总数。
-   - **用完就报错停下**：继续跑，订单簿就是错的，而且不会有任何提示。下面的代码直接抛异常。
+   - **用完就报错停下**：继续跑，订单簿就是错的，而且不会有任何提示。所以分配不到槽位时直接抛异常。
 
 ## 5. 数组版：按价格下标、位图、侵入式链表、对象池 {#array}
 
@@ -483,10 +483,10 @@ toc: true
    - **1010 拿到的就是刚还回去的槽位 4**：它还在缓存里。槽位号和排队先后没有关系，先后只看链表。
    - **这一档空了才碰位图**：把那一位清成 0，如果它正好是最优价，再扫一次找下一档。
 
-2. **委托、价格档和对象池**
+2. **委托、价格档和对象池：每个结构体放什么**
 
    ```cpp
-   constexpr uint32_t kNil = UINT32_MAX;
+   constexpr uint32_t kNil = UINT32_MAX;   // 表示“没有”的槽位号
 
    struct Order {                  // 32 B，一条缓存行放两笔
        uint64_t id;                // 委托号，这里用频道内序号
@@ -502,166 +502,50 @@ toc: true
        uint32_t tail = kNil;       // 最晚来的那笔
    };
 
-   // 一个频道一份，频道里的股票共用
-   class OrderStore {
-       std::vector<Order>    pool_;
+   struct OrderStore {             // 一个频道一份，频道里的股票共用
+       std::vector<Order>    pool_;     // 对象池，按槽位存委托
        std::vector<uint32_t> free_;     // 空闲槽位，后还的先用
        std::vector<uint32_t> slot_of_;  // 序号 → 槽位
-   public:
-       OrderStore(size_t max_live, size_t max_seq) : pool_(max_live), slot_of_(max_seq + 1, kNil) {
-           free_.reserve(max_live);
-           for (size_t i = max_live; i-- > 0;) free_.push_back(uint32_t(i));
-       }
-       uint32_t alloc(uint64_t id) {
-           if (free_.empty()) throw std::runtime_error("order pool exhausted");
-           uint32_t s = free_.back();
-           free_.pop_back();
-           slot_of_[id] = s;
-           return s;
-       }
-       void release(uint32_t s) {
-           slot_of_[pool_[s].id] = kNil;
-           free_.push_back(s);
-       }
-       uint32_t find(uint64_t id) const { return id < slot_of_.size() ? slot_of_[id] : kNil; }
-       Order& operator[](uint32_t s) { return pool_[s]; }
    };
    ```
 
-   - **一个频道一份**：序号在频道内连续，频道里的股票共用这个数组和池子。一个频道只由一个线程处理，所以不用加锁。
+   - **委托里记着自己在哪**：`level` 和 `is_bid` 让撤单直接找到档，`prev`、`next` 让它直接摘下来，不用按价格再找一次（4.4）。
+   - **前后指针用 4 字节的槽位号**：比 8 字节的指针省一半，委托正好 32 字节（4.5）。
+   - **档里只放总量、队头、队尾**：读盘口只要总量，排队和撤单靠队头队尾接上链表。
+   - **一个频道一份对象池和序号数组**：序号在频道内连续，频道里的股票共用这个数组和池子。一个频道只由一个线程处理，所以不用加锁。
 
 3. **一边的价格档和位图**
 
    ```cpp
-   // 买卖各一份。位图里第 i 位是 1，表示下标 i 这一档有委托
-   struct Side {
-       std::vector<Level>    levels;
-       std::vector<uint64_t> bits;
+   struct Side {                       // 买卖各一份
+       std::vector<Level>    levels;   // 下标 = 价格 − 跌停价
+       std::vector<uint64_t> bits;     // 第 i 位是 1，表示下标 i 这一档有委托
        int32_t best = -1;              // 最优价的下标，空的时候是 -1
        bool    is_bid;
-
-       Side(size_t n, bool bid) : levels(n), bits((n + 63) / 64), is_bid(bid) {}
-
-       void set(int32_t i) {
-           bits[i >> 6] |= 1ull << (i & 63);
-           if (best < 0 || (is_bid ? i > best : i < best)) best = i;
-       }
-       void clear(int32_t i) {
-           bits[i >> 6] &= ~(1ull << (i & 63));
-           if (i == best) best = is_bid ? next_below(i) : next_above(i);
-       }
-       // 从下标 i 起往低价找第一个非空档，包括 i 自己
-       int32_t next_below(int32_t i) const {
-           if (i < 0) return -1;
-           int32_t w = i >> 6;
-           uint64_t b = bits[w] & (~0ull >> (63 - (i & 63)));   // 去掉比 i 高的位
-           while (b == 0) {
-               if (--w < 0) return -1;
-               b = bits[w];
-           }
-           return w * 64 + 63 - std::countl_zero(b);
-       }
-       // 从下标 i 起往高价找
-       int32_t next_above(int32_t i) const {
-           if (i >= int32_t(levels.size())) return -1;
-           int32_t w = i >> 6;
-           uint64_t b = bits[w] & (~0ull << (i & 63));          // 去掉比 i 低的位
-           while (b == 0) {
-               if (++w >= int32_t(bits.size())) return -1;
-               b = bits[w];
-           }
-           return w * 64 + std::countr_zero(b);
-       }
    };
    ```
 
    - **买卖各一份，不共用一个数组**：重建深圳的订单簿时，一笔够得着对面的委托先加进来，它的成交稍后才到，这中间同一个价位上会同时有买单和卖单。
    - **`best` 只在两种时候变**：加了一档更好的，或者最优价那档空了。别的操作都不碰它，所以取最优价就是读一个整数。
-   - **两个掩码**：从下标 i 往低价找，要先把同一个整数里比 i 高的位去掉，不然会找到更高的价位。往高价找同理。
+   - **位图找下一档时要两个掩码**：做法见 4.1。从下标 i 往低价找，要先把同一个整数里比 i 高的位去掉（`~0ull >> (63 - i % 64)`），不然会找到更高的价位。往高价找同理，去掉比 i 低的位（`~0ull << (i % 64)`）。
 
-4. **订单簿**
+4. **订单簿：几个操作各做什么**
 
    ```cpp
-   class ArrayBook {
-       OrderStore& store_;
+   struct ArrayBook {                  // 一只股票一本
+       OrderStore& store_;             // 频道共用
        int32_t lo_;                    // 跌停价，单位是最小价位
        Side bid_, ask_;
-       Side& side(bool is_bid) { return is_bid ? bid_ : ask_; }
-
-   public:
-       ArrayBook(OrderStore& store, int32_t lo, int32_t hi)
-           : store_(store), lo_(lo), bid_(hi - lo + 1, true), ask_(hi - lo + 1, false) {}
-
-       // 挂到队尾
-       void add(uint64_t id, bool is_bid, int32_t px, int64_t qty) {
-           Side& sd = side(is_bid);
-           int32_t i = px - lo_;
-           Level& lv = sd.levels[i];
-           uint32_t s = store_.alloc(id);
-           store_[s] = {id, qty, lv.tail, kNil, i, is_bid};
-           if (lv.tail != kNil) store_[lv.tail].next = s;
-           else { lv.head = s; sd.set(i); }                     // 这一档原来是空的
-           lv.tail = s;
-           lv.qty += qty;
-       }
-
-       // 扣量，扣到 0 就从队列里摘掉。成交和撤单都走这里
-       bool reduce(uint64_t id, int64_t qty) {
-           uint32_t s = store_.find(id);
-           if (s == kNil) return false;
-           Order& o = store_[s];
-           Side& sd = side(o.is_bid);
-           Level& lv = sd.levels[o.level];
-           lv.qty -= qty;
-           o.qty  -= qty;
-           if (o.qty > 0) return true;
-           if (o.prev != kNil) store_[o.prev].next = o.next; else lv.head = o.next;
-           if (o.next != kNil) store_[o.next].prev = o.prev; else lv.tail = o.prev;
-           if (lv.head == kNil) sd.clear(o.level);              // 这一档空了
-           store_.release(s);
-           return true;
-       }
-
-       // 撤单：把这笔剩下的量全部扣掉
-       bool cancel(uint64_t id) {
-           uint32_t s = store_.find(id);
-           return s != kNil && reduce(id, store_[s].qty);
-       }
-
-       // 下单：先和对面撮合，没成交完的挂上去。和第 3 节 MapBook::submit 一样
-       void submit(uint64_t id, bool is_bid, int32_t px, int64_t qty, std::vector<Trade>& out) {
-           Side& opp = side(!is_bid);
-           int32_t limit = px - lo_;
-           while (qty > 0 && opp.best >= 0 && (is_bid ? opp.best <= limit : opp.best >= limit)) {
-               Order& maker = store_[opp.levels[opp.best].head];
-               uint64_t maker_id = maker.id;
-               int64_t q = std::min(qty, maker.qty);
-               out.push_back({maker_id, id, opp.best + lo_, q});
-               qty -= q;
-               reduce(maker_id, q);
-           }
-           if (qty > 0) add(id, is_bid, px, qty);
-       }
    };
    ```
 
-   - **重建只用 `add` 和 `reduce`**：深圳的成交对买卖双方各调一次 `reduce`，撤单调 `cancel`。
-   - **撮合多一个 `submit`**：它也是用 `reduce` 扣挂着的那一边，所以两种用法共享同一套增删代码。
-   - **读前十档**：从最优价往外走，每一步跳到下一个非空档。下面这个函数也放在 `ArrayBook` 里：
-
-   ```cpp
-       // 从最优价往外取最多 n 档，返回实际取到几档
-       int top(bool is_bid, int n, std::pair<int32_t, int64_t>* out) const {
-           const Side& sd = is_bid ? bid_ : ask_;
-           int cnt = 0;
-           for (int32_t i = sd.best; i >= 0 && cnt < n;
-                i = is_bid ? sd.next_below(i - 1) : sd.next_above(i + 1))
-               out[cnt++] = {i + lo_, sd.levels[i].qty};
-           return cnt;
-       }
-   ```
-
-   - **价格和序号要先检查**：代码默认价格在涨跌停之间、序号不超过数组长度，越界的要在调用前拦下来。
+   - **`add`：挂到队尾**：从空闲栈拿一个槽位，写进序号格，接到这一档的队尾。这一档原来是空的，就把位图那一位置 1，可能更新 `best`。
+   - **`reduce`：扣量，扣到 0 就摘掉**：成交和撤单都走这里。摘的时候按 4.4 的表改前后两笔和队头队尾；这一档空了就清掉位图那一位，正好是最优价就往外找下一档；槽位还回空闲栈。
+   - **`cancel`：把剩余量全部扣掉**：就是用这笔的剩余量调一次 `reduce`。
+   - **`submit`：自己撮合时用**：拿对面 `best` 那档的队头去吃，每吃一笔记一条成交、`reduce` 一次，吃完还有剩就 `add` 到自己这边。
+   - **重建只用 `add`、`reduce`、`cancel`**：深圳的成交对买卖双方各 `reduce` 一次。撮合多一个 `submit`，它扣对面也是用 `reduce`，所以两种用法共享同一套增删。
+   - **读前十档**：从 `best` 开始，每一步用位图跳到下一个非空档。
+   - **价格和序号要先检查**：这些操作默认价格在涨跌停之间、序号不超过数组长度，越界的要在调用前拦下来。
 
 5. **一次操作碰几处内存**
 
@@ -719,7 +603,7 @@ toc: true
    - **不自己配对，是因为配对顺序复现不了**：同一价位上哪笔先配上，取决于交易所内部的处理顺序，自己算很难每笔都对上。成交已经在行情里了，照着扣一定对。
    - **没成交完的单不丢位置**：`reduce` 只改剩余量，不动链表里的前后关系，所以剩下的部分带着竞价期间的排队位置进入 9:30。
    - **9:25–9:30 的委托到 9:30 才处理**：深交所这 5 分钟只接受申报，买卖申报和撤单都不处理（深交所交易规则 2012 年版 3.3.1）。上交所 2006 年版规则这段不接受申报（3.4.1），委托在券商那边等到 9:30 才报上来。
-   - **模拟撮合先把这段委托放进队列，9:30 逐笔 `submit`**：`submit` 就是第 5 节代码里的撮合函数。它拿进来的委托去吃对面价格够得着的档，从最优价一档档往外吃，每吃一笔记一条成交，并用 `reduce` 扣掉被吃的挂单；吃完还有剩，就 `add` 挂到自己这边。9:30 按序号从小到大，队列里的买卖委托各调一次 `submit`，撤单调 `cancel`。
+   - **模拟撮合先把这段委托放进队列，9:30 逐笔 `submit`**：`submit` 就是第 5 节的撮合操作。它拿进来的委托去吃对面价格够得着的档，从最优价一档档往外吃，每吃一笔记一条成交，并用 `reduce` 扣掉被吃的挂单；吃完还有剩，就 `add` 挂到自己这边。9:30 按序号从小到大，队列里的买卖委托各调一次 `submit`，撤单调 `cancel`。
      - **例子**：9:25 扣完后，卖一 10.01 元 100 股，卖二 10.02 元 600 股，买一 10.00 元 500 股（就是下面第 4 点的例子扣完的样子）。9:27 来一笔 10.02 元买 300 股，先放进队列。9:30 对它 `submit`：先在 10.01 吃 100 股，再在 10.02 吃 200 股，出两条成交，这笔买单全部成交，不挂单。卖二剩 400 股，变成新的卖一。
      - **不能来了就 `submit`**：这几分钟没有别的事件，提前撮出来的结果和 9:30 撮的一样，但时间错了。9:27 的订单簿上会多出交易所 9:30 才产生的成交，回测里的策略等于提前 3 分钟看到了未来。
    - **这段委托的时间戳要核**：它们在逐笔数据里带什么时间戳、什么时候推出来，以数据商的文档为准，再拿真实数据核一遍。
