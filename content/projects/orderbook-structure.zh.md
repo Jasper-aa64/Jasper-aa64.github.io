@@ -1,0 +1,190 @@
+---
+title: "订单簿：代码结构"
+date: 2026-12-14
+slug: "orderbook-structure"
+description: "深交所逐笔行情到订单簿的项目，现在做完 M1：一只股票一本 ArrayBook，价格档按下标、位图找下一档；委托放在频道共用的 OrderStore，用槽位号串成链表。重建走 add、reduce、cancel，自己撮合走 submit，两条路共用同一套增删。测试拿一个 map 版当参照，每一步全量对拍。"
+weight: 4
+toc: true
+---
+这个项目从深交所逐笔行情重建订单簿，后面再接上组播收包、序号和补数据。设计在 [#24 订单簿设计](/zh/posts/order-book-design/)里讲过，这篇讲代码现在长什么样：分成哪几块，每个操作经过哪些代码，数据放在哪，为什么这样切。踩过的坑放在[复盘](../orderbook-retrospective/)里。仓库暂时只在本地。
+
+## 1. 总图
+
+<svg viewBox="0 0 760 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="订单簿项目的总图。左边是四种调用：新委托调 add，成交调 reduce，撤单调 cancel，自己撮合调 submit，都进中间的 ArrayBook。ArrayBook 一只股票一本，里面是买卖两边的价格档数组、位图和 best。右上是读盘口 best 和 depth，交给策略和对拍。右下是 OrderStore，一个频道一份，放对象池、空闲槽位和委托号到槽位的表，ArrayBook 通过它存取委托。底下一条是测试：同一串操作同时喂给 ArrayBook 和参照版 RefBook，每一步全量比。" style="display:block;width:760px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+  <style>
+    .obs-bg { fill: #fbfaf7; }
+    .obs-c  { fill: #eef1f4; stroke: #b9c2cc; stroke-width: 1.3; }
+    .obs-m  { fill: #dcecc6; stroke: #6f8f3f; stroke-width: 1.8; }
+    .obs-o  { fill: #f3efe6; stroke: #b8ab8c; stroke-width: 1.3; }
+    .obs-hd { fill: #1c1b18; font-size: 13px; font-weight: 700; }
+    .obs-t  { fill: #1c1b18; font-size: 12px; }
+    .obs-s  { fill: #6b6558; font-size: 11.5px; }
+    .obs-l  { stroke: #6b6558; stroke-width: 1.4; fill: none; }
+    .obs-ah { fill: #6b6558; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .obs-bg { fill: #17161b; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .obs-c { fill: #23262c; stroke: #3f4650; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .obs-m { fill: #33421f; stroke: #8fb257; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .obs-o { fill: #2a2721; stroke: #6b6250; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .obs-hd, :root:is([data-theme="dark"], [data-theme="black"]) .obs-t { fill: #e9e7ef; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .obs-s { fill: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .obs-l { stroke: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .obs-ah { fill: #a19caf; }
+  </style>
+  <defs>
+    <marker id="obsm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="obs-ah"/></marker>
+  </defs>
+  <rect class="obs-bg" width="760" height="340" rx="10"/>
+  <text class="obs-hd" x="20" y="30">谁来调</text>
+  <rect class="obs-c" x="20" y="42" width="200" height="40" rx="6"/>
+  <text class="obs-t" x="32" y="60">新委托 → add</text><text class="obs-s" x="32" y="75">挂到队尾，不撮合</text>
+  <rect class="obs-c" x="20" y="92" width="200" height="40" rx="6"/>
+  <text class="obs-t" x="32" y="110">成交 → reduce</text><text class="obs-s" x="32" y="125">买卖双方各扣一次</text>
+  <rect class="obs-c" x="20" y="142" width="200" height="40" rx="6"/>
+  <text class="obs-t" x="32" y="160">撤单 → cancel</text><text class="obs-s" x="32" y="175">只带委托号</text>
+  <rect class="obs-c" x="20" y="192" width="200" height="40" rx="6"/>
+  <text class="obs-t" x="32" y="210">自己撮合 → submit</text><text class="obs-s" x="32" y="225">检查器、模拟交易所</text>
+  <text class="obs-s" x="20" y="252">前三种是重建，M2 从逐笔消息来</text>
+  <path class="obs-l" d="M220 62 L298 110" marker-end="url(#obsm)"/>
+  <path class="obs-l" d="M220 112 L298 128" marker-end="url(#obsm)"/>
+  <path class="obs-l" d="M220 162 L298 146" marker-end="url(#obsm)"/>
+  <path class="obs-l" d="M220 212 L298 164" marker-end="url(#obsm)"/>
+  <rect class="obs-m" x="300" y="42" width="230" height="190" rx="8"/>
+  <text class="obs-hd" x="316" y="66">ArrayBook（一只股票一本）</text>
+  <text class="obs-t" x="316" y="92">lo_：跌停价</text>
+  <text class="obs-t" x="316" y="116">bid_ / ask_ 各一份：</text>
+  <text class="obs-t" x="330" y="138">levels[价格 − 跌停价]</text>
+  <text class="obs-s" x="344" y="156">总量、队头槽位、队尾槽位</text>
+  <text class="obs-t" x="330" y="180">bits：哪些档非空</text>
+  <text class="obs-t" x="330" y="204">best：最优档下标</text>
+  <rect class="obs-c" x="580" y="42" width="160" height="58" rx="6"/>
+  <text class="obs-t" x="594" y="66">best / depth</text><text class="obs-s" x="594" y="86">策略读盘口、对拍</text>
+  <path class="obs-l" d="M530 72 L578 72" marker-end="url(#obsm)"/>
+  <rect class="obs-o" x="580" y="122" width="160" height="110" rx="6"/>
+  <text class="obs-hd" x="594" y="144">OrderStore</text>
+  <text class="obs-s" x="594" y="162">一个频道一份</text>
+  <text class="obs-t" x="594" y="184">pool_：委托对象池</text>
+  <text class="obs-t" x="594" y="204">free_：空闲槽位</text>
+  <text class="obs-t" x="594" y="224">slot_of_：号 → 槽位</text>
+  <path class="obs-l" d="M530 177 L578 177" marker-start="url(#obsm)" marker-end="url(#obsm)"/>
+  <rect class="obs-c" x="20" y="272" width="720" height="50" rx="6"/>
+  <text class="obs-hd" x="34" y="294">测试</text>
+  <text class="obs-t" x="80" y="294">同一串操作同时喂给 ArrayBook 和参照版 RefBook（map + list + 哈希表）</text>
+  <text class="obs-s" x="80" y="312">每一步比返回值、成交明细、两边全部价位，再核一遍 ArrayBook 的不变量</text>
+</svg>
+
+- **两个类**：
+  - `ArrayBook`：一只股票一本，管价格档和撮合。
+  - `OrderStore`：一个频道一份，管委托对象。
+- **委托不归某本订单簿所有**：深交所的委托号按频道编，频道里所有股票的委托放在同一个 `OrderStore`。
+- **调用分两条路**：
+  - 重建：交易所已经撮合好了，订单簿只照消息加减，走 `add`、`reduce`、`cancel`。
+  - 自己撮合：走 `submit`。它扣对面用的也是 `reduce` 底下那段代码，所以两条路共用同一套增删。
+
+## 2. 每个操作经过哪些代码
+
+都在 `include/book/array_book.h`。私有函数只有两个，所有改动都经过它们：
+
+- **`link`：接到队尾**
+  - 从 `OrderStore` 拿一个槽位，登记“委托号 → 槽位”。
+  - 写好委托，接到这一档的队尾。
+  - 这一档原来是空的，就把位图那一位置 1。新档比 `best` 好，就更新 `best`。
+- **`take`：扣量，扣到 0 就摘掉**
+  - 委托和档的总量一起减。
+  - 减到 0 就摘链：前一笔接后一笔，在队头或队尾就改档的 `head`、`tail`。
+  - 这一档空了就清掉位图那一位。正好是最优档，就用位图往外找下一个非空档。
+  - 槽位还给 `OrderStore`。
+
+四个公开操作都是先检查参数，再调这两个：
+
+| 操作 | 检查什么 | 调什么 |
+|---|---|---|
+| `add` | 价格在涨跌停内、委托号没越界没重复、数量大于 0 | `link` |
+| `reduce` | 找得到这笔、扣量在 1 到剩余量之间 | `take` |
+| `cancel` | 找得到这笔 | `take` 扣掉全部剩余 |
+| `submit` | 同 `add`，市价单不看价格 | 循环：取对面 `best` 那档的队头，`take` 一次、回调一次成交；吃完还有剩，限价单 `link`，市价单撤掉 |
+
+- **参数不对就返回 `false`，订单簿不动**：重建时出现这种情况，说明数据或代码有错。`reduce` 扣量超过剩余量也拒绝，不截断，让错误暴露出来。
+- **对象池满了抛异常**：容量按全天峰值留了余量，满了是配置错，不在热路径上处理。
+- **成交用回调交出去**：撮合过程中不分配内存，调用方自己决定存不存。回调里不能改这本订单簿。
+- **读盘口**：`best` 读一个下标；`depth` 从 `best` 开始，用位图一步跳到下一个非空档。
+
+## 3. 数据放在哪
+
+```text
+OrderStore（一个频道一份）              ArrayBook（一只股票一本）
+  slot_of_[委托号] → 槽位                 lo_ = 跌停价
+  pool_[槽位] = Order（32 字节）           bid_ / ask_ 各一份：
+    id, qty, prev, next,                    levels[价格 − 跌停价] = {总量, 队头, 队尾}（16 字节）
+    level, is_bid                           bits：每档一位
+  free_：空闲槽位，后还的先用               best：最优档下标，空是 −1
+```
+
+- **四块数据怎么连、撤一笔时沿哪条路走**：见 [#24 5.1](/zh/posts/order-book-design/#array) 的图和表，代码里的字段和图上一一对应。
+- **价格一律按最小价位计**：10.01 元记 1001。交易所的整数价（深交所放大 10000 倍）在解码那层换算，订单簿取下标只做一次减法。
+- **类型都在 `include/book/types.h`**：委托号、价格、数量、方向，以及对外交出去的 `Fill`（成交）、`LevelView`（一档的价格和总量）、`OrderView`（一笔委托的方向、价格、剩余量）。
+
+## 4. 为什么这样切
+
+1. **价格档按下标，不用树**
+   - A 股有涨跌停，价格范围有界。20 元的股票一共 401 档，买卖两边约 13 KB。
+   - 代价：数组按涨跌停区间开满，大部分档是空的。新股上市头 5 天没有涨跌幅限制，开多大还没定。
+2. **每档记每一笔，不只记总量**
+   - M2 要拿撮合当检查器，按排队顺序预测谁和谁成交，只记总量做不到。
+   - 撤单只带委托号，必须能按委托号找回这一笔。
+   - 代价：撤单要多碰前后两笔，它们可能早就不在缓存里了（#24 5.5）。
+3. **委托号直接当下标，不用哈希**
+   - 深交所的委托号在频道内从 1 起连续编号。
+   - 代价：数组按全天最大委托号开，约 120 MB，大部分是冷的。
+4. **链表用 4 字节槽位号，不用指针**
+   - 委托正好 32 字节，一条缓存行放两笔。
+5. **对象池，不用 `new`**
+   - 不走分配器，刚还回去的槽位还在缓存里。
+   - 代价：容量要事先定，满了就抛异常。
+6. **重建和撮合分成两组接口**
+   - 重建时不自己撮合，交易所说什么就改什么。
+   - 自己撮合才走 `submit`，M2 用它当检查器：预测的成交和交易所的逐笔成交一条条比。
+7. **不另写一个慢版本当“优化前”**
+   - 直接写数组版。测试里的 map 版只当对拍的参照，不拿来比速度。
+   - 以后的优化在数组版上做，按 `perf` 测到的热点改。
+
+## 5. 测试怎么组织
+
+- **同一组单元测试跑两个实现**：用 gtest 的 typed test，`ArrayBook` 和参照版 `RefBook` 都要过。
+  - 25 个用例，数字取自 #24 开头那本订单簿。
+  - 覆盖 #24 第 8 节第 3 点的清单：一笔吃多档、部分成交后撤、撤队头队中队尾和唯一一笔、撤不存在的、最优档撤空后跳档、竞价期间交叉不成交。
+- **参照版写得越笨越好**：`RefBook` 是 #24 第 3 节的 map + list + 哈希表，读盘口时现加总量，一眼能看出对不对。
+- **随机对拍每一步全量比**：
+  - 8 组，每组 2 万步，随机混着限价、市价、直接挂、撤单、扣量，偶尔给越界的价格和重复的委托号。
+  - 每一步比返回值、成交明细、两边全部价位、被碰到的那笔委托，再跑一遍 `ArrayBook::check()`。
+  - 档数取 1、2、63、64、65、129、401，专门压位图在 64 位整数边界上的情况。
+- **`check()` 核的不变量**：
+  - 档的总量等于队列剩余量之和。
+  - 档空当且仅当位图那一位是 0。
+  - 链表前后一致，每笔委托记的档、方向、委托号对得上。
+  - `best` 是位图里最优的那一位。
+- **故意改坏，看测试抓不抓得到**：`tests/mutation_check.sh` 把 `array_book.h` 改坏 10 处，每处都被抓到，结果见[复盘](../orderbook-retrospective/)。
+- **测试构建打开断言**：去掉 `-DNDEBUG`，加上 `_GLIBCXX_ASSERTIONS`。`submit` 循环里的 `assert` 只在测试里生效。
+
+## 6. 现在的问题，留到 M2 {#open-issues}
+
+- **新股上市头 5 天**：没有涨跌幅限制，价格档数组按什么区间开还没定。
+- **其他市价单类型**：最优五档即时成交剩余撤销、全额成交或撤销、本方最优、对手方最优，对着深交所规范补。
+- **集合竞价参考价**：#24 第 6 节的 `auction_price` 还没写。
+- **委托属于哪只股票**：`OrderStore` 是频道共用的，按委托号撤单时，订单簿不检查这笔是不是自己的，要在解码那层按证券代码分好。
+- **对象池容量**：用样例数据统计全天同时挂着的委托峰值，再定。
+
+## 7. 从哪开始读
+
+1. `include/book/types.h`：几种类型，30 行。
+2. `include/book/order_store.h`：对象池、空闲栈、委托号到槽位。
+3. `include/book/array_book.h`：先看 `link` 和 `take`，再看四个公开操作，最后看 `BookSide` 里位图的 `find_le`、`find_ge`。
+4. `tests/book/book_test.cpp`：对着 #24 开头那本订单簿看每个用例。
+5. `tests/book/ref_book.h` 和 `tests/book/random_test.cpp`：参照版和随机对拍。
+
+构建用 CMake + C++20 + GoogleTest。Windows 上用 MSYS2 UCRT64 的 g++：
+
+```sh
+cmake -S . -B build -G Ninja
+cmake --build build
+./build/book_test
+```
