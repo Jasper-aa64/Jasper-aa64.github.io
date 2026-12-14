@@ -225,6 +225,61 @@ for (auto& th : ts) th.join();                       // join 之后，主线程�
 - **要往一个共享结果里累加时**（比如求所有相似度的和）：每个线程先加到自己的局部变量里，最后汇总一次，不要每次都原子加同一个变量（[#2 5.3](/zh/posts/memory-ordering-false-sharing-dependency-chains/#case-counter)）。
 - **每个线程内部再用 SIMD**：`dot` 里的 `omp simd reduction` 让内层循环向量化（2.2）。实测 N = 1000、D = 64、4 个线程，GCC 15 `-O2 -march=x86-64-v3 -fopenmp-simd` 编出来是 `vmulps`、`vaddps %ymm`，结果和逐个按顺序算的参考值最大差 1.1e-5，差在加法顺序。
 
+## 5. 同一套算式算 4 份：因子的 4 个窗口、一批 4 个期权 {#cases}
+
+> **本质：同一套算式要算好几份时，把每个量的几份挨着放（SoA），一条指令就同时推进几份**。
+
+两个例子并排的东西不一样：因子是一个价格配 4 组参数，期权是 4 份数据走同一组参数。
+
+### 5.1 因子：一个价格，4 个窗口的均值和方差 {#factor-windows}
+
+指数加权的均值和方差常常同时看几个窗口（权重 α 不同）。每来一个价格，4 个窗口走同一套算式，按 SoA 存，标量写法就够了：
+
+```cpp
+// 4 个窗口的指数加权均值和方差。SoA：同一个量的 4 份挨着放
+struct EwStats {
+    double a[4];      // 每个窗口的权重 α，越大窗口越短
+    double mean[4];
+    double var[4];
+};
+
+void update(EwStats& s, double x) {                             // 每来一个价格 x 调一次
+    for (int i = 0; i < 4; ++i) {
+        double d = x - s.mean[i];
+        s.mean[i] += s.a[i] * d;                                // 均值往 x 挪 α·d
+        s.var[i] = (1 - s.a[i]) * (s.var[i] + s.a[i] * d * d);  // 方差的增量公式
+    }
+}
+```
+
+GCC 15 `-O2 -march=x86-64-v3` 编出来没有循环，4 个窗口一起算：
+
+```text
+update(EwStats&, double):
+    vbroadcastsd  .LC1(%rip), %ymm3        # 1.0 复制 4 份
+    vmovupd       32(%rcx), %ymm2          # 4 个 mean
+    vmovupd       (%rcx), %ymm0            # 4 个 α
+    vsubpd        %ymm0, %ymm3, %ymm3      # 1 − α
+    vbroadcastsd  %xmm1, %ymm1             # x 复制 4 份
+    vsubpd        %ymm2, %ymm1, %ymm1      # d = x − mean
+    vmulpd        %ymm0, %ymm1, %ymm0      # α·d
+    vaddpd        %ymm2, %ymm0, %ymm2      # mean + α·d
+    vfmadd213pd   64(%rcx), %ymm1, %ymm0   # α·d·d + var
+    vmovupd       %ymm2, 32(%rcx)
+    vmulpd        %ymm3, %ymm0, %ymm0      # 乘 (1 − α)
+    vmovupd       %ymm0, 64(%rcx)
+    vzeroupper
+    ret
+```
+
+- **SoA 12 条指令，不用手写 intrinsics**：x 只有一个，`vbroadcastsd` 复制成 4 份，其余每条都同时算 4 个窗口。
+- **按窗口存（AoS，`struct { double a, mean, var; } w[4]`）是 43 条**：报告同样写“vectorized”，多出来的是 `vpermpd`、`vshufpd` 这类洗牌，和 2.3 节一样。
+
+### 5.2 期权：一批 4 个期权并排算 {#option-batch}
+
+- **4 个期权算式一样、数据不同**：缓存案例里批处理的第一趟已经把它们的字段收进 `px[]`、`ref[]` 这些小数组，正好是 SoA，第二趟用 AVX2 一次算 4 个（[缓存案例第 6 节](/zh/posts/low-latency-cache-case-study/#simd)）。
+- **收益小**：那段代码时间大多花在等内存，SIMD 只压计算那一段，中位数约 1600 → 1500 ns。
+
 ## 应用 {#in-practice}
 
 第 1 节的寄存器宽度、第 2 节的自动向量化和 3.3 节的 `vzeroupper`，在实际优化里对应下面两张卡片（{{% bottleneck-ref "narrow-vector" "num" %}}、{{% bottleneck-ref "missing-vzeroupper" "num" %}}）：在 perf 里看到什么、怎么改、怎么验证。
