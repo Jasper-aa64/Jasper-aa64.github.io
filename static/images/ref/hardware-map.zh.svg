@@ -80,8 +80,8 @@
   <rect x="730" y="190" width="290" height="80" rx="6" class="buf"/>
   <text x="742" y="213" class="t">dTLB（数据 TLB，地址翻译）</text>
   <text x="742" y="231" class="s">没命中查 STLB，再没有才走 4 级页表</text>
-  <text x="742" y="248" class="tag">#6 2 MiB 大页 · #3 TLB shootdown</text>
-  <text x="742" y="265" class="tag">速查 2.1 TLB 覆盖范围</text>
+  <text x="742" y="248" class="tag">STLB 约 2000 项：4K 页 8 MiB，2M 页 4 GiB</text>
+  <text x="742" y="265" class="tag">#6 2 MiB 大页 · #3 TLB shootdown · 速查 2.1</text>
   <rect x="730" y="290" width="138" height="180" rx="6" class="buf"/>
   <text x="742" y="313" class="t">Store buffer</text>
   <text x="742" y="331" class="s">存储缓冲</text>

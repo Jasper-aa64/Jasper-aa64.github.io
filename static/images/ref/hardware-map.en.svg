@@ -80,8 +80,8 @@
   <rect x="730" y="190" width="290" height="80" rx="6" class="buf"/>
   <text x="742" y="213" class="t">dTLB (data TLB, translation)</text>
   <text x="742" y="231" class="s">miss: walk 4 levels from the root in CR3</text>
-  <text x="742" y="248" class="tag">#6 2 MiB pages · #3 TLB shootdown</text>
-  <text x="742" y="265" class="tag">Ref 2.1 TLB reach</text>
+  <text x="742" y="248" class="tag">STLB ~2000 entries: 8 MiB (4K), 4 GiB (2M)</text>
+  <text x="742" y="265" class="tag">#6 2 MiB pages · #3 TLB shootdown · Ref 2.1</text>
   <rect x="730" y="290" width="138" height="180" rx="6" class="buf"/>
   <text x="742" y="313" class="t">Store buffer</text>
   <text x="742" y="331" class="s">stores queue here,</text>
