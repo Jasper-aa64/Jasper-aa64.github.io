@@ -199,6 +199,12 @@ OrderStore（一个频道一份）              ArrayBook（一只股票一本�
 
 `///` 是 Doxygen 的写法，在 Cursor 里把鼠标停在名字上就能看到这段说明。
 
+**代码格式**：仓库根目录的 `.clang-format` 定了规则。
+
+- 以 Google 风格为底，缩进改成 4 格，`public:` 这类访问说明符顶格。
+- 不按行宽自动折行，保留手写的换行（比如测试里一笔成交占一行的期望值）。
+- 不重排注释，免得中文注释被按宽度切碎。
+
 构建用 CMake + C++20 + GoogleTest。Windows 上用 MSYS2 UCRT64 的 g++：
 
 ```sh
