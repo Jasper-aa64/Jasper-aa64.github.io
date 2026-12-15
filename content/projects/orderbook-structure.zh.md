@@ -179,11 +179,24 @@ OrderStore（一个频道一份）              ArrayBook（一只股票一本�
 
 ## 7. 从哪开始读
 
-1. `include/book/types.h`：几种类型，30 行。
+1. `include/book/types.h`：几种基本类型和接口的返回值。
 2. `include/book/order_store.h`：对象池、空闲栈、委托号到槽位。
 3. `include/book/array_book.h`：先看 `link` 和 `take`，再看四个公开操作，最后看 `BookSide` 里位图的 `find_le`、`find_ge`。
 4. `tests/book/book_test.cpp`：对着 #24 开头那本订单簿看每个用例。
 5. `tests/book/ref_book.h` 和 `tests/book/random_test.cpp`：参照版和随机对拍。
+
+**注释怎么写**：
+
+- **文件开头**：`/// @file` 加一两句，说这个文件放什么。
+- **每个类型、每个函数前**：`///` 开头。第一句说它是什么、做什么，必要时再说谁调用、什么时候用。
+- **有参数或会失败的函数**：
+  - `@param`：参数的单位和取值；
+  - `@return`：返回什么，尤其是失败时返回什么、订单簿动没动；
+  - `@throws`：什么情况抛异常。
+- **每个数据成员**：行尾 `///<`，写含义、单位和特殊值（比如 −1、`kNil` 表示什么）。
+- **函数体里**：普通 `//`，只写代码看不出来的原因，不复述代码。
+
+`///` 是 Doxygen 的写法，在 Cursor 里把鼠标停在名字上就能看到这段说明。
 
 构建用 CMake + C++20 + GoogleTest。Windows 上用 MSYS2 UCRT64 的 g++：
 
