@@ -127,3 +127,6 @@ toc: true
 - **原来**：建订单簿的类叫 `Replayer`，放在 `include/replay/`。
 - **问题**：它实盘也要用，实盘不是回放。名字是照着第一个调用方（离线回放工具）起的。
 - **改成**：`BookBuilder`，放在 `include/rebuild/`；`Issue` 收进类里；和快照核对的函数只有离线工具用，移到 `tools/replay.cpp`。工具本身就是回放，名字不变。
+- **同一次改动里的两处**：
+  - 改名时把类注释误删了，读代码时才发现，已补回。
+  - 原来有个 `book()` 直接交出内部的 `ArrayBook`，读到的盘口不含待定委托。去掉了，读盘口统一走 `best`、`depth`、`order`、`order_count`，都算上待定剩余。
