@@ -278,14 +278,39 @@ OrderStore（一个频道一份）              ArrayBook（一只股票一本�
 
 ## 8. 从哪开始读
 
-1. `include/book/types.h`：几种基本类型和接口的返回值。
-2. `include/book/order_store.h`：对象池、空闲栈、委托号到槽位。
-3. `include/book/array_book.h`：先看 `link` 和 `take`，再看四个公开操作，最后看 `BookSide` 里位图的 `find_le`、`find_ge`。
-4. `tests/book/book_test.cpp`：对着 #24 开头那本订单簿看每个用例。
-5. `tests/book/ref_book.h` 和 `tests/book/random_test.cpp`：参照版和随机对拍。
-6. `include/feed/messages.h`、`include/feed/axsbe_text.h`：三种消息和样例数据的解析。
-7. `include/rebuild/book_builder.h`：先看类注释里待定的四种情况，再看 `on_trade`、`on_cancel`、`settle`。
-8. `tools/replay.cpp`：离线回放工具，先扫一遍定涨跌停和容量，再逐条喂给 `BookBuilder`。
+按依赖顺序读：先读实盘会跑的代码，再读离线验证用的。测试放在最后，可以不读。
+
+**实盘会跑的代码**
+
+1. `include/book/types.h`：后面所有文件都用到的类型。
+   - `Side`、`OrderType`：买卖方向，限价还是市价。
+   - `LevelView`、`OrderView`：读盘口时返回的一档、一笔委托。
+   - `Fill`、`SubmitResult`：自己撮合时的一笔成交和 `submit` 的结果。
+2. `include/book/order_store.h`：委托存在哪。
+   - `Order`：一笔委托 32 字节，用 `prev`、`next` 和同一档的委托串成链表。
+   - `OrderStore`：对象池。`alloc`、`release` 取还槽位，`find` 按委托号找槽位。
+3. `include/book/array_book.h`：订单簿本身。
+   - 先看 `add`、`reduce`、`cancel`：`BookBuilder` 只调这三个。
+   - 再看它们共用的 `link`（挂到档位队尾）和 `take`（扣量，扣完摘掉）。
+   - 然后看 `BookSide` 的位图：`find_le`、`find_ge` 怎么跳过空档找下一档。
+   - 读盘口的 `best`、`depth`、`order` 很短，顺带看。
+   - `submit` 是自己撮合用的，实盘建订单簿不走它，放最后看。
+4. `include/feed/messages.h`：`BookBuilder` 吃的三种消息 `OrderMsg`、`ExecMsg`、`SnapMsg`，看字段就行。
+5. `include/rebuild/book_builder.h`：用逐笔消息建订单簿。
+   - 先看类注释：新委托为什么先待定，四种市价单为什么不用区分。
+   - 再看入口 `on_order`、`on_exec`，以及 `on_exec` 分出去的 `on_trade`、`on_cancel`。
+   - 然后看 `settle`：待定委托的剩余量什么时候挂上去。
+   - 最后看 `best`、`depth`：读盘口时怎么把待定委托算进去。
+
+**只在离线验证用的**
+
+6. `include/feed/axsbe_text.h`：把样例数据文件读成上面三种消息。入口是 `read_file`，其余是逐行解析，可以略读。
+7. `tools/replay.cpp`：看 `run`。先扫一遍定涨跌停和容量，再逐条喂给 `BookBuilder`，连续竞价时用 `matches_snapshot` 和快照核对。
+
+**测试（可以不读）**
+
+8. `tests/book/book_test.cpp`、`tests/book/random_test.cpp`：`ArrayBook` 的用例，和参照版 `ref_book.h` 随机对拍。
+9. `tests/feed/axsbe_text_test.cpp`、`tests/rebuild/book_builder_test.cpp`：解析和 `BookBuilder` 的用例。
 
 **注释怎么写**：
 
