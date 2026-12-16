@@ -119,40 +119,45 @@ toc: true
 - **成交用回调交出去**：撮合过程中不分配内存，调用方自己决定存不存。回调里不能改这本订单簿。
 - **读盘口**：`best` 读一个下标；`depth` 从 `best` 开始，用位图一步跳到下一个非空档。
 
-## 3. 重建：从样例数据到订单簿 {#replay}
+## 3. 用逐笔行情建订单簿 {#replay}
 
-M2 的第一部分，还没用真实数据跑过，下面的做法先用手写的消息测通。
+M2 的第一部分，还没用真实数据跑过，先用手写的消息测通。
 
-调用顺序：
+分两层：`BookBuilder` 实盘和离线都用；读文本文件和回放工具只在离线验证时用，实盘换成收组播、解二进制。
 
 ```text
-数据文件 ──read_file──→ vector<Message> ──逐条──→ Replayer ──add / reduce / cancel──→ ArrayBook
-                                                     └──matches_snapshot──→ 和快照比前 10 档
+实盘：组播包 ──解码（还没写）──┐
+                                ├──→ OrderMsg / ExecMsg ──→ BookBuilder ──add / reduce / cancel──→ ArrayBook
+离线：数据文件 ──read_file─────┘                                 └──（replay 工具）和快照核对前 10 档
 ```
+
+**实盘也用的**
 
 - **`include/feed/messages.h`**：只有类型，价格单位分，数量单位股。
   - `OrderMsg`：逐笔委托。`OrdType` 分限价、市价、本方最优。
   - `ExecMsg`：逐笔成交，撤单也用它，`ExecType` 分成交和撤单。
   - `SnapMsg`：快照。涨跌停、交易阶段 `Phase`、买卖各 10 档 `SnapLevel`。
   - `Message`：三种消息的 `std::variant`。
-- **`include/feed/axsbe_text.h`**：把数据文件的一行变成一条 `Message`。
-  - `parse_line`：解析一行。不是消息的行返回空，格式不对抛 `ParseError`。
-  - `read_file`：读整个文件，返回 `vector<Message>`。出错时信息里带行号。
-  - `detail::Fields`：把一行拆成“字段名 → 整数”，按名字取值。
-  - `detail::order_of`、`exec_of`、`snap_of`：用字段拼出三种消息。价格、数量在这里换成分和股，除不尽抛 `ParseError`。
-- **`include/replay/replayer.h`**：
-  - `Replayer`：一只股票一个，里面是一本 `ArrayBook` 和最多一笔待定委托 `Pending`。
+- **`include/rebuild/book_builder.h`**：
+  - `BookBuilder`：一只股票一个，里面是一本 `ArrayBook` 和最多一笔待定委托 `Pending`。
     - `on_order`：先 `settle` 上一笔待定，再把新委托放进待定。
     - `on_exec`：成交交给 `on_trade`，撤单交给 `on_cancel`。
     - `settle`：把待定委托的剩余量挂到订单簿上。
     - `depth`：读盘口，把待定剩余也算进去。
     - `issues`：五种对不上的情况各出现几次。
-  - `Issue`：五种情况的枚举，见下面。
-  - `matches_snapshot`：`Replayer` 的前 10 档和一条快照比。
-- **`tools/replay.cpp`**：命令行工具，`main` 调 `run`。
+  - `BookBuilder::Issue`：五种情况的枚举，见下面。
+
+**只在离线验证用的**
+
+- **`include/feed/axsbe_text.h`**：把样例数据文件的一行变成一条 `Message`。
+  - `parse_line`：解析一行。不是消息的行返回空，格式不对抛 `ParseError`。
+  - `read_file`：读整个文件，返回 `vector<Message>`。出错时信息里带行号。
+  - `detail::Fields`：把一行拆成“字段名 → 整数”，按名字取值。
+  - `detail::order_of`、`exec_of`、`snap_of`：用字段拼出三种消息。价格、数量在这里换成分和股，除不尽抛 `ParseError`。
+- **`tools/replay.cpp`**：回放一只股票一整天的历史数据，`main` 调 `run`。
   - `read_file` 读进全部消息。
   - 先扫一遍：取涨跌停，数委托条数、找最大委托号，用来开 `OrderStore`。
-  - 再逐条喂给 `Replayer`，遇到连续竞价的快照就调 `matches_snapshot`。
+  - 再逐条喂给 `BookBuilder`，遇到连续竞价的快照就调 `matches_snapshot` 核对前 10 档。
   - 打印各种情况的次数、快照对上几次、最后的盘口。
 
 **新委托先待定，不马上挂**
@@ -170,7 +175,7 @@ M2 的第一部分，还没用真实数据跑过，下面的做法先用手写�
 
 **对不上就计数，不中断**
 
-`Replayer` 把对不上的情况分五种分别计数，重建继续往下走：
+`BookBuilder` 把对不上的情况分五种分别计数，继续往下处理：
 
 - `AddRejected`：委托挂不上，价格超出涨跌停或委托号已经挂着。
 - `UnknownOrder`：成交或撤单指向的委托不在订单簿上。
@@ -273,8 +278,8 @@ OrderStore（一个频道一份）              ArrayBook（一只股票一本�
 4. `tests/book/book_test.cpp`：对着 #24 开头那本订单簿看每个用例。
 5. `tests/book/ref_book.h` 和 `tests/book/random_test.cpp`：参照版和随机对拍。
 6. `include/feed/messages.h`、`include/feed/axsbe_text.h`：三种消息和样例数据的解析。
-7. `include/replay/replayer.h`：先看类注释里待定的四种情况，再看 `on_trade`、`on_cancel`、`settle`。
-8. `tools/replay.cpp`：命令行工具，先扫一遍定涨跌停和容量，再逐条喂给 `Replayer`。
+7. `include/rebuild/book_builder.h`：先看类注释里待定的四种情况，再看 `on_trade`、`on_cancel`、`settle`。
+8. `tools/replay.cpp`：离线回放工具，先扫一遍定涨跌停和容量，再逐条喂给 `BookBuilder`。
 
 **注释怎么写**：
 
