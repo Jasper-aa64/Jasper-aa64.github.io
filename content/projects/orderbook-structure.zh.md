@@ -123,16 +123,37 @@ toc: true
 
 M2 的第一部分，还没用真实数据跑过，下面的做法先用手写的消息测通。
 
-- **四个文件**：
-  - `include/feed/messages.h`：解码后的三种消息，逐笔委托 `OrderMsg`、逐笔成交 `ExecMsg`（撤单也用它）、快照 `SnapMsg`。价格已经换成分，数量换成股。
-  - `include/feed/axsbe_text.h`：读 AXOrderBook 的样例数据。每条消息占两行，先是注释行 `//字段=整数 …`，再是十六进制行，只读注释行。
-  - `include/replay/replayer.h`：`Replayer`，照消息调 `add`、`reduce`、`cancel`。
-  - `tools/replay.cpp`：命令行工具。读一只股票的文件，重建，在连续竞价的快照上对拍前 10 档，打印对不上的次数和最后的盘口。
-- **精度换算在解码时做**：
-  - 逐笔价格 4 位小数，除以 100 得分。
-  - 快照价格 6 位小数，除以 10000 得分；昨收是 4 位小数。
-  - 数量 2 位小数，除以 100 得股。
-  - 除不尽就报错，说明精度理解错了，或者读到的不是股票。
+调用顺序：
+
+```text
+数据文件 ──read_file──→ vector<Message> ──逐条──→ Replayer ──add / reduce / cancel──→ ArrayBook
+                                                     └──matches_snapshot──→ 和快照比前 10 档
+```
+
+- **`include/feed/messages.h`**：只有类型，价格单位分，数量单位股。
+  - `OrderMsg`：逐笔委托。`OrdType` 分限价、市价、本方最优。
+  - `ExecMsg`：逐笔成交，撤单也用它，`ExecType` 分成交和撤单。
+  - `SnapMsg`：快照。涨跌停、交易阶段 `Phase`、买卖各 10 档 `SnapLevel`。
+  - `Message`：三种消息的 `std::variant`。
+- **`include/feed/axsbe_text.h`**：把数据文件的一行变成一条 `Message`。
+  - `parse_line`：解析一行。不是消息的行返回空，格式不对抛 `ParseError`。
+  - `read_file`：读整个文件，返回 `vector<Message>`。出错时信息里带行号。
+  - `detail::Fields`：把一行拆成“字段名 → 整数”，按名字取值。
+  - `detail::order_of`、`exec_of`、`snap_of`：用字段拼出三种消息。价格、数量在这里换成分和股，除不尽抛 `ParseError`。
+- **`include/replay/replayer.h`**：
+  - `Replayer`：一只股票一个，里面是一本 `ArrayBook` 和最多一笔待定委托 `Pending`。
+    - `on_order`：先 `settle` 上一笔待定，再把新委托放进待定。
+    - `on_exec`：成交交给 `on_trade`，撤单交给 `on_cancel`。
+    - `settle`：把待定委托的剩余量挂到订单簿上。
+    - `depth`：读盘口，把待定剩余也算进去。
+    - `issues`：五种对不上的情况各出现几次。
+  - `Issue`：五种情况的枚举，见下面。
+  - `matches_snapshot`：`Replayer` 的前 10 档和一条快照比。
+- **`tools/replay.cpp`**：命令行工具，`main` 调 `run`。
+  - `read_file` 读进全部消息。
+  - 先扫一遍：取涨跌停，数委托条数、找最大委托号，用来开 `OrderStore`。
+  - 再逐条喂给 `Replayer`，遇到连续竞价的快照就调 `matches_snapshot`。
+  - 打印各种情况的次数、快照对上几次、最后的盘口。
 
 **新委托先待定，不马上挂**
 
