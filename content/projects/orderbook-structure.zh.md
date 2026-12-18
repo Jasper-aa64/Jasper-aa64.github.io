@@ -47,8 +47,8 @@ toc: true
   <text class="obs-d" x="32" y="156">解析 AXOrderBook 日志</text>
   <path class="obs-l" d="M180 71 L210 106 L238 106" marker-end="url(#obsm)"/>
   <path class="obs-l" d="M180 143 L210 106" />
-  <text class="obs-d" x="186" y="96">OrderMsg</text>
-  <text class="obs-d" x="186" y="122">ExecMsg</text>
+  <text class="obs-d" x="184" y="96">SzOrderMsg</text>
+  <text class="obs-d" x="184" y="122">SzExecMsg</text>
 
   <text class="obs-hd" x="240" y="28">实盘核心（include/）</text>
   <rect class="obs-s" x="240" y="42" width="290" height="128" rx="8"/>
@@ -56,7 +56,7 @@ toc: true
   <text class="obs-t" x="254" y="88">BookBuilder（主线：holding_order_ 等成交）</text>
   <text class="obs-t" x="254" y="110">MatchBuilder（备选：限价单直接撮合）</text>
   <text class="obs-t" x="254" y="132">PriceCage（创业板 2% 价格笼子）</text>
-  <text class="obs-d" x="254" y="154">messages.h：OrderMsg / ExecMsg / SnapMsg</text>
+  <text class="obs-d" x="254" y="154">sz_messages.h：SzOrderMsg / SzExecMsg / SzSnapMsg</text>
 
   <path class="obs-l" d="M345 170 L345 204" marker-end="url(#obsm)"/>
   <text class="obs-d" x="354" y="192">add / reduce / cancel / submit</text>
@@ -98,7 +98,7 @@ toc: true
 | 目录 | 定位 | 文件 | 职责 |
 |---|---|---|---|
 | `include/book/` | 实盘核心（交易所无关） | `types.h`、`order_store.h`、`array_book.h` | 基础类型、频道级委托池、单股价格档数组与撮合引擎 |
-| `include/szse/` | 实盘核心（深交所业务） | `messages.h`、`book_builder.h`、`match_builder.h`、`price_cage.h` | 深交所消息定义、逐笔建簿（等成交 / 本地撮合）、创业板价格笼子 |
+| `include/szse/` | 实盘核心（深交所业务） | `sz_messages.h`、`book_builder.h`、`match_builder.h`、`price_cage.h` | 深交所消息定义、逐笔建簿（等成交 / 本地撮合）、创业板价格笼子 |
 | `include/feed/`、`include/net/` | 实盘核心（M3 预留） | 尚未实现 | 实盘序号缺口、390094 TCP 重传、`recvmsg` / `recvmmsg` 收包层 |
 | `tools/` | 离线脚手架 | `axsbe_text.h`、`fill_checker.h`、`replay.cpp`、`axob_digest.py`、`bench/` | 样例文本解析、三层对拍、配对测速脚本 |
 | `tests/` | 测试 | `book/`、`szse/`、`tools/`、`mutation_check.sh` | 单元测试、参照版 `RefBook` 随机对拍、10 处变异测试 |
@@ -218,7 +218,7 @@ toc: true
 
 `tools/` 和 `tests/` 下全是离线验证脚手架，实盘不编译也不运行，知道各自负责哪一层核对即可：
 
-- **`tools/axsbe_text.h`**：把 AXOrderBook 样例文本日志解析成 `OrderMsg` / `ExecMsg` / `SnapMsg`，并将价格统一换算成分、数量换算成股。
+- **`tools/axsbe_text.h`**：把 AXOrderBook 样例文本日志解析成 `SzOrderMsg` / `SzExecMsg` / `SzSnapMsg`，并将价格统一换算成分、数量换算成股。
 - **`tools/fill_checker.h`（`FillChecker`）**：跟在 `BookBuilder` 旁边只读运行。每笔委托先调 `preview_holding()` 预测撮合成交序列，再和交易所紧跟的逐笔成交逐条比对对手委托号、价格和数量。
 - **`tools/replay.cpp` + `tools/axob_digest.py`**：整日历史数据回放与三层对拍入口，同时提供 `--bench` 测速模式（配合 `tools/bench/` 下的构建、逐字节校验和配对测速脚本）。
 - **`tests/`**：`ArrayBook` 和笨实现 `RefBook`（`map` + `list` + 哈希表）跑同一套 typed test 与 8 组 × 2 万步随机全量对拍，覆盖 1/2/63/64/65/129/401 档的位图边界；`tests/mutation_check.sh` 故意改坏 10 处全部抓到；连同解析、建簿、笼子、集合竞价一共 103 个单元测试全部通过。
