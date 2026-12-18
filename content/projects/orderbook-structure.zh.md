@@ -2,7 +2,7 @@
 title: "订单簿：代码结构"
 date: 2026-12-14
 slug: "orderbook-structure"
-description: "深交所逐笔行情到订单簿项目的完整代码结构。实盘核心分为两层：include/book/ 是交易所无关的数组版订单簿 ArrayBook 与频道级对象池 OrderStore；include/szse/ 负责深交所逐笔建簿（BookBuilder、MatchBuilder）与创业板价格笼子 PriceCage。离线解析、撮合核对与三层对拍脚手架统一放在 tools/。"
+description: "深交所逐笔行情到订单簿项目的完整代码结构。实盘核心分为两层：include/book/ 是交易所无关的数组版订单簿 ArrayBook 与频道级对象池 OrderStore；include/szse/ 负责深交所逐笔建簿（BookBuilderSZ、MatchBuilderSZ）与创业板价格笼子 PriceCageSZ。离线解析、撮合核对与三层对拍脚手架统一放在 tools/。"
 weight: 4
 toc: true
 ---
@@ -12,7 +12,7 @@ toc: true
 
 代码按“实盘核心”和“离线脚手架”彻底切开：`include/` 下只保留实盘会跑的代码，分成通用底层（`book/`）和深交所业务层（`szse/`）；日志解析、撮合核对、回放与对拍工具全部放在 `tools/`。
 
-<svg viewBox="0 0 760 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="订单簿项目整体架构图。左侧为行情输入（实盘组播解码待做，离线为 tools/axsbe_text.h），输出 OrderMsg 和 ExecMsg；中间上层为 include/szse/（BookBuilder 或 MatchBuilder 二选一，配合 PriceCage）；中间下层为 include/book/（一只股票一本 ArrayBook，一个频道一份 OrderStore）；右侧上方为下游读盘口（best、depth、order、has_holding），下方为 tools/ 离线验证脚手架（FillChecker、replay 快照对拍、axob_digest.py、RefBook）。" style="display:block;width:760px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 760 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="订单簿项目整体架构图。左侧为行情输入（实盘组播解码待做，离线为 tools/axsbe_text.h），输出 OrderMsg 和 ExecMsg；中间上层为 include/szse/（BookBuilderSZ 或 MatchBuilderSZ 二选一，配合 PriceCageSZ）；中间下层为 include/book/（一只股票一本 ArrayBook，一个频道一份 OrderStore）；右侧上方为下游读盘口（best、depth、order、has_holding），下方为 tools/ 离线验证脚手架（FillChecker、replay 快照对拍、axob_digest.py、RefBook）。" style="display:block;width:760px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
     .obs-bg { fill: #fbfaf7; }
     .obs-c  { fill: #eef1f4; stroke: #b9c2cc; stroke-width: 1.3; }
@@ -47,16 +47,16 @@ toc: true
   <text class="obs-d" x="32" y="156">解析 AXOrderBook 日志</text>
   <path class="obs-l" d="M180 71 L210 106 L238 106" marker-end="url(#obsm)"/>
   <path class="obs-l" d="M180 143 L210 106" />
-  <text class="obs-d" x="184" y="96">SzOrderMsg</text>
-  <text class="obs-d" x="184" y="122">SzExecMsg</text>
+  <text class="obs-d" x="184" y="96">OrderMsgSZ</text>
+  <text class="obs-d" x="184" y="122">ExecMsgSZ</text>
 
   <text class="obs-hd" x="240" y="28">实盘核心（include/）</text>
   <rect class="obs-s" x="240" y="42" width="290" height="128" rx="8"/>
   <text class="obs-hd" x="254" y="64">include/szse/（深交所业务层）</text>
-  <text class="obs-t" x="254" y="88">BookBuilder（主线：holding_order_ 等成交）</text>
-  <text class="obs-t" x="254" y="110">MatchBuilder（备选：限价单直接撮合）</text>
-  <text class="obs-t" x="254" y="132">PriceCage（创业板 2% 价格笼子）</text>
-  <text class="obs-d" x="254" y="154">sz_messages.h：SzOrderMsg / SzExecMsg / SzSnapMsg</text>
+  <text class="obs-t" x="254" y="88">BookBuilderSZ（主线：holding_order_ 等成交）</text>
+  <text class="obs-t" x="254" y="110">MatchBuilderSZ（备选：限价单直接撮合）</text>
+  <text class="obs-t" x="254" y="132">PriceCageSZ（创业板 2% 价格笼子）</text>
+  <text class="obs-d" x="254" y="154">messages_sz.h：OrderMsgSZ / ExecMsgSZ / SnapMsgSZ</text>
 
   <path class="obs-l" d="M345 170 L345 204" marker-end="url(#obsm)"/>
   <text class="obs-d" x="354" y="192">add / reduce / cancel / submit</text>
@@ -98,7 +98,7 @@ toc: true
 | 目录 | 定位 | 文件 | 职责 |
 |---|---|---|---|
 | `include/book/` | 实盘核心（交易所无关） | `types.h`、`order_store.h`、`array_book.h` | 基础类型、频道级委托池、单股价格档数组与撮合引擎 |
-| `include/szse/` | 实盘核心（深交所业务） | `sz_messages.h`、`book_builder.h`、`match_builder.h`、`price_cage.h` | 深交所消息定义、逐笔建簿（等成交 / 本地撮合）、创业板价格笼子 |
+| `include/szse/` | 实盘核心（深交所业务） | `messages_sz.h`、`book_builder_sz.h`、`match_builder_sz.h`、`price_cage_sz.h` | 深交所消息定义、逐笔建簿（等成交 / 本地撮合）、创业板价格笼子 |
 | `include/feed/`、`include/net/` | 实盘核心（M3 预留） | 尚未实现 | 实盘序号缺口、390094 TCP 重传、`recvmsg` / `recvmmsg` 收包层 |
 | `tools/` | 离线脚手架 | `axsbe_text.h`、`fill_checker.h`、`replay.cpp`、`axob_digest.py`、`bench/` | 样例文本解析、三层对拍、配对测速脚本 |
 | `tests/` | 测试 | `book/`、`szse/`、`tools/`、`mutation_check.sh` | 单元测试、参照版 `RefBook` 随机对拍、10 处变异测试 |
@@ -133,11 +133,11 @@ toc: true
 
 - **对象池满直接抛 `std::length_error`**：容量按全天峰值留余量，池满属于配置错误，不在热路径做降级分支。
 
-## 3. 逐笔重建：`BookBuilder` 与 `MatchBuilder` {#replay}
+## 3. 逐笔重建：`BookBuilderSZ` 与 `MatchBuilderSZ` {#replay}
 
 深交所逐笔委托在进撮合前按原始数量下发，紧跟着才发它打出来的逐笔成交。如果委托一到就无脑挂簿，连续竞价会出现买一 ≥ 卖一的假倒挂，市价单也没有有效价格可挂。因此 `include/szse/` 在 `ArrayBook` 之上封装了建簿状态机，提供两个二选一的构建器。
 
-1. **主线 `BookBuilder`：按需暂存（`holding_order_`）等成交**
+1. **主线 `BookBuilderSZ`：按需暂存（`holding_order_`）等成交**
    - **不会立即撮合的委托直接挂簿**：非连续竞价委托（集合竞价允许交叉）、连续竞价不交叉的限价单、本方已有挂单的本方最优单，直接调 `book_.add()` 落簿，不进暂存单。
    - **会立即成交或类型不确定的委托进 `holding_order_`（最多一笔）**：连续竞价会交叉的限价单、所有市价单、本方空盘时的本方最优单，先放进 `holding_order_` 等后续成交或撤单。
    - **暂存单有 4 条退出路径**：
@@ -147,13 +147,13 @@ toc: true
      - 收到下一条委托或无关的成交/撤单：说明暂存单的成交已发完，先调 `settle()` 把剩余量按价格落簿（并检查价格笼子），再处理新消息。
    - **读盘口口径统一，永不吐出连续竞价假倒挂**：`best`、`depth`、`order`、`order_count` 直接读已落定的 `ArrayBook`，不把未完结的 `holding_order_` 混进盘口，避免交叉限价单中途假倒挂，也避免市价单跨档成交中途暴露假挂单。下游算因子或策略可通过 `has_holding()` 判断当前盘口是否处于完整落定态。
 
-2. **备选 `MatchBuilder`：连续竞价限价单本地立即撮合**
+2. **备选 `MatchBuilderSZ`：连续竞价限价单本地立即撮合**
    - **只在一处分叉**：收到连续竞价限价单（且不在笼子外）时，直接调 `book_.submit()` 当场撮合完并把剩余挂簿；随后交易所发来的该笔成交只计数、跳过，并将成交总量与本地撮合量核对，不一致计入 `match_diff()`。
-   - **其余行为完全复用 `BookBuilder`**：市价单分不出类型，照样进 `holding_order_` 等成交；撤单、价格笼子、集合竞价和读盘口与 `BookBuilder` 完全一致。
-   - **实现方式**：`MatchBuilder` 私有继承 `BookBuilder`，仅重写 `on_order`、`on_exec`、`settle`，读接口用 `using` 透出。私有继承防止调用方把它当成 `BookBuilder&` 传出去而绕过非虚函数重写，同时免去复制共性代码。
+   - **其余行为完全复用 `BookBuilderSZ`**：市价单分不出类型，照样进 `holding_order_` 等成交；撤单、价格笼子、集合竞价和读盘口与 `BookBuilderSZ` 完全一致。
+   - **实现方式**：`MatchBuilderSZ` 私有继承 `BookBuilderSZ`，仅重写 `on_order`、`on_exec`、`settle`，读接口用 `using` 透出。私有继承防止调用方把它当成 `BookBuilderSZ&` 传出去而绕过非虚函数重写，同时免去复制共性代码。
 
 3. **异常容错：只计数、不中断**
-   - `BookBuilder` 对 6 种数据异常分别计数（`BuildIssue`），尽量跟着交易所继续推进：
+   - `BookBuilderSZ` 对 6 种数据异常分别计数（`BuildIssueSZ`），尽量跟着交易所继续推进：
      - `AddRejected`：价格超出涨跌停或委托号冲突，挂单失败。
      - `UnknownOrder`：成交或撤单指向的委托既不在订单簿、也不在暂存单或笼子中。
      - `QtyExceeds`：成交量或撤单量超过剩余量，直接整笔摘除。
@@ -163,9 +163,9 @@ toc: true
 
 ## 4. 深交所业务机制
 
-这一节把 `include/szse/` 处理的深交所特有规则讲透，不用逐行翻 `price_cage.h` 源码也能理清机制和边界。
+这一节把 `include/szse/` 处理的深交所特有规则讲透，不用逐行翻 `price_cage_sz.h` 源码也能理清机制和边界。
 
-### 4.1 创业板价格笼子（`PriceCage`）
+### 4.1 创业板价格笼子（`PriceCageSZ`）
 
 创业板连续竞价（9:30–11:30、13:00–14:57）对限价申报设了 ±2% 的有效竞价范围。超出范围的委托不会被拒单，而是由交易所**先暂存（“藏起来”）**，不进入订单簿、快照里也看不到；但逐笔委托流里**照常下发且没有任何标记**。如果不按规则在本地同样藏单，创业板 300750 的 4,740 张快照只能对上 13 张。
 
@@ -212,14 +212,14 @@ toc: true
 - **发布顺序不同**：上交所先撮合、先发成交，再只对剩余量发逐笔委托（全成的单不发委托），因此不需要 `holding_order_` 暂存。
 - **撤单承载消息不同**：上交所撤单放在逐笔委托（`OrdType = 'D'`），深交所放在逐笔成交（`ExecType = '4'`）。
 - **主动方向与序号不同**：上交所逐笔成交自带主买/主卖标志 `TradeBSFlag`，委托号用 `OrderNo`（是否频道内连续未核），2023 年底推出了委托成交合流协议；集合竞价平局取法也与深交所不同。
-- **扩展方式**：将来接上交所时另写一个 `include/sse/` 构建器，直接复用 `ArrayBook` 和 `OrderStore`，不往 `BookBuilder` 里堆交易所分支。
+- **扩展方式**：将来接上交所时另写一个 `include/sse/` 构建器，直接复用 `ArrayBook` 和 `OrderStore`，不往 `BookBuilderSZ` 里堆交易所分支。
 
 ## 5. 离线验证与脚手架
 
 `tools/` 和 `tests/` 下全是离线验证脚手架，实盘不编译也不运行，知道各自负责哪一层核对即可：
 
-- **`tools/axsbe_text.h`**：把 AXOrderBook 样例文本日志解析成 `SzOrderMsg` / `SzExecMsg` / `SzSnapMsg`，并将价格统一换算成分、数量换算成股。
-- **`tools/fill_checker.h`（`FillChecker`）**：跟在 `BookBuilder` 旁边只读运行。每笔委托先调 `preview_holding()` 预测撮合成交序列，再和交易所紧跟的逐笔成交逐条比对对手委托号、价格和数量。
+- **`tools/axsbe_text.h`**：把 AXOrderBook 样例文本日志解析成 `OrderMsgSZ` / `ExecMsgSZ` / `SnapMsgSZ`，并将价格统一换算成分、数量换算成股。
+- **`tools/fill_checker.h`（`FillChecker`）**：跟在 `BookBuilderSZ` 旁边只读运行。每笔委托先调 `preview_holding()` 预测撮合成交序列，再和交易所紧跟的逐笔成交逐条比对对手委托号、价格和数量。
 - **`tools/replay.cpp` + `tools/axob_digest.py`**：整日历史数据回放与三层对拍入口，同时提供 `--bench` 测速模式（配合 `tools/bench/` 下的构建、逐字节校验和配对测速脚本）。
 - **`tests/`**：`ArrayBook` 和笨实现 `RefBook`（`map` + `list` + 哈希表）跑同一套 typed test 与 8 组 × 2 万步随机全量对拍，覆盖 1/2/63/64/65/129/401 档的位图边界；`tests/mutation_check.sh` 故意改坏 10 处全部抓到；连同解析、建簿、笼子、集合竞价一共 103 个单元测试全部通过。
 
@@ -238,8 +238,8 @@ toc: true
 | 指标 | 000001 平安银行（主板，2022-04-22） | 300750 宁德时代（创业板，2022-04-26） |
 |---|---|---|
 | 逐笔总量 | 委托 12.2 万、成交 8.1 万、撤单 2.5 万 | 委托 18.7 万、成交 10.3 万、撤单 5.3 万 |
-| 6 种 `BuildIssue` | 全为 0 | 全为 0 |
-| 连续竞价倒挂刻数 | 0（`BookBuilder` / `MatchBuilder`） | 0（`BookBuilder` / `MatchBuilder`） |
+| 6 种 `BuildIssueSZ` | 全为 0 | 全为 0 |
+| 连续竞价倒挂刻数 | 0（`BookBuilderSZ` / `MatchBuilderSZ`） | 0（`BookBuilderSZ` / `MatchBuilderSZ`） |
 | 第 1 层成交核对 | 80,045 笔全对上（市价 373 笔中 4 笔提前止步） | 101,206 笔全对上（另 38 笔为藏单成交） |
 | 第 2 层整簿摘要 | 122,359 笔委托前全一致 | 187,297 笔委托前全一致 |
 | 第 3 层快照 10 档 | 4,740 / 4,740 | 4,740 / 4,740（不处理笼子仅 13 张） |
@@ -251,7 +251,7 @@ toc: true
 1. **价格档用直接下标数组，不用有序树**
    - A 股有涨跌停，价格范围有界（20 元股票仅 401 档，买卖合计约 13 KB），访问档位只需一次减法；代价是开满涨跌停区间，且新股无涨跌幅限制时区间未定。
 2. **每档记录每一笔委托，不只记档位总量**
-   - 撤单只带委托号，且 `FillChecker` / `MatchBuilder` 需要按排队顺序精确撮合，只记总量做不到；代价是撤单摘链需要访问前后两笔委托，可能触发额外缓存缺失。
+   - 撤单只带委托号，且 `FillChecker` / `MatchBuilderSZ` 需要按排队顺序精确撮合，只记总量做不到；代价是撤单摘链需要访问前后两笔委托，可能触发额外缓存缺失。
 3. **委托号直映大数组 `slot_of_`，不用哈希表**
    - 深交所 `ApplSeqNum` 在频道内连续递增，数组查表零哈希、零冲突；代价是成交也共用序号产生空洞，按全天最大号开表要占 130 MB 以上内存，单股回放时缓存缺失严重。
 4. **4 字节槽位号 + `alignas(32)`，不用 8 字节指针**
@@ -260,13 +260,13 @@ toc: true
    - 避开分配器开销，刚归还的槽位优先被复用，提高缓存命中率；代价是需预设容量，池满抛异常。
 6. **重建接口与撮合接口分离**
    - 重建走 `add` / `reduce` / `cancel`，撮合走 `submit` / `preview`，底层共享 `link` / `take`，互不污染契约。
-7. **`BookBuilder` 与 `MatchBuilder` 用私有继承分两类**
+7. **`BookBuilderSZ` 与 `MatchBuilderSZ` 用私有继承分两类**
    - 经历过运行时枚举、模板钩子两版重构，最终拆成主线类和几十行的子类：编译期确定行为、无虚函数、主线逻辑干净，又不重复维护市价单、撤单、笼子和集合竞价代码。
-8. **`BookBuilder` vs `MatchBuilder` 的实测与选型**
+8. **`BookBuilderSZ` vs `MatchBuilderSZ` 的实测与选型**
    - **离线回放实测**（WSL1 Ubuntu，g++ 15.2 `-O2`，72 字节逐笔数组，10 轮配对测速，每轮 15 遍取中位数）：
-     - 000001：`BookBuilder` `40.38` ns/条，`MatchBuilder` `43.58` ns/条（`+3.20 ± 0.30` ns，慢 7.9%）。
-     - 300750：`BookBuilder` `53.24` ns/条，`MatchBuilder` `63.32` ns/条（`+10.08 ± 0.30` ns，慢 18.9%）。
-   - **选型边界**：离线内存顺序回放里 `BookBuilder` 在两只股票上都更快（具体硬件计数归因待真机核查）；`MatchBuilder` 的价值在于实盘收到交叉限价委托当场就能更新盘口，无需等待后续逐笔成交到达，这段网络等待时间取决于交易所打包与传输节奏，离线回放测不到。项目主线采用 `BookBuilder`，保留 `MatchBuilder` 作对照。
+     - 000001：`BookBuilderSZ` `40.38` ns/条，`MatchBuilderSZ` `43.58` ns/条（`+3.20 ± 0.30` ns，慢 7.9%）。
+     - 300750：`BookBuilderSZ` `53.24` ns/条，`MatchBuilderSZ` `63.32` ns/条（`+10.08 ± 0.30` ns，慢 18.9%）。
+   - **选型边界**：离线内存顺序回放里 `BookBuilderSZ` 在两只股票上都更快（具体硬件计数归因待真机核查）；`MatchBuilderSZ` 的价值在于实盘收到交叉限价委托当场就能更新盘口，无需等待后续逐笔成交到达，这段网络等待时间取决于交易所打包与传输节奏，离线回放测不到。项目主线采用 `BookBuilderSZ`，保留 `MatchBuilderSZ` 作对照。
 9. **不写慢版本演戏，直接写数组版**
    - 参照版 `RefBook` 只留在测试里兜底正确性，不参与测速对比；后续性能优化直接在数组版上按实测热点推进。
 
@@ -284,7 +284,7 @@ toc: true
    - **业务边界待补**：新股上市前 5 日无涨跌停的数组区间方案；多股票共享 `OrderStore` 时按证券代码路由校验；全频道对象池容量标定；上交所独立构建器；`submit` 补齐其余市价单类型。
 4. **已知热点（留待优化阶段，详见[复盘第 3 节](../orderbook-retrospective/)）**
    - `OrderStore::slot_of_` 按全天最大委托号开表超过 130 MB，单股回放时占约六成耗时，需评估实盘全频道口径及替代索引结构。
-   - `PriceCage::release` 目前在有藏单时每条消息都全量重扫，拟改为仅在买一、卖一或最近成交价变动时触发。
+   - `PriceCageSZ::release` 目前在有藏单时每条消息都全量重扫，拟改为仅在买一、卖一或最近成交价变动时触发。
 
 ---
 
