@@ -95,7 +95,7 @@ toc: true
 | `include/szse/` | 实盘核心（深交所业务） | `messages_sz.h`、`binary_codec_sz.h`、`book_builder_sz.h`、`match_builder_sz.h`、`price_cage_sz.h` | 深交所消息定义、Binary 300192/300191/390094/390095 编解码、逐笔建簿、创业板价格笼子 |
 | `include/feed/` | 实盘核心（序号重组） | `channel_sequencer.h` | 单频道序号检查、有界乱序缓存、防重复重传、心跳尾包检测 |
 | `include/net/` | 实盘核心（Linux 收包与重传） | `udp_receiver.h`、`dpdk_receiver.h`、`tcp_retransmit.h` | 两套收包层（内核 `recvmsg` / `recvmmsg` + 用户态 DPDK `rte_eth_rx_burst`）、TCP 390094 重传 |
-| `tools/` | 离线脚手架与回放 | `axsbe_text.h`、`fill_checker.h`、`replay.cpp`、`mcast_pub.cpp`、`mcast_sub.cpp`、`pcap_gen.cpp`、`dpdk_sub.cpp`、`axob_digest.py`、`bench/` | 样例文本解析、三层对拍、组播随机丢包回放、DPDK `.pcap` 生成与对拍、配对测速脚本 |
+| `tools/` | 离线脚手架与回放 | `axsbe_text.h`、`fill_checker.h`、`replay.cpp`、`mcast_pub.cpp`、`mcast_sub.cpp`、`pcap_gen.cpp`、`dpdk_sub.cpp`、`m4_bench.cpp`、`axob_digest.py`、`bench/` | 样例文本解析、三层对拍、组播随机丢包回放、DPDK `.pcap` 验收、M4 分段测量、配对测速脚本 |
 | `tests/` | 测试 | `book/`、`szse/`、`feed/`、`tools/`、`mutation_check.sh` | 111 个单元测试、参照版 `RefBook` 随机对拍、10 处变异测试 |
 
 ## 2. 底层订单簿：`ArrayBook` 与 `OrderStore`
@@ -290,7 +290,7 @@ toc: true
 - **`tools/axsbe_text.h`**：把 AXOrderBook 样例文本日志解析成 `OrderMsgSZ` / `ExecMsgSZ` / `SnapMsgSZ`，并将价格统一换算成分、数量换算成股。
 - **`tools/fill_checker.h`（`FillChecker`）**：跟在 `BookBuilderSZ` 旁边只读运行。每笔委托先调 `preview_holding()` 预测撮合成交序列，再和交易所紧跟的逐笔成交逐条比对对手委托号、价格和数量。
 - **`tools/replay.cpp` + `tools/axob_digest.py`**：整日历史数据回放与三层对拍入口，同时提供 `--bench` 测速模式（配合 `tools/bench/` 下的构建、逐字节校验和配对测速脚本）。
-- **`tools/mcast_pub.cpp` + `tools/mcast_sub.cpp` + `tools/pcap_gen.cpp` + `tools/dpdk_sub.cpp`**：M3 组播随机丢包回放、内核 socket 接收端、以及 DPDK `.pcap` 封装与用户态收包验收工具。
+- **`tools/mcast_pub.cpp` + `tools/mcast_sub.cpp` + `tools/pcap_gen.cpp` + `tools/dpdk_sub.cpp` + `tools/m4_bench.cpp`**：M3 组播随机丢包回放、内核 socket 接收端、DPDK `.pcap` 封装与用户态收包验收工具，以及 M4 端到端分段 P50/P99 测量工具。
 - **`tests/`**：`ArrayBook` 和笨实现 `RefBook`（`map` + `list` + 哈希表）跑同一套 typed test 与 8 组 × 2 万步随机全量对拍，覆盖 1/2/63/64/65/129/401 档的位图边界；`tests/mutation_check.sh` 故意改坏 10 处全部抓到；连同解析、Binary 编解码、频道序号重组、建簿、笼子、集合竞价一共 111 个单元测试全部通过。
 
 **三层对拍分工**
@@ -336,7 +336,10 @@ toc: true
    - **离线回放实测**（WSL1 Ubuntu，g++ 15.2 `-O2`，72 字节逐笔数组，10 轮配对测速，每轮 15 遍取中位数）：
      - 000001：`BookBuilderSZ` `40.38` ns/条，`MatchBuilderSZ` `43.58` ns/条（`+3.20 ± 0.30` ns，慢 7.9%）。
      - 300750：`BookBuilderSZ` `53.24` ns/条，`MatchBuilderSZ` `63.32` ns/条（`+10.08 ± 0.30` ns，慢 18.9%）。
-   - **选型边界**：离线内存顺序回放里 `BookBuilderSZ` 在两只股票上都更快（具体硬件计数归因待真机核查）；`MatchBuilderSZ` 的价值在于实盘收到交叉限价委托当场就能更新盘口，无需等待后续逐笔成交到达，这段网络等待时间取决于交易所打包与传输节奏，离线回放测不到。项目主线采用 `BookBuilderSZ`，保留 `MatchBuilderSZ` 作对照。
+   - **经优化线确认后的最终速度**（叠加 C1 笼子三价缓存、S1 递增委托号免读表、P3 撤单单次查表，20 轮配对确认，绑核 10，详见[复盘 3.7 节](../orderbook-retrospective/#opt-results)）：
+     - 000001：`BookBuilderSZ` **`33.0` ns/条**（相对优化前 −17.5%，相对最初 M2 旧基线 51.3 ns −35.7%）。
+     - 300750：`BookBuilderSZ` **`38.4` ns/条**（相对优化前 −27.1%，相对最初 M2 旧基线 54.9 ns −30.0%）。
+   - **选型边界**：离线内存顺序回放里 `BookBuilderSZ` 在两只股票上都更快；`MatchBuilderSZ` 的价值在于实盘收到交叉限价委托当场就能更新盘口，无需等待后续逐笔成交到达，这段网络等待时间取决于交易所打包与传输节奏，离线回放测不到。项目主线采用 `BookBuilderSZ`，保留 `MatchBuilderSZ` 作对照。
 9. **不写慢版本演戏，直接写数组版**
    - 参照版 `RefBook` 只留在测试里兜底正确性，不参与测速对比；后续性能优化直接在数组版上按实测热点推进。
 
@@ -349,11 +352,10 @@ toc: true
    - 委托号是否每个交易日从 1 重置（每只股票仅有一日数据）。
    - 价格笼子“不发消息直接放单”路径在两只样例中发生 0 次，仅靠单元测试和 Python 模型核对；上下沿取整公式源自 AXOrderBook，未逐字核对交易所原文。
 3. **尚未实现的功能**
-   - **M4 端到端分段测量**：收包 → 解码 → 改订单簿的 P50 / P99 测量。
-   - **业务边界待补**：新股上市前 5 日无涨跌停的数组区间方案；多股票共享 `OrderStore` 时按证券代码路由校验；全频道对象池容量标定；上交所独立构建器；`submit` 补齐其余市价单类型。
-4. **已知热点（留待优化阶段，详见[复盘第 3 节](../orderbook-retrospective/)）**
-   - `OrderStore::slot_of_` 按全天最大委托号开表超过 130 MB，单股回放时占约六成耗时，需评估实盘全频道口径及替代索引结构。
-   - `PriceCageSZ::release` 目前在有藏单时每条消息都全量重扫，拟改为仅在买一、卖一或最近成交价变动时触发。
+   - **业务边界待补**：新股上市前 5 日无涨跌停的数组区间方案；多股票共享 `OrderStore` 时按证券代码路由校验；全频道对象池容量标定；上交所独立构建器；`submit` 补齐其余市价单类型；真实物理网卡与大页下的 DPDK 延迟测量。
+4. **后续优化空间（已完成 C1 / S1 / P3，详见[复盘第 3 节](../orderbook-retrospective/)）**
+   - `OrderStore::slot_of_` 按全天最大委托号开表超过 130 MB，S1 已消除挂单前的读依赖链，但在内存占用和单股稀疏写缺失上仍可评估分块页表或紧凑索引结构。
+   - `ArrayBook::link` / `take` 占剩余主要计算时间，暂无单一热点，需结合真机 `perf` 与汇编进一步拆解。
 
 ---
 
