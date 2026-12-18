@@ -101,6 +101,45 @@ toc: true
 
 底层放在 `include/book/`，不耦合任何交易所规则。价格统一用整数“分”（10.01 元记 `1001`），数量统一用整数“股”。
 
+<svg viewBox="0 0 760 264" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ArrayBook 与 OrderStore 的调用图。左边是四种调用：新委托调 add，成交调 reduce，撤单调 cancel，自己撮合调 submit，都进中间的 ArrayBook。ArrayBook 一只股票一本，里面是买卖两边的价格档数组、位图和 best。右上是读盘口 best 和 depth。右下是 OrderStore，一个频道一份，放对象池、空闲槽位和委托号到槽位的表，ArrayBook 通过它存取委托。" style="display:block;width:760px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+  <defs>
+    <marker id="obsm2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="obs-ah"/></marker>
+  </defs>
+  <rect class="obs-bg" width="760" height="264" rx="10"/>
+  <text class="obs-hd" x="20" y="28">谁来调</text>
+  <rect class="obs-c" x="20" y="40" width="200" height="40" rx="6"/>
+  <text class="obs-t" x="32" y="58">新委托 → add</text><text class="obs-d" x="32" y="73">挂到队尾，不撮合</text>
+  <rect class="obs-c" x="20" y="90" width="200" height="40" rx="6"/>
+  <text class="obs-t" x="32" y="108">成交 → reduce</text><text class="obs-d" x="32" y="123">买卖双方各扣一次</text>
+  <rect class="obs-c" x="20" y="140" width="200" height="40" rx="6"/>
+  <text class="obs-t" x="32" y="158">撤单 → cancel</text><text class="obs-d" x="32" y="173">只带委托号</text>
+  <rect class="obs-c" x="20" y="190" width="200" height="40" rx="6"/>
+  <text class="obs-t" x="32" y="208">自己撮合 → submit</text><text class="obs-d" x="32" y="223">MatchBuilderSZ、模拟撮合</text>
+  <text class="obs-d" x="20" y="248">前三种是重建，由 BookBuilderSZ 调用</text>
+  <path class="obs-l" d="M220 60 L298 108" marker-end="url(#obsm2)"/>
+  <path class="obs-l" d="M220 110 L298 126" marker-end="url(#obsm2)"/>
+  <path class="obs-l" d="M220 160 L298 144" marker-end="url(#obsm2)"/>
+  <path class="obs-l" d="M220 210 L298 162" marker-end="url(#obsm2)"/>
+  <rect class="obs-m" x="300" y="40" width="230" height="190" rx="8"/>
+  <text class="obs-hd" x="316" y="64">ArrayBook（一只股票一本）</text>
+  <text class="obs-t" x="316" y="90">lo_：跌停价</text>
+  <text class="obs-t" x="316" y="114">bid_ / ask_ 各一份：</text>
+  <text class="obs-t" x="330" y="136">levels[价格 − 跌停价]</text>
+  <text class="obs-d" x="344" y="154">总量、队头槽位、队尾槽位</text>
+  <text class="obs-t" x="330" y="178">bits：哪些档非空</text>
+  <text class="obs-t" x="330" y="202">best：最优档下标</text>
+  <rect class="obs-c" x="580" y="40" width="160" height="58" rx="6"/>
+  <text class="obs-t" x="594" y="64">best / depth</text><text class="obs-d" x="594" y="84">策略读盘口、对拍</text>
+  <path class="obs-l" d="M530 70 L578 70" marker-end="url(#obsm2)"/>
+  <rect class="obs-o" x="580" y="120" width="160" height="110" rx="6"/>
+  <text class="obs-hd" x="594" y="142">OrderStore</text>
+  <text class="obs-d" x="594" y="160">一个频道一份</text>
+  <text class="obs-t" x="594" y="182">pool_：委托对象池</text>
+  <text class="obs-t" x="594" y="202">free_：空闲槽位</text>
+  <text class="obs-t" x="594" y="222">slot_of_：号 → 槽位</text>
+  <path class="obs-l" d="M530 175 L578 175" marker-start="url(#obsm2)" marker-end="url(#obsm2)"/>
+</svg>
+
 1. **内存布局：两块数据各管各的**
    - **`OrderStore` 一个频道一份**：深交所委托号（`ApplSeqNum`）按频道编号，同一频道所有股票共用一个 `OrderStore`，单线程访问不加锁。
      - `pool_`：连续的对象池，每笔 `Order` 正好 32 字节且 `alignas(32)`，一条 64 字节缓存行放两笔、不跨行；同档位用 4 字节槽位号 `prev` / `next` 串成侵入式双向链表。
