@@ -12,7 +12,7 @@ toc: true
 
 代码按“实盘核心”和“离线脚手架”彻底切开：`include/` 下只保留实盘会跑的代码，分成通用底层（`book/`）和深交所业务层（`szse/`）；日志解析、撮合核对、回放与对拍工具全部放在 `tools/`。
 
-<svg viewBox="0 0 760 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="订单簿项目整体架构图。左侧为行情输入（实盘组播解码待做，离线为 tools/axsbe_text.h），输出 OrderMsg 和 ExecMsg；中间上层为 include/szse/（BookBuilderSZ 或 MatchBuilderSZ 二选一，配合 PriceCageSZ）；中间下层为 include/book/（一只股票一本 ArrayBook，一个频道一份 OrderStore）；右侧上方为下游读盘口（best、depth、order、has_holding），下方为 tools/ 离线验证脚手架（FillChecker、replay 快照对拍、axob_digest.py、RefBook）。" style="display:block;width:760px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 800 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="订单簿项目整体架构图。左侧为行情输入（实盘组播解码待做，离线为 tools/axsbe_text.h），输出 OrderMsgSZ 和 ExecMsgSZ；中间上层为 include/szse/（BookBuilderSZ 或 MatchBuilderSZ 二选一，配合 PriceCageSZ）；中间下层为 include/book/（一只股票一本 ArrayBook，一个频道一份 OrderStore）；右侧上方为下游读盘口（best、depth、order、has_holding），下方为 tools/ 离线验证脚手架（FillChecker、replay 快照对拍、axob_digest.py、RefBook）。" style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
     .obs-bg { fill: #fbfaf7; }
     .obs-c  { fill: #eef1f4; stroke: #b9c2cc; stroke-width: 1.3; }
@@ -37,62 +37,56 @@ toc: true
   <defs>
     <marker id="obsm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="obs-ah"/></marker>
   </defs>
-  <rect class="obs-bg" width="760" height="360" rx="10"/>
+  <rect class="obs-bg" width="800" height="360" rx="10"/>
   <text class="obs-hd" x="20" y="28">行情输入</text>
-  <rect class="obs-c" x="20" y="42" width="160" height="58" rx="6" stroke-dasharray="4 3"/>
-  <text class="obs-t" x="32" y="65">实盘：组播 + Binary</text>
-  <text class="obs-d" x="32" y="84">M3 待做（feed/ + net/）</text>
-  <rect class="obs-c" x="20" y="114" width="160" height="58" rx="6"/>
-  <text class="obs-t" x="32" y="137">离线：axsbe_text.h</text>
-  <text class="obs-d" x="32" y="156">解析 AXOrderBook 日志</text>
-  <path class="obs-l" d="M180 71 L210 106 L238 106" marker-end="url(#obsm)"/>
-  <path class="obs-l" d="M180 143 L210 106" />
-  <text class="obs-d" x="184" y="96">OrderMsgSZ</text>
-  <text class="obs-d" x="184" y="122">ExecMsgSZ</text>
-
-  <text class="obs-hd" x="240" y="28">实盘核心（include/）</text>
-  <rect class="obs-s" x="240" y="42" width="290" height="128" rx="8"/>
-  <text class="obs-hd" x="254" y="64">include/szse/（深交所业务层）</text>
-  <text class="obs-t" x="254" y="88">BookBuilderSZ（主线：holding_order_ 等成交）</text>
-  <text class="obs-t" x="254" y="110">MatchBuilderSZ（备选：限价单直接撮合）</text>
-  <text class="obs-t" x="254" y="132">PriceCageSZ（创业板 2% 价格笼子）</text>
-  <text class="obs-d" x="254" y="154">messages_sz.h：OrderMsgSZ / ExecMsgSZ / SnapMsgSZ</text>
-
-  <path class="obs-l" d="M345 170 L345 204" marker-end="url(#obsm)"/>
-  <text class="obs-d" x="354" y="192">add / reduce / cancel / submit</text>
-
-  <rect class="obs-m" x="240" y="206" width="165" height="134" rx="8"/>
-  <text class="obs-hd" x="252" y="228">ArrayBook</text>
-  <text class="obs-d" x="252" y="246">include/book/ · 每股一本</text>
-  <text class="obs-t" x="252" y="270">levels[价格 − 跌停价]</text>
-  <text class="obs-t" x="252" y="292">bits（64 位非空位图）</text>
-  <text class="obs-t" x="252" y="314">best（最优档下标）</text>
-
-  <rect class="obs-o" x="422" y="206" width="108" height="134" rx="8"/>
-  <text class="obs-hd" x="432" y="228">OrderStore</text>
-  <text class="obs-d" x="432" y="246">每频道一份</text>
-  <text class="obs-t" x="432" y="270">pool_ 池</text>
-  <text class="obs-t" x="432" y="292">free_ 栈</text>
-  <text class="obs-t" x="432" y="314">slot_of_ 表</text>
-  <path class="obs-l" d="M405 273 L420 273" marker-start="url(#obsm)" marker-end="url(#obsm)"/>
-
-  <text class="obs-hd" x="565" y="28">下游与验证</text>
-  <rect class="obs-c" x="565" y="42" width="175" height="92" rx="6"/>
-  <text class="obs-hd" x="577" y="64">对外读盘口</text>
-  <text class="obs-t" x="577" y="86">best / depth / order</text>
-  <text class="obs-t" x="577" y="106">has_holding()</text>
-  <text class="obs-d" x="577" y="124">直接读已落定 ArrayBook</text>
-  <path class="obs-l" d="M530 88 L563 88" marker-end="url(#obsm)"/>
-
-  <rect class="obs-c" x="565" y="154" width="175" height="186" rx="6"/>
-  <text class="obs-hd" x="577" y="176">离线验证（tools/ + tests/）</text>
-  <text class="obs-t" x="577" y="200">FillChecker：核对撮合成交</text>
-  <text class="obs-t" x="577" y="224">replay：快照前 10 档对拍</text>
-  <text class="obs-t" x="577" y="248">axob_digest.py：整簿对拍</text>
-  <text class="obs-t" x="577" y="272">RefBook：随机全量对拍</text>
-  <text class="obs-t" x="577" y="296">bench/：配对测速与检查</text>
-  <text class="obs-d" x="577" y="324">实盘不编译、不运行</text>
-  <path class="obs-l" d="M530 142 L563 185" marker-end="url(#obsm)"/>
+  <rect class="obs-c" x="20" y="42" width="152" height="58" rx="6" stroke-dasharray="4 3"/>
+  <text class="obs-t" x="30" y="65">实盘：组播 + Binary</text>
+  <text class="obs-d" x="30" y="84">M3 待做（feed/ + net/）</text>
+  <rect class="obs-c" x="20" y="114" width="152" height="58" rx="6"/>
+  <text class="obs-t" x="30" y="137">离线：axsbe_text.h</text>
+  <text class="obs-d" x="30" y="156">解析 AXOrderBook 日志</text>
+  <path class="obs-l" d="M172 71 L188 71 L188 143 L172 143"/>
+  <path class="obs-l" d="M188 107 L258 107" marker-end="url(#obsm)"/>
+  <text class="obs-d" x="193" y="99">OrderMsgSZ</text>
+  <text class="obs-d" x="195" y="121">ExecMsgSZ</text>
+  <text class="obs-hd" x="260" y="28">实盘核心（include/）</text>
+  <rect class="obs-s" x="260" y="42" width="310" height="128" rx="8"/>
+  <text class="obs-hd" x="274" y="64">include/szse/（深交所业务层）</text>
+  <text class="obs-t" x="274" y="88">BookBuilderSZ（主线：holding_order_ 等成交）</text>
+  <text class="obs-t" x="274" y="110">MatchBuilderSZ（备选：限价单直接撮合）</text>
+  <text class="obs-t" x="274" y="132">PriceCageSZ（创业板 2% 价格笼子）</text>
+  <text class="obs-d" x="274" y="154">messages_sz.h：OrderMsgSZ / ExecMsgSZ / SnapMsgSZ</text>
+  <path class="obs-l" d="M350 170 L350 204" marker-end="url(#obsm)"/>
+  <text class="obs-d" x="360" y="192">add / reduce / cancel / submit</text>
+  <rect class="obs-m" x="260" y="206" width="180" height="134" rx="8"/>
+  <text class="obs-hd" x="274" y="228">ArrayBook</text>
+  <text class="obs-d" x="274" y="246">include/book/ · 每股一本</text>
+  <text class="obs-t" x="274" y="270">levels[价格 − 跌停价]</text>
+  <text class="obs-t" x="274" y="292">bits（64 位非空位图）</text>
+  <text class="obs-t" x="274" y="314">best（最优档下标）</text>
+  <rect class="obs-o" x="460" y="206" width="110" height="134" rx="8"/>
+  <text class="obs-hd" x="472" y="228">OrderStore</text>
+  <text class="obs-d" x="472" y="246">每频道一份</text>
+  <text class="obs-t" x="472" y="270">pool_ 池</text>
+  <text class="obs-t" x="472" y="292">free_ 栈</text>
+  <text class="obs-t" x="472" y="314">slot_of_ 表</text>
+  <path class="obs-l" d="M440 273 L458 273" marker-start="url(#obsm)" marker-end="url(#obsm)"/>
+  <text class="obs-hd" x="605" y="28">下游与验证</text>
+  <rect class="obs-c" x="605" y="42" width="175" height="92" rx="6"/>
+  <text class="obs-hd" x="617" y="64">对外读盘口</text>
+  <text class="obs-t" x="617" y="86">best / depth / order</text>
+  <text class="obs-t" x="617" y="106">has_holding()</text>
+  <text class="obs-d" x="617" y="124">直接读已落定 ArrayBook</text>
+  <path class="obs-l" d="M570 88 L603 88" marker-end="url(#obsm)"/>
+  <rect class="obs-c" x="605" y="154" width="175" height="186" rx="6"/>
+  <text class="obs-hd" x="617" y="176">离线验证（tools/ + tests/）</text>
+  <text class="obs-t" x="617" y="200">FillChecker：核对撮合成交</text>
+  <text class="obs-t" x="617" y="224">replay：快照前 10 档对拍</text>
+  <text class="obs-t" x="617" y="248">axob_digest.py：整簿对拍</text>
+  <text class="obs-t" x="617" y="272">RefBook：随机全量对拍</text>
+  <text class="obs-t" x="617" y="296">bench/：配对测速与检查</text>
+  <text class="obs-d" x="617" y="324">实盘不编译、不运行</text>
+  <path class="obs-l" d="M570 142 L603 185" marker-end="url(#obsm)"/>
 </svg>
 
 | 目录 | 定位 | 文件 | 职责 |
