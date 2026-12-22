@@ -40,8 +40,8 @@ toc: true
   <rect class="obs-bg" width="800" height="360" rx="10"/>
   <text class="obs-hd" x="20" y="28">行情输入</text>
   <rect class="obs-c" x="20" y="42" width="152" height="58" rx="6"/>
-  <text class="obs-t" x="30" y="65">实盘：组播 + Binary</text>
-  <text class="obs-d" x="30" y="84">net/ + feed/ + 390094</text>
+  <text class="obs-t" x="30" y="65">实盘：A/B 组播 / DPDK</text>
+  <text class="obs-d" x="30" y="84">net/ + feed/ + SPSC</text>
   <rect class="obs-c" x="20" y="114" width="152" height="58" rx="6"/>
   <text class="obs-t" x="30" y="137">离线：axsbe_text.h</text>
   <text class="obs-d" x="30" y="156">解析 AXOrderBook 日志</text>
@@ -145,7 +145,7 @@ toc: true
    - **`OrderStore` 一个频道一份**：深交所委托号（`ApplSeqNum`）按频道编号，同一频道所有股票共用一个 `OrderStore`，单线程访问不加锁。
      - `pool_`：连续的对象池，每笔 `Order` 正好 32 字节且 `alignas(32)`，一条 64 字节缓存行放两笔、不跨行；同档位用 4 字节槽位号 `prev` / `next` 串成侵入式双向链表。
      - `free_`：空闲槽位栈，后还的先复用，刚释放的槽位大概率还在缓存里。
-     - `slot_of_`：以委托号为下标直映槽位号的大数组，未挂单记 `kNil`。
+     - `slot_of_`：以委托号为下标直映槽位号的大数组，未挂单记 `kNil`；配合 `next_fresh_id_` 记录历史最大委托号，递增新委托跳过写前查重读取。
      - 读写委托的 5 个接口（`find`、`can_alloc`、`at`、`alloc`、`release`）全是 `private`，仅授权给友元 `ArrayBook`。
    - **`ArrayBook` 一只股票一本**：记录跌停价 `lo_`，买卖两边各维护一份 `BookSide`。
      - `levels[价格 − 跌停价]`：每档 16 字节（`qty`、`head`、`tail`），一条缓存行放四档。
@@ -318,7 +318,9 @@ toc: true
 | 集合竞价 | 开盘 15.64 / 415,300；收盘 16.06 / 1,554,300 全对上 | 开盘 386.11 / 147,322；收盘 377.00 / 431,861 全对上 |
 | 价格笼子 | 未启用 | 藏 418 笔，同时最多 7 笔，无消息释放 0 笔 |
 
-## 7. 关键设计取舍
+## 7. 关键设计取舍与实现巧思
+
+### 7.1 订单簿与逐笔重建层
 
 1. **价格档用直接下标数组，不用有序树**
    - A 股有涨跌停，价格范围有界（20 元股票仅 401 档，买卖合计约 13 KB），访问档位只需一次减法；代价是开满涨跌停区间，且新股无涨跌幅限制时区间未定。
@@ -326,15 +328,21 @@ toc: true
    - 撤单只带委托号，且 `FillChecker` / `MatchBuilderSZ` 需要按排队顺序精确撮合，只记总量做不到；代价是撤单摘链需要访问前后两笔委托，可能触发额外缓存缺失。
 3. **委托号直映大数组 `slot_of_`，不用哈希表**
    - 深交所 `ApplSeqNum` 在频道内连续递增，数组查表零哈希、零冲突；代价是成交也共用序号产生空洞，按全天最大号开表要占 130 MB 以上内存，单股回放时缓存缺失严重。
-4. **4 字节槽位号 + `alignas(32)`，不用 8 字节指针**
+4. **`next_fresh_id_` 把控制流依赖读转化为 Store Buffer 写（`OrderStore`）**
+   - **问题**：新委托挂簿前调 `can_alloc(id)` 读 `slot_of_[id] == kNil`，这是一次控制流依赖读——CPU 必须等 DRAM 返回才能确定不拒单、继续后续指令，卡住乱序执行窗口。
+   - **巧思**：同一频道的新委托号单调递增，维护 `next_fresh_id_`（历史见过的最大委托号 + 1）。当 `id >= next_fresh_id_ && id < slot_of_.size()` 时直接跳过读检查；仅对回退号（价格笼子延迟放单、重复号）才读 `slot_of_[id]`。
+   - **效果与边界**：随后写 `slot_of_[id] = slot` 在 x86-64 上仍会触发 RFO 拉取缓存行（callgrind 证实 LL 读缺失 1:1 转为 LL 写缺失），但写入进入 Store Buffer 不再阻塞乱序执行，把部分内存等待与后续建簿指令重叠隐藏，单股回放快 5.9–13.3 ns（实盘全频道连续来号时硬件预取会缩小绝对收益，但改动零副作用）。
+5. **4 字节槽位号 + `alignas(32)`，不用 8 字节指针**
    - `Order` 压进 32 字节并强制 32 字节对齐，确保一条 64 字节缓存行放两笔、不跨行；不加 `alignas(32)` 时 `vector` 只保证 16 字节对齐，实测近一半情况下每隔一笔就跨两条缓存行。
-5. **栈式空闲槽位对象池，不用 `new` / `delete`**
+6. **栈式空闲槽位对象池，不用 `new` / `delete`**
    - 避开分配器开销，刚归还的槽位优先被复用，提高缓存命中率；代价是需预设容量，池满抛异常。
-6. **重建接口与撮合接口分离**
-   - 重建走 `add` / `reduce` / `cancel`，撮合走 `submit` / `preview`，底层共享 `link` / `take`，互不污染契约。
-7. **`BookBuilderSZ` 与 `MatchBuilderSZ` 用私有继承分两类**
+7. **重建接口与撮合接口分离，撤单合并单次查表**
+   - 重建走 `add` / `reduce` / `reduce_clamped` / `cancel`，撮合走 `submit` / `preview`，底层共享 `link` / `take`，互不污染契约。
+   - **巧思**：深交所撤单需先判断是否为部分撤单（核对是否小于剩余量）再扣减，原本先调 `order(id)` 再调 `reduce(id)` 查两次 `slot_of_`；合并成 `reduce_clamped(id, qty)` 一次查表同时返回扣前剩余量，稳定省约 1 ns/条。
+   - 同理，`PriceCageSZ::release` 缓存 `(checked_bid_, checked_ask_, checked_last_, dirty_)`，只在影响笼子上下沿的三个参考价变化或新藏单入池时才扫描藏单池。
+8. **`BookBuilderSZ` 与 `MatchBuilderSZ` 用私有继承分两类**
    - 经历过运行时枚举、模板钩子两版重构，最终拆成主线类和几十行的子类：编译期确定行为、无虚函数、主线逻辑干净，又不重复维护市价单、撤单、笼子和集合竞价代码。
-8. **`BookBuilderSZ` vs `MatchBuilderSZ` 的实测与选型**
+9. **`BookBuilderSZ` vs `MatchBuilderSZ` 的实测与选型**
    - **离线回放实测**（WSL1 Ubuntu，g++ 15.2 `-O2`，72 字节逐笔数组，10 轮配对测速，每轮 15 遍取中位数）：
      - 000001：`BookBuilderSZ` `40.38` ns/条，`MatchBuilderSZ` `43.58` ns/条（`+3.20 ± 0.30` ns，慢 7.9%）。
      - 300750：`BookBuilderSZ` `53.24` ns/条，`MatchBuilderSZ` `63.32` ns/条（`+10.08 ± 0.30` ns，慢 18.9%）。
@@ -342,8 +350,38 @@ toc: true
      - 000001：`BookBuilderSZ` **`33.0` ns/条**（相对优化前 −17.5%，相对最初 M2 旧基线 51.3 ns −35.7%）。
      - 300750：`BookBuilderSZ` **`38.4` ns/条**（相对优化前 −27.1%，相对最初 M2 旧基线 54.9 ns −30.0%）。
    - **选型边界**：离线内存顺序回放里 `BookBuilderSZ` 在两只股票上都更快；`MatchBuilderSZ` 的价值在于实盘收到交叉限价委托当场就能更新盘口，无需等待后续逐笔成交到达，这段网络等待时间取决于交易所打包与传输节奏，离线回放测不到。项目主线采用 `BookBuilderSZ`，保留 `MatchBuilderSZ` 作对照。
-9. **不写慢版本演戏，直接写数组版**
-   - 参照版 `RefBook` 只留在测试里兜底正确性，不参与测速对比；后续性能优化直接在数组版上按实测热点推进。
+10. **不写慢版本演戏，直接写数组版**
+    - 参照版 `RefBook` 只留在测试里兜底正确性，不参与测速对比；后续性能优化直接在数组版上按实测热点推进。
+
+### 7.2 行情接入、A/B 仲裁与冷热分离
+
+1. **热路径坚持单线程，但把冷路径 TCP 重传彻底拆出去**
+   - **收包 → 解码 → 定序 → 建簿不拆核**：单核独占热缓存一路跑到底，避开每条消息跨核传递 L3 缓存行的几十到上百 ns；仅当单核吞吐扛不住或需要和重策略计算隔离时才在订单簿之后拆队列。
+   - **TCP 390094 重传必须拆到冷核（`RetransmitWorker`）**：
+     - 避免一包 16 帧解码中途同步 `::send()` 陷入内核、冲脏热核 L1 缓存，也彻底消除了写缓冲满时阻塞的风险（收发统一用非阻塞 `NonBlockTxBuffer`，无 `usleep`）；
+     - 避免无丢包时每轮白做一次 `::recv()` 空系统调用；
+     - 让 DPDK 用户态热核在全程零系统调用的前提下无缝挂上内核 TCP 补包（实盘高频 DPDK 行情的标准形态）。
+2. **用热核私有 `inflight_reqs_` 守门，不用 `seq.has_gap()` 也不盲查 `resp_q_`**
+   - **平时零碰队列**：热核维护私有普通计数 `inflight_reqs_`，99.99% 无丢包时段为 0，`drain()` 首行分支直接返回（分支预测几乎 100% 命中），连 `resp_q_` 的缓存行都不拉进热核 L1D。
+   - **为什么不能用 `seq.has_gap()` 代替**：热核发出 TCP 请求后、回包到达前，若 B 路或晚到 UDP 抢先补平了缺口，`has_gap()` 会立刻变成 `false`，但冷线程随后仍会把迟到的 TCP 补发帧塞进 `resp_q_`；只看 `has_gap()` 会导致迟到帧永久积压堵死队列。
+   - **严格 1:1 配对防泄漏**：每条进入 `req_q_` 的请求，冷线程无论收到 `390094` 响应（`status=1/2/4`）还是遇到发送失败/对端断连，都保证回发恰好一条 `RetransmitDone` 标记，确保 `inflight_reqs_` 绝不会泄漏卡死在 `> 0`。
+   - **背压永不阻塞热核**：`req_q_` 满时热核直接跳过本次计数，由后续重试兜底；单次补发帧数超出 `resp_q_` 容量时，冷线程把未推完的帧暂存进本地 `std::deque`，等热核消费后继续刷出。
+3. **无锁 `SpscQueue` 的三处低延迟细节（`include/net/spsc_queue.h`）**
+   - **缓存行隔离 + 本地缓存下标**：`head_` 与 `cached_tail_` 共占一条 64B 缓存行，`tail_` 与 `cached_head_` 共占另一条 64B 缓存行，消除伪共享；仅在本地缓存判定队满/队空时才 `acquire` 读取对端原子下标，大幅降低跨核一致性流量。
+   - **单调递增无符号下标 + 2 的幂次容量**：靠 `head - tail == Capacity` 判满，不浪费 1 个哨兵槽位，下标定位用 `idx & (Capacity - 1)` 零取模开销。
+   - **纯 `relaxed` / `acquire` / `release`**：不用 `seq_cst`，x86-64 下避免多余的 `mfence` / `lock` 指令。
+4. **A/B 双路组播仲裁：快慢双条件触发 + 跳过缓存精确补交集（`ChannelSequencer`）**
+   - **避免假缺口重传**：A/B 两路天然存在微秒级交错抖动，单路丢包时另一路马上送达；若一看到 `seq > next_seq_` 就发 TCP，会造成大量无效重传。
+   - **快条件（双路同丢立刻补）**：每路独立记录见过的最大序号 `feed_max_seq_[2]`（哪怕收到的是重复包也先推进该路进度）。一旦 `min(max_A, max_B) >= missing_seq`，说明两路都已错过该序号，无需傻等超时，立刻触发 TCP。
+   - **慢条件（宽限超时防单路断流）**：仅一路越过缺口时启动 `gap_grace_ns_` 宽限计时（用独立 `bool gap_timer_active_` 避免以 `0` 作哨兵的边界问题，且后续新包不重置首次缺口起点）；超时仍未补齐则立刻补发，防止一路彻底断流卡死。
+   - **精确补交集**：`request_missing_in_buffer` 扫描 `buffer_` 跳过已收到的超前序号，哪怕 A、B 两路交错丢包，也只向 TCP 请求双路都缺失的连续子区间，绝不重复要缓存里已有的帧。
+5. **Binary 编解码：零 `reinterpret_cast`、模板回调零虚调用、控 MTU 一包多帧（`binary_codec_sz.h`）**
+   - 深交所 Binary 字段大端且不按 8 字节对齐，用字节移位 + `std::memcpy` 避开未对齐访问 UB（`-O2` 下自动编成 `bswap`）。
+   - `decode_one_frame` 用模板 `Handler` 替代虚基类，零虚表跳转；同一拆帧函数同时覆盖 UDP 一包多帧（≤ 1,400B 避开 1500B 以太网分片）和 TCP 粘包/半包流式解码（字节不足返回 `NeedMore`）。
+6. **内核 socket 与 DPDK 共用同一 `poll(on_packet)` 接口（`udp_receiver.h` / `dpdk_receiver.h`）**
+   - `BlockingRecvMsg`、`BusyPollRecvMMsg`、`DpdkRecvBurst` 统一暴露 `poll(on_packet)` 模板入口，下游解码、定序、建簿代码一行不改。
+   - **阻塞 vs 忙轮询**：忙轮询牺牲一个物理核换取更低收包 P50/P99，同时保持 CPU 处于热态和高频，M4 实测连带让下游解码和改簿也快约 300 ns；`recvmmsg` 一次系统调用最多批收 32 包，摊薄系统调用切换成本。
+   - **DPDK 零拷贝与池化**：预分配 `mbuf_count = 8191`（2¹³ − 1 对环形池最优）加 256 大小的单核缓存，零运行时 `malloc`；手剥 L2 Ethernet(14B) + L3 IPv4 + L4 UDP(8B) 包头后直接用 `std::span` 零拷贝交付载荷，消费完立刻 `rte_pktmbuf_free` 归还池中。
 
 ## 8. 已知边界与待办 {#open-issues}
 
