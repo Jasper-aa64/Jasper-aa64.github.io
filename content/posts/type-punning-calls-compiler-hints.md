@@ -1,10 +1,10 @@
 ---
 title: "Trading System Notes #13: Type Punning, Function Calls, and Compiler Hints"
 date: 2026-10-15
-lastmod: 2026-11-19
+lastmod: 2026-12-22
 slug: "type-punning-calls-compiler-hints"
-description: "The compiler assumes memory of different types never overlaps: when bytes from a receive buffer or the bits of a double are read as another type, a pointer cast can read a stale value, while memcpy, std::bit_cast and C++23's std::start_lifetime_as are correct and cost nothing. When a call can't be inlined, arguments go by the calling convention, small by value and large by const&, and the compiler already turns tail recursion into a loop; when it can, the compiler decides whether to expand it, the inline keyword is about linking, and per-function optimization options block inlining; last, the four parts of inline assembly. Assembly is measured with GCC 16 -O2 on x86-64."
-summary: "How far the compiler can optimize depends on what it dares to assume and what it can see: different types are treated as non-overlapping, so reading bytes as another type takes memcpy or bit_cast; an invisible function body means arguments go by the calling convention, and whether to expand a call is its own estimate, which decisions made for it don't always improve."
+description: "Hardware sees raw bytes, while the C++ abstract machine sees typed objects with lifetimes: casting a byte buffer or a double to another pointer type breaks object lifetime and strict aliasing, and on wire buffers adds misalignment, padding and endianness hazards. Only two approaches are legal—copying into a live target object (memcpy, std::bit_cast, byte shifts) or starting a lifetime in place (C++23 std::start_lifetime_as)—and both compile to a single load. Section 2 covers calling conventions, pass-by-value vs const&, tail calls, inline linkage and inline assembly."
+summary: "How far the compiler can optimize depends on what it dares to assume and what it can see: C++ memory holds typed objects rather than raw bytes, so cross-type pointer casts read objects that do not exist; an invisible function body means arguments go by the calling convention, and inlining is the compiler's own cost estimate."
 chapter: 1
 categories: [Systems]
 tags: [cpp, type-punning, strict-aliasing, bit-cast, calling-convention, compiler-optimization, hft, low-latency]
@@ -18,70 +18,101 @@ How far the compiler can optimize depends on what it dares to assume and what it
 - **The compiler assumes pointers of different types never point to the same memory**: read 8 bytes of a receive buffer as a `double`, or change the bits of a `double` as an integer, through a pointer cast, and the compiler optimizes on that assumption and may hand back a stale value (Section 1).
 - **When the compiler can't see a function body, it passes arguments by the calling convention and assumes the worst**: by value versus by reference costs a few instructions and can block optimizations. When it can see the body, whether to expand the call is its own estimate; decisions made for it, such as `always_inline` or per-function optimization options, sometimes make the code slower (Section 2).
 
-## 1. Type Punning and Strict Aliasing: The Compiler Assumes Different Types Don't Overlap {#type-punning}
+## 1. Type Punning and Strict Aliasing: Raw Bytes in Hardware, Typed Objects in C++ {#type-punning}
 
-This section follows one line: type punning is what we want to do, and doing it through a pointer cast breaks the compiler's strict aliasing rule.
+### 1.1 Object Lifetime and Strict Aliasing: Why Cross-Type Pointer Casts Are UB {#punning-need}
 
-- **1.1 What we want**: read the same bytes as another type.
-- **1.2 The compiler's rule, and breaking it is UB**: an object may only be read or written through its own type (plus a few exceptions such as the byte types), so pointers of different types are treated as non-overlapping. Punning through a pointer cast accesses that memory as another type; the compiler optimizes by the rule, doesn't reload memory, and reads a stale value.
-- **1.3 How to do it legally**: copy the bytes into the target type with `memcpy` or `std::bit_cast`, or state that an object lives there with `std::start_lifetime_as`.
+> **The essence of type-punning UB: hardware sees raw untyped bytes, whereas the C++ abstract machine sees typed objects with lifetimes, so a cross-type pointer cast reads an object that does not exist**.
 
-### 1.1 Type Punning: The Same Bytes, Read as Another Type {#punning-need}
+<svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CPU byte view vs C++ object model and the one-way byte exception of strict aliasing" style="max-width:100%;height:auto;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif">
+  <style>
+    .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#d6d1c4;stroke-width:1.2}.cell{fill:#eef1f4;stroke:#b9c2cc;stroke-width:1.1}.obj{fill:#e4f0e8;stroke:#4f8a65;stroke-width:1.4}.ok{fill:#e4f0e8;stroke:#4f8a65;stroke-width:1.3}.bad{fill:#f6ddd6;stroke:#c98a76;stroke-width:1.3}.src{fill:#f3f1ea;stroke:#bfb9aa;stroke-width:1.2}.ttl{fill:#1c1b18;font-size:14px;font-weight:700}.ink{fill:#1c1b18;font-size:13px}.muted{fill:#6b6558;font-size:12px}.code{fill:#1c1b18;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.arr{stroke:#6b6558;stroke-width:1.5;fill:none}
+    :root:is([data-theme="dark"],[data-theme="black"]) .bg{fill:#17161b}
+    :root:is([data-theme="dark"],[data-theme="black"]) .card{fill:#201f26;stroke:#383645}
+    :root:is([data-theme="dark"],[data-theme="black"]) .cell{fill:#262932;stroke:#424857}
+    :root:is([data-theme="dark"],[data-theme="black"]) .obj{fill:#1f3528;stroke:#5ca376}
+    :root:is([data-theme="dark"],[data-theme="black"]) .ok{fill:#1f3528;stroke:#5ca376}
+    :root:is([data-theme="dark"],[data-theme="black"]) .bad{fill:#4a2f2c;stroke:#b06d5b}
+    :root:is([data-theme="dark"],[data-theme="black"]) .src{fill:#26252e;stroke:#454254}
+    :root:is([data-theme="dark"],[data-theme="black"]) .ttl,:root:is([data-theme="dark"],[data-theme="black"]) .ink,:root:is([data-theme="dark"],[data-theme="black"]) .code{fill:#e9e7ef}
+    :root:is([data-theme="dark"],[data-theme="black"]) .muted{fill:#a19caf}
+    :root:is([data-theme="dark"],[data-theme="black"]) .arr{stroke:#a19caf}
+  </style>
+  <rect class="bg" x="0" y="0" width="760" height="330" rx="10"/>
+  <text class="ttl" x="24" y="28">The Same 8 Bytes: CPU View vs C++ Object Model</text>
+  <rect class="card" x="24" y="42" width="344" height="96" rx="8"/>
+  <text class="ink" x="38" y="64" font-weight="700">CPU / Hardware View: Untyped Bytes</text>
+  <rect class="cell" x="38" y="74" width="36" height="28" rx="4"/><text class="code" x="48" y="92">b0</text>
+  <rect class="cell" x="78" y="74" width="36" height="28" rx="4"/><text class="code" x="88" y="92">b1</text>
+  <rect class="cell" x="118" y="74" width="36" height="28" rx="4"/><text class="code" x="128" y="92">b2</text>
+  <rect class="cell" x="158" y="74" width="36" height="28" rx="4"/><text class="code" x="168" y="92">b3</text>
+  <rect class="cell" x="198" y="74" width="36" height="28" rx="4"/><text class="code" x="208" y="92">b4</text>
+  <rect class="cell" x="238" y="74" width="36" height="28" rx="4"/><text class="code" x="248" y="92">b5</text>
+  <rect class="cell" x="278" y="74" width="36" height="28" rx="4"/><text class="code" x="288" y="92">b6</text>
+  <rect class="cell" x="318" y="74" width="36" height="28" rx="4"/><text class="code" x="328" y="92">b7</text>
+  <text class="muted" x="38" y="124">No type tags in RAM; any load instruction can read these bytes</text>
+  <rect class="card" x="392" y="42" width="344" height="96" rx="8"/>
+  <text class="ink" x="406" y="64" font-weight="700">C++ Abstract Machine: Live Object + Type</text>
+  <rect class="obj" x="406" y="74" width="316" height="28" rx="4"/>
+  <text class="ink" x="424" y="93">Live object: unsigned char[8] (or double)</text>
+  <text class="muted" x="406" y="124">At any moment an address holds one live typed object</text>
+  <text class="ttl" x="24" y="168">Cross-Type Access Rule: The Byte Exception Is One-Way</text>
+  <rect class="src" x="24" y="182" width="170" height="34" rx="6"/><text class="ink" x="34" y="204">Any object T (double)</text>
+  <line class="arr" x1="194" y1="199" x2="450" y2="199"/><polygon points="450,195 458,199 450,203" fill="#6b6558"/>
+  <text class="code" x="212" y="192">char* / unsigned char* / byte*</text>
+  <rect class="ok" x="462" y="182" width="274" height="34" rx="6"/><text class="ink" x="476" y="204">Legal: byte access works in this direction</text>
+  <rect class="src" x="24" y="228" width="170" height="34" rx="6"/><text class="ink" x="34" y="250">unsigned char[] buffer</text>
+  <line class="arr" x1="194" y1="245" x2="450" y2="245"/><polygon points="450,241 458,245 450,249" fill="#6b6558"/>
+  <text class="code" x="232" y="238">reinterpret_cast&lt;Header*&gt;</text>
+  <rect class="bad" x="462" y="228" width="274" height="34" rx="6"/><text class="ink" x="476" y="250">UB: no live Header at this address</text>
+  <rect class="src" x="24" y="274" width="170" height="34" rx="6"/><text class="ink" x="34" y="296">double object</text>
+  <line class="arr" x1="194" y1="291" x2="450" y2="291"/><polygon points="450,287 458,291 450,295" fill="#6b6558"/>
+  <text class="code" x="228" y="284">reinterpret_cast&lt;uint64_t*&gt;</text>
+  <rect class="bad" x="462" y="274" width="274" height="34" rx="6"/><text class="ink" x="476" y="296">UB: breaks strict aliasing (no overlap)</text>
+</svg>
 
-> **The essence of these three UBs: no `Header`, `double` or `uint64_t` object was ever created at those addresses, yet `reinterpret_cast` casts the pointer and reads them as one**.
+1. **Two common cross-type pointer casts in real code**
 
-- **Comment 1**: the start of `buf` holds only an `unsigned char` array, no `Header` object, yet it is read as a `Header`.
-- **Comment 2**: `buf + 8` also holds only an `unsigned char` array, no `double` object, yet it is read as a `double`.
-- **Comment 3**: `&x` holds a `double` object, no `uint64_t` object, yet it is read as a `uint64_t`.
-- **Comments 1 and 2 add a second layer**: `buf` isn't guaranteed to be aligned, `Header` requires 4-byte alignment and `double` 8-byte alignment, and reading through a misaligned address is undefined behavior too.
-- **Byte types are the exception**: reading any object through `unsigned char`, `char` or `std::byte` is legal, so a `double` can be read as a run of bytes.
-- **The legal way**: copy the bytes into a variable of the target type with `memcpy` or `std::bit_cast`; it still compiles to a single load (1.3).
+   ```cpp
+   struct Header { uint32_t seq; uint16_t len; uint16_t type; };   // 8-byte header
 
-```cpp
-struct Header { uint32_t seq; uint16_t len; uint16_t type; };   // 8-byte header
+   void on_packet(const unsigned char* buf) {
+       const Header* h = reinterpret_cast<const Header*>(buf);        // 1. bytes cast to struct
+       double px = *reinterpret_cast<const double*>(buf + 8);         // 2. bytes cast to scalar
+       handle(h->seq, h->type, px);
+   }
 
-void on_packet(const unsigned char* buf) {
-    // 1. header: treat the first 8 bytes of the buffer as a Header
-    const Header* h = reinterpret_cast<const Header*>(buf);
-    // 2. price: treat the 8 bytes at offset 8 as a double
-    double px = *reinterpret_cast<const double*>(buf + 8);
-    handle(h->seq, h->type, px);
-}
+   uint64_t hash_bits(double x) {
+       return *reinterpret_cast<const uint64_t*>(&x) * 0x9E3779B97F4A7C15ull; // 3. double cast to int
+   }
+   ```
 
-uint64_t hash_bits(double x) {
-    // 3. treat the 64 bits of a double as an integer to hash it
-    return *reinterpret_cast<const uint64_t*>(&x) * 0x9E3779B97F4A7C15ull;
-}
-```
+   - **Casting a receive buffer to a struct or scalar (comments 1 and 2)**: `recvmsg` writes raw bytes into an `unsigned char` array; no `Header` or `double` object ever began its lifetime at that address, so dereferencing the cast pointer reads a nonexistent object.
+   - **Casting a `double`'s bits to `uint64_t` (comment 3)**: `&x` holds a live `double` object, so dereferencing it as a `uint64_t*` violates strict aliasing.
+   - **The compiler will not necessarily warn you**: with `-Wall`, GCC 16.2 measurably warns only on comment 3 (`dereferencing type-punned pointer will break strict-aliasing rules`) and stays silent on comments 1 and 2 because `buf` arrives across a function boundary.
 
-- **Fields in a receive buffer**: the buffer is a run of `unsigned char` holding the header's integers and, at offset 8, the price. Comments 1 and 2 read those bytes directly as a `Header` and a `double`.
-- **When the bits themselves are what you want**: comment 3 treats a `double`'s 64 bits as an integer to hash them; comparing as integers or serializing is the same.
-- **All three are wrong, because no `Header`, `double` or `uint64_t` object lives at those addresses (1.2), and the compiler won't necessarily tell you**: with `-Wall`, GCC 16.2 measurably warns only on comment 3, `dereferencing type-punned pointer will break strict-aliasing rules`, and says nothing about 1 and 2. The buffer comes in as a parameter, so the compiler doesn't know what type that memory originally held.
+2. **Exact boundaries of strict aliasing and the one-way byte exception**
+   - **Only a few glvalue types may access a live object of type `T`**: `T` itself (with or without `const` / `volatile`), the signed or unsigned counterpart of `T`, and the byte types (`char`, `unsigned char`, `std::byte`).
+   - **The byte exception works in one direction only**: inspecting a `double` or `Header` through `unsigned char*` is legal, whereas casting an `unsigned char[]` buffer to `Header*` to read bytes as a struct is not covered by the exception.
+   - **`reinterpret_cast` itself is not UB; dereferencing is**: casting a pointer to another type and back to its original type before use is legal; UB occurs when reading or writing through the mismatched pointer type.
+   - **Equivalent patterns break the same rule**:
+     - **Reading an inactive union member**: writing `pun.f` and reading `pun.u` is legal in C but UB in C++ (GCC and Clang allow it as an extension, not a standard guarantee).
+     - **Wrapping the cast in a helper**: `bit_cast_ref<To>(ptr)` implemented as `*reinterpret_cast<const To*>(ptr)` is still UB regardless of its name.
 
-### 1.2 Strict Aliasing: Different Types Are Treated as Non-Overlapping, So Punning Through a Pointer Cast Is UB {#alias-rule}
+### 1.2 Why the Compiler Has This Rule: Non-Overlap Enables Register Caching and Vectorization {#alias-rule}
 
-> **Essence: Reads and writes in C++ are typed, so `*(uint64_t*)&x` reads "the `uint64_t` object there", but all that lives there is a `double` object, and reading an object that doesn't exist is undefined behaviour**.
+1. **Types alone tell the compiler two pointers do not overlap**
+   - **Different pointer types are assumed independent**: after storing through `uint64_t*`, the compiler knows no `double` changed, so a `double` stays in a register without reloading and loop bounds or coefficients can be hoisted so the loop vectorizes.
+   - **Same information as `__restrict`**: unlike `__restrict` ([#10](/posts/pointer-memory-access/)), which you annotate by hand, strict aliasing lets the compiler infer non-overlap from types alone.
+   - **Writing through byte pointers forces conservative reloads**: because `char` and `unsigned char` (`uint8_t` is `unsigned char`) may legally alias any object, a store through `uint8_t*` inside a hot loop forces the compiler to reload other pointed-to values on every iteration and can disable vectorization.
 
-- **To you it's "reading the same bytes as another type"**: in hardware it really is a load of those 8 bytes, which is why it looks harmless.
-- **In the language, memory holds typed objects**: each object may only be read or written through its own type (plus a few exceptions such as the byte types), and that rule is called strict aliasing.
-- **The compiler optimizes by this rule**: it concludes that pointers of different types never point to the same memory, so values can stay in registers without being reloaded.
-- **Break it and the compiler still optimizes by the rule**: the cast doesn't change its view, so it may skip the reload and use a stale value in a register, or move the read ahead of the write.
-- **Why `memcpy` is legal**: it reads `x` through a byte type, which may read any object, then writes the bytes into a real `uint64_t` variable `u`; what you read afterwards is `u`, where a `uint64_t` really does live (1.3).
-
-1. **The rule: an object may only be accessed through its own type**
-   - **Only a few types may access an object of type `T`**: `T` itself (with or without `const` and `volatile`), its signed or unsigned counterpart, and `char`, `unsigned char` and `std::byte`. Access through any other type is undefined behavior: the compiler doesn't have to warn, and the result can change with the optimization level.
-   - **Byte types are the exception, and it has a cost**: `char` and `unsigned char` (`uint8_t` is `unsigned char`) may access any object, so after one store through a byte pointer the compiler has to assume any other variable may have changed and reload it. In a loop that doubles `a[k]` up to a bound `*n`, changing `float* a` to `char* a` makes the compiler reload `*n` every iteration and give up on vectorizing.
-
-2. **The compiler trades it for optimizations: no reloads, and loops can vectorize**
-   - **Types alone rule out overlap**: after a store through a `uint64_t*`, it knows no `double` changed, so a `double` needn't be reloaded from memory; loop bounds and coefficients can be hoisted out of the loop, which is what lets the loop vectorize. It's the same kind of information as `__restrict` in [#10](/posts/pointer-memory-access/), except you don't write it; the compiler infers it from the types.
-
-3. **Punning through a pointer cast breaks it: the compiler still optimizes on "no overlap" and reads a stale value**
+2. **When you break it, the compiler still optimizes on non-overlap and returns stale registers**
 
    ```cpp
    double alias(double* d, uint64_t* u) {
        *d = 1.0;
-       *u = 0;          // the compiler assumes u and d point to different objects
-       return *d;       // so it returns 1.0 without reloading
+       *u = 0;          // compiler assumes u and d do not point to the same object
+       return *d;       // returns 1.0 from register without reloading
    }
    ```
 
@@ -90,25 +121,20 @@ uint64_t hash_bits(double x) {
        movsd   .LC0(%rip), %xmm0    # .LC0 = 1.0
        movsd   %xmm0, (%rdi)        # *d = 1.0
        movq    $0, (%rsi)           # *u = 0
-       ret                          # the return value is still the 1.0 in %xmm0
+       ret                          # still returns 1.0 from %xmm0
    ```
 
-   - **After `*u = 0`, `*d` isn't reloaded**: called as `alias(&x, (uint64_t*)&x)`, it measurably returns 1 while memory already holds 0. With `-fno-strict-aliasing` turning the assumption off, it reloads and returns 0; the Linux kernel is built with the rule turned off entirely, at the price of all the optimizations above.
-   - **A cast inside one function sometimes works, by luck**: after `double x = 100;`, `*(uint64_t*)&x |= 0x8000000000000000;` measurably prints −100 at GCC `-O2`, because this time the compiler can see both pointers come from `&x`; it also warns on that line, `'x' is used uninitialized`. Put a function boundary in between and you get `alias` above.
+   - **`*d` is not reloaded after `*u = 0`**: calling `alias(&x, reinterpret_cast<uint64_t*>(&x))` clears the bits in memory yet measurably returns `1` at `-O2`.
+   - **Working inside one function is luck**: `double x = 100;` followed by `*(uint64_t*)&x |= 0x8000000000000000;` measurably prints `−100` under GCC `-O2` (with an `'x' is used uninitialized` warning) because both pointers visibly stem from `&x`; add a function boundary and it degrades into `alias` above.
+   - **Turning the rule off globally is expensive**: `-fno-strict-aliasing` restores reloading (the Linux kernel builds this way), at the cost of losing type-based register caching and vectorization across the entire binary.
 
-4. **Other spellings are the same thing**
-   - **Reading another union member, or a helper like `bit_cast_ref`, is the same thing**: in C++, reading a union member other than the one last written is undefined behavior (GCC supports it as an extension, other compilers don't promise to); the body of `bit_cast_ref<To>(ptr)` is `*reinterpret_cast<const To*>(ptr)`, and bit_cast in the name doesn't make it safe.
-   - **`reinterpret_cast` itself isn't wrong**: what's wrong is using the resulting pointer to read or write an object that isn't of that type. Casting a pointer and casting it back to the original type before use is fine.
+### 1.3 Two Legal Paths: Copy into a Live Variable, or Start a Lifetime in Place {#alias-fix}
 
-### 1.3 The Legal Ways: Copy the Bytes into the Target Type, or Say There's an Object Here {#alias-fix}
+Because the root fault is reading a nonexistent `T` object, there are exactly two legal ways around it: copy the bytes into a real target variable, or start a `T` lifetime in place without touching the underlying bytes. Neither adds runtime overhead at `-O2`.
 
-> **Essence: There are only two kinds of legal code: copy the bytes into a variable of the target type, or state that an object begins in these bytes**.
-
-- **Copy into a variable**: with `memcpy` or `std::bit_cast`.
-- **State that an object lives there**: with C++23's `std::start_lifetime_as`.
-- **Neither costs anything**: both compile to a single load.
-
-1. **Copy into a variable: `memcpy` and `std::bit_cast`**
+1. **Path 1: Copy into a real target variable (`std::memcpy`, `std::bit_cast`, byte shifts)**
+   - **Why it is legal**: reading the source uses byte semantics (which may inspect any object), and writing populates a genuine declared target variable (`uint64_t u`), so every access targets a live object.
+   - **Prefer `std::bit_cast` (C++20) between two same-size live objects**: it checks equal size and trivial copyability at compile time, works in `constexpr`, and compiles to the same single register move as `std::memcpy`.
 
    ```cpp
    uint64_t bits_memcpy(double x) { uint64_t u; std::memcpy(&u, &x, sizeof u); return u; }
@@ -117,53 +143,86 @@ uint64_t hash_bits(double x) {
 
    ```text
    bits_memcpy(double):
-       movq    %xmm0, %rax          # move the 64 bits from the FP register to an integer register as is
+       movq    %xmm0, %rax          # move 64 bits from FP register to integer register as is
        ret
    bits_cast(double):
        movq    %xmm0, %rax
        ret
    ```
 
-   - **The copy costs nothing**: when the length is a small compile-time constant, the compiler emits a single register-to-register move; both versions compile to the same thing.
-   - **`std::bit_cast` adds compile-time checks**: both sides must have the same size and be trivially copyable, or it doesn't compile; it also works in `constexpr`. `bits_cast(100.0)` measures 0x4059000000000000, a number 1.4 takes apart.
-
-2. **Fields in a receive buffer: `memcpy` again**
+   - **Reading big-endian integers from a byte buffer: `std::memcpy` and `uint8_t*` byte shifts emit identical machine code**:
 
    ```cpp
-   double read_px(const unsigned char* p) { double d; std::memcpy(&d, p, sizeof d); return d; }
-   uint32_t read_be32(const unsigned char* p) {
+   uint32_t read_be32_memcpy(const uint8_t* p) {
        uint32_t v;
        std::memcpy(&v, p, sizeof v);
-       return std::byteswap(v);             // big-endian field to little-endian
+       return std::byteswap(v);     // C++23, big-endian to little-endian
+   }
+
+   uint32_t read_be32_shift(const uint8_t* p) {
+       return (uint32_t(p[0]) << 24) | (uint32_t(p[1]) << 16) |
+              (uint32_t(p[2]) << 8)  | uint32_t(p[3]);
    }
    ```
 
    ```text
-   read_px(unsigned char const*):
-       movsd   (%rdi), %xmm0        # one 8-byte load
-       ret
-   read_be32(unsigned char const*):
+   read_be32_memcpy(unsigned char const*):   # measured on Linux GCC 15.2 -std=c++23 -O2
        movl    (%rdi), %eax
-       bswap   %eax                 # reverse the byte order
+       bswap   %eax
+       ret
+   read_be32_shift(unsigned char const*):    # 64-bit version also folds to movq + bswap %rax
+       movl    (%rdi), %eax
+       bswap   %eax
        ret
    ```
 
-   - **One load is enough, even unaligned**: x86 allows unaligned loads, and reading from byte 3 of a buffer measurably works. Writing `*(double*)p` breaks strict aliasing, and on a misaligned address adds another layer of undefined behavior.
-   - **Big-endian fields need their byte order reversed**: some exchange protocols send integers big-endian (network byte order), Nasdaq's ITCH for example; x86 is little-endian, and C++23's `std::byteswap` compiles to one `bswap`.
+   - **Zero overhead and zero alignment restriction**: even when `p` sits on an odd address, both versions avoid misaligned-access UB and avoid any library call or byte loop; the 64-bit shift version likewise folds to a single `movq (%rdi), %rax` plus `bswap %rax` on Linux GCC 15.2 `-O2`.
 
-3. **A whole struct used in place: C++23's `std::start_lifetime_as`**
+2. **Path 2: Start an object lifetime in place without altering bytes (C++23 `std::start_lifetime_as`)**
+   - **Why placement new cannot do this**: `new (p) Header{}` runs value-initialization and zeroes out received bytes, while `new (p) Header` leaves scalar members indeterminate under the standard—both destroy the incoming payload.
+   - **`std::start_lifetime_as<T>(p)` changes abstract-machine lifetime without touching a bit**: it runs no constructor and copies no memory, simply declaring that a `T` object now lives at `p` with the existing byte representation; GCC 16.2 measurably compiles it to a single 4-byte `mov`.
 
    ```cpp
    uint32_t seq_of(unsigned char* p) {
-       return std::start_lifetime_as<Header>(p)->seq;   // from now on there is a Header at p
+       return std::start_lifetime_as<Header>(p)->seq;   // bytes untouched; Header lifetime starts at p
    }
    ```
 
-   - **No copy, no constructor**: it only tells the compiler that from now on a `Header` lives in this memory, with the existing bytes as its value; reading and writing through the returned pointer is then legal. Measured with GCC 16.2, it compiles like `memcpy`, to a single 4-byte load.
-   - **It's for large structs and memory someone else filled**: a snapshot of a few hundred bytes is tedious to read field by field with `memcpy`, and copying all of it out is a copy the compiler may not remove; a packet DMA'd in by the NIC or a struct in shared memory is "the bytes are already there, only the object is missing".
-   - **There are two preconditions**: `Header` must be an implicit-lifetime type (a struct with only scalar members and no user-provided destructor is one), and the address must be aligned to `alignof(Header)`; an unaligned one still needs `memcpy`. Check the `__cpp_lib_start_lifetime_as` macro before using it; libstdc++ in GCC 16.2 has it.
+   - **Three hard preconditions must all hold**:
+     - **Implicit-lifetime type**: `T` must be an implicit-lifetime type (e.g. a struct with scalar members and no user-provided destructor).
+     - **Proper alignment**: `p` must already be aligned to `alignof(T)`; passing a misaligned address is still UB.
+     - **Matching layout and endianness**: field offsets and byte order in memory must match the host C++ struct definition byte for byte.
+   - **Where it fits**: NIC DMA buffers or shared-memory large structs where field-by-field `memcpy` is verbose and whole-struct copies may not be elided; guard with `__cpp_lib_start_lifetime_as` (supported in GCC 16.2 libstdc++).
 
-### 1.4 IEEE 754: Changing the Sign Doesn't Need Punning {#ieee754}
+### 1.4 Back to Wire Buffers: Casting Packet Bytes to a Struct Breaks Four Separate Things {#wire-struct}
+
+Even if you pass `-fno-strict-aliasing`, casting a `recvmsg` byte buffer directly to a wire struct still runs into three additional hazards.
+
+1. **Object lifetime and strict aliasing (layer 1)**
+   - The receive buffer holds an `unsigned char` / `uint8_t` array with no live protocol struct object, breaking the rule in 1.1.
+
+2. **Misaligned access (layer 2, independent UB)**
+   - Exchange binary feeds pack multiple frames into one UDP datagram, and frame sizes are often not multiples of 8. In SZSE Binary, a 300192 order frame is 63 bytes (odd), with 8-byte fields at offsets 10, 33 and 41, so the second frame begins at odd offset 63.
+   - Dereferencing an address misaligned for `alignof(T)` is independent UB: UBSan flags it immediately, compilers assuming alignment may emit aligned vector loads (`movaps`) that fault, and strict-alignment architectures raise `SIGBUS`. `std::start_lifetime_as` also requires alignment and cannot bypass this layer.
+
+3. **Struct padding and `packed` pitfalls (layer 3)**
+   - Normal C++ structs insert padding between members for natural alignment, breaking wire offsets.
+   - `#pragma pack(1)` or `__attribute__((packed))` removes padding but is a non-standard extension; taking the address of a packed member or binding it to `const uint64_t&` strips the packed qualifier and brings back misaligned-reference UB (flagged by GCC's `-Waddress-of-packed-member`).
+
+4. **Big-endian byte order and wire-to-domain conversion (layer 4)**
+   - Exchange protocols such as SZSE Binary and Nasdaq ITCH encode integers big-endian while x86-64 is little-endian, so every integer still needs `bswap`.
+   - Wire frames also contain fixed-width ASCII security codes (e.g. `"000001  "`), fixed-point scaling factors and character enum flags that must be validated and converted anyway; reading each field by offset with `memcpy` or `uint8_t*` byte shifts emits the same instruction count with zero UB and zero compiler extensions.
+
+5. **Choosing the right tool**
+
+| Scenario | Legal Approach | Why |
+|---|---|---|
+| Reinterpreting bits between two same-size live objects (`double` ↔ `uint64_t`) | `std::bit_cast` (C++20) | Compile-time size and trivial-copyability checks, `constexpr`-friendly, single register move |
+| Decoding wire packets or file streams (unaligned, big-endian, field scaling) | `std::memcpy` or `uint8_t*` byte shifts | No strict-aliasing UB, no alignment requirement, folds to `mov` + `bswap` at `-O2` |
+| Large aligned native-endian struct already populated via DMA or shared memory | `std::start_lifetime_as` (C++23) | Zero-copy in-place lifetime start when alignment and implicit-lifetime preconditions hold |
+| Storing mutually exclusive message types in one slot | `std::variant` (Section 1.6) | Tracks the active type tag and dispatches without virtual calls |
+
+### 1.5 IEEE 754: Changing the Sign Doesn't Need Punning {#ieee754}
 
 > **Essence: A double's sign has the top bit to itself, so negating or taking an absolute value is a single bit operation**.
 
@@ -243,11 +302,11 @@ negabs(double):
 - **`-std::fabs(x)` is a single `orpd`**: the value stays in a floating-point register throughout.
 - **Changing the bit by hand with `bit_cast` takes three**: `std::bit_cast<double>(std::bit_cast<uint64_t>(x) | 0x8000000000000000)` measurably compiles to `movq` into an integer register, `btsq` to set the bit, and `movq` back. Keep the techniques of 1.3 for data that really is bytes, or when the bits themselves are what you want.
 
-### 1.5 `std::variant`: A Union Doesn't Remember What It Holds, a Variant Does {#variant}
+### 1.6 `std::variant`: A Union Doesn't Remember What It Holds, a Variant Does {#variant}
 
 > **Essence: A union doesn't remember which type it holds, and `std::variant` stores an extra index to remember it**.
 
-- **Reading the wrong union member is punning**: reading a member other than the last one written is undefined behaviour, just like 1.2.
+- **Reading the wrong union member is punning**: reading a member other than the last one written is undefined behaviour, just like 1.1.
 - **What variant costs**: a few extra bytes and one dispatch on the index per access.
 
 - **The typical use is market data messages**: a message might be a new order, a cancel or a trade, each with different fields, kept in the same memory to save space.
