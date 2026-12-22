@@ -2,7 +2,7 @@
 title: "订单簿：代码结构"
 date: 2026-12-14
 slug: "orderbook-structure"
-description: "深交所逐笔行情到订单簿项目的完整代码结构。实盘核心分为四块：include/net/（recvmsg / recvmmsg 收包与 TCP 390094 重传）、include/feed/（单频道序号重组与缺口检测）、include/szse/（深交所 Binary 编解码、逐笔建簿与创业板价格笼子）、include/book/（交易所无关的数组版订单簿 ArrayBook 与对象池 OrderStore）。离线脚手架统一放在 tools/。"
+description: "深交所逐笔行情到订单簿项目的完整代码结构。实盘核心分为四块：include/net/（recvmsg / recvmmsg / DPDK 收包、无锁 SPSC 队列与冷路径 TCP 390094 重传）、include/feed/（单频道序号重组与 A/B 双路组播仲裁）、include/szse/（深交所 Binary 编解码、逐笔建簿与创业板价格笼子）、include/book/（交易所无关的数组版订单簿 ArrayBook 与对象池 OrderStore）。离线脚手架统一放在 tools/。"
 weight: 4
 toc: true
 ---
@@ -93,10 +93,10 @@ toc: true
 |---|---|---|---|
 | `include/book/` | 实盘核心（交易所无关） | `types.h`、`order_store.h`、`array_book.h` | 基础类型、频道级委托池、单股价格档数组与撮合引擎 |
 | `include/szse/` | 实盘核心（深交所业务） | `messages_sz.h`、`binary_codec_sz.h`、`book_builder_sz.h`、`match_builder_sz.h`、`price_cage_sz.h` | 深交所消息定义、Binary 300192/300191/390094/390095 编解码、逐笔建簿、创业板价格笼子 |
-| `include/feed/` | 实盘核心（序号重组） | `channel_sequencer.h` | 单频道序号检查、有界乱序缓存、防重复重传、心跳尾包检测 |
-| `include/net/` | 实盘核心（Linux 收包与重传） | `udp_receiver.h`、`dpdk_receiver.h`、`tcp_retransmit.h` | 两套收包层（内核 `recvmsg` / `recvmmsg` + 用户态 DPDK `rte_eth_rx_burst`）、TCP 390094 重传 |
-| `tools/` | 离线脚手架与回放 | `axsbe_text.h`、`fill_checker.h`、`replay.cpp`、`mcast_pub.cpp`、`mcast_sub.cpp`、`pcap_gen.cpp`、`dpdk_sub.cpp`、`m4_bench.cpp`、`axob_digest.py`、`bench/` | 样例文本解析、三层对拍、组播随机丢包回放、DPDK `.pcap` 验收、M4 分段测量、配对测速脚本 |
-| `tests/` | 测试 | `book/`、`szse/`、`feed/`、`tools/`、`mutation_check.sh` | 111 个单元测试、参照版 `RefBook` 随机对拍、10 处变异测试 |
+| `include/feed/` | 实盘核心（序号重组与仲裁） | `channel_sequencer.h` | 单频道序号检查、A/B 双路组播仲裁（双路越过或宽限超时才补发）、有界乱序缓存、心跳尾包检测 |
+| `include/net/` | 实盘核心（Linux 收包与重传） | `udp_receiver.h`、`dpdk_receiver.h`、`spsc_queue.h`、`tcp_retransmit.h` | 两套收包层（内核 `recvmsg` / `recvmmsg` + 用户态 DPDK `rte_eth_rx_burst`）、无锁 SPSC 队列、冷路径 TCP 390094 重传线程 |
+| `tools/` | 离线脚手架与回放 | `axsbe_text.h`、`fill_checker.h`、`replay.cpp`、`mcast_pub.cpp`、`mcast_sub.cpp`、`pcap_gen.cpp`、`dpdk_sub.cpp`、`m4_bench.cpp`、`axob_digest.py`、`bench/` | 样例文本解析、三层对拍、单/双路组播丢包回放、DPDK `.pcap` 验收、M4 分段测量、配对测速脚本 |
+| `tests/` | 测试 | `book/`、`szse/`、`feed/`、`net/`、`tools/`、`mutation_check.sh` | 117 个单元测试、参照版 `RefBook` 随机对拍、10 处变异测试 |
 
 ## 2. 底层订单簿：`ArrayBook` 与 `OrderStore`
 
@@ -260,28 +260,30 @@ toc: true
    - **零 `reinterpret_cast` 解析**：所有整数字段为大端字节序且不按 8 字节对齐，统一用字节移位 + `std::memcpy` 安全读写，避免未对齐访问和 UB；定长 `SecurityID[8]` / `SecurityIDSource[4]` 去除尾部空格解析校验。
    - **一包多帧**：回放端把最多 16 条（≤ 1,400 字节，低于以太网 1500B MTU 避免 IP 分片）Binary 帧打进一个 UDP 报文；解码器支持 UDP 逐帧拆包，也支持 TCP 字节流半包/粘包拆帧。
 
-2. **单频道序号重组与 TCP 390094 重传（`include/feed/channel_sequencer.h`、`include/net/tcp_retransmit.h`）**
-   - **按频道单线程处理**：实时组播流和 TCP 重传流在同一事件循环里喂给同一个 `ChannelSequencer`，零锁交付给 `BookBuilderSZ`。
-   - **缺口检测与有界缓存**：按序到达（`seq == next_seq_`）零缓冲直通下游；重复包（`seq < next_seq_` 或已在缓存）直接去重；超前到达先入有界 `std::map` 缓存，仅对未请求过的缺失区间 `[beg, end]` 发 TCP `390094` 请求，防止紧邻后续包重复轰炸重传口；补齐后连续 `drain` 吐出。
+2. **单频道序号重组、A/B 双路组播仲裁与冷路径重传（`channel_sequencer.h`、`spsc_queue.h`、`tcp_retransmit.h`）**
+   - **热核单线程，冷路径隔离**：实时组播（或 DPDK）收包、解码、定序与建簿在热核单线程一路跑完，避免跨核缓存行传递；内核 TCP `390094` 重传抽离到独立冷路径线程 `RetransmitWorker`，通过两条无锁有界队列 `SpscQueue`（2 的幂次容量、`alignas(64)` 分离读写指针与本地缓存下标防伪共享、acquire/release 内存序）与热核交互。
+   - **无丢包零碰队列**：热核维护私有普通计数 `inflight_reqs_`（发请求时 `+1`，消费冷线程回发的 `RetransmitDone` 标记时 `−1`，连接异常也保证 1:1 回发防泄漏）。平时无丢包时 `inflight_reqs_ == 0`，热核既不进内核也不触碰 `resp_q_` 缓存行；一旦发出请求，即使后续被 B 路抢先补平（`has_gap()` 变 `false`），仍靠 `inflight_reqs_ > 0` 把迟到的 TCP 回包彻底排空，避免 `resp_q_` 积压。
+   - **A/B 双路组播仲裁**：两路独立 UDP 组播谁先到用谁，记录各自见过的最大序号 `feed_max_seq_[2]`。出现缺口时不立即发 TCP（避免单路丢包或两路微抖动引发假缺口重传），仅当两路均越过缺失序号（`min(max_A, max_B) >= missing_seq`，确认双路同丢，跳过缓存已有项精确补交集）或超过宽限期 `gap_grace_ns_`（防单路断流卡死）时，才向冷路径提交 `390094` 请求。
    - **尾部丢包靠频道心跳兜底**：最后几条丢了且后面没新消息时，靠 `390095` 里的 `ApplLastSeqNum` 发现缺口触发补发，收到 `EndOfChannel` 且 `next_seq_ > last_known_seq_` 确认整频道收齐。
 
 3. **两套可切换的收包层（`include/net/udp_receiver.h`、`include/net/dpdk_receiver.h`）**
    - 同一个行情处理回调 `poll(on_packet)` 后面挂两套路线、三种实现：
      - **内核 socket 路线（`udp_receiver.h`）**：
-       - `BlockingRecvMsg`：阻塞 `recvmsg`（带 10 ms 超时），每次系统调用收 1 个包，空闲时不占 CPU。
+       - `BlockingRecvMsg`：阻塞 `recvmsg`（带超时），每次系统调用收 1 个包，空闲时不占 CPU。
        - `BusyPollRecvMMsg`：非阻塞 `recvmmsg(..., MSG_DONTWAIT)` + 忙轮询，单次系统调用最多批量收 32 个包，减少系统调用次数。
      - **用户态内核旁路路线（`dpdk_receiver.h`）**：
-       - `DpdkRecvBurst`：通过 `rte_eal_init`、`rte_pktmbuf_pool_create`、`rte_eth_dev_configure`、`rte_eth_rx_queue_setup` 建立 RX 描述符环与定长 `mbuf` 对象池；热循环用 `rte_eth_rx_burst` 一次批量收最多 32 帧，手动剥离 L2 Ethernet(14B) + L3 IPv4 + L4 UDP(8B) 包头并过滤组播 IP/端口，交付纯载荷后立即 `rte_pktmbuf_free` 归还对象池。物理机走 `--pci` + 大页，本机/WSL1 无物理网卡时走 `--vdev=net_pcap0` 虚拟 PMD 跑通全链路。
+       - `DpdkRecvBurst`：通过 `rte_eal_init`、`rte_pktmbuf_pool_create`、`rte_eth_dev_configure`、`rte_eth_rx_queue_setup` 建立 RX 描述符环与定长 `mbuf` 对象池；热循环用 `rte_eth_rx_burst` 一次批量收最多 32 帧，手动剥离 L2 Ethernet(14B) + L3 IPv4 + L4 UDP(8B) 包头并过滤组播 IP/端口，交付纯载荷后立即 `rte_pktmbuf_free` 归还对象池。因为 TCP 重传已隔离到冷路径线程，DPDK 热核全程零系统调用即可对接 `390094` 补包。物理机走 `--pci` + 大页，本机/WSL1 无物理网卡时走 `--vdev=net_pcap0` 虚拟 PMD 跑通全链路。
    - **和实习用厂商 SDK（宏汇 / 国泰）的对照**：SDK 内部替用户藏掉了组播收包、序号缺口、断线补数这些细节，代价是多了行情商一跳且出问题只能看黑盒日志。
 
 4. **端到端验收（`tools/mcast_pub.cpp` / `mcast_sub.cpp` 与 `pcap_gen.cpp` / `dpdk_sub.cpp`）**
-   - 对单股样例保序重编为连续频道序号 `1..M`，在 WSL1 下实测：
-     - **内核 socket 随机丢包 + TCP 390094 重传**：
-       - `000001`（22.88 万条）随机丢 5% UDP 包（丢 719 包），`blocking` 与 `busypoll` 均 100% 补齐，快照 `4740/4740`、最终挂单 `12,863` 笔、整簿摘要与离线 M2 完全一致。
-       - `300750`（34.29 万条，含价格笼子）随机丢 10% UDP 包（丢 2,130 包），`busypoll` 触发 2,002 次 TCP 重传补回 35,104 帧，快照 `4740/4740`、最终挂单 `5,770` 笔、整簿摘要与离线 M2 完全一致。
-     - **DPDK 路线（`net_pcap` 虚拟 PMD，真实 DPDK 25.11 API）**：
-       - `000001`：447 次 `rte_eth_rx_burst` 收完 14,301 个 Eth+IPv4+UDP 帧，快照 `4740/4740`、整簿摘要与 M2 完全一致。
-       - `300750`：670 次 `rte_eth_rx_burst` 收完 21,432 帧，快照 `4740/4740`、整簿摘要与 M2 完全一致。
+   - 对单股样例保序重编为连续频道序号 `1..M`，在 WSL1 下实测全部 `4740/4740` 快照与整簿摘要 100% 一致：
+     - **单路 5% 随机丢包（冷路径 SPSC 重传）**：`000001` 丢 719 包，冷核发 718 次 TCP 请求补回 12,080 帧，最终挂单 `12,863` 笔、摘要一致。
+     - **A/B 双路独立随机丢包（B 路滞后 1 包）**：
+       - `000001`（A 丢 5%、B 丢 5%，双路同丢 48 包）：B 路在未走 TCP 前当场救回 `10,144` 条逐笔，TCP 重传请求从单路 `718` 次降至 **`83` 次（−88.4%）**，补发帧从 `12,080` 降至 `1,328`（其中真需补缺精确为 `768 = 48 × 16` 条）。
+       - `300750`（A 丢 10%、B 丢 10%，双路同丢 209 包）：B 路当场救回 `28,064` 条逐笔，TCP 重传请求从单路 `2,002` 次降至 **`254` 次（−87.3%）**，补发帧从 `35,104` 降至 `4,165`（真需补缺 `3,333` 条）。
+     - **DPDK 热核 + 冷路径 TCP 390094 联调（`net_pcap` 虚拟 PMD，DPDK 25.11）**：
+       - `000001` 5% 随机丢包 `.pcap`（丢 719 包）：DPDK 热核收 13,582 帧并经 SPSC 队列发 683 次请求，冷核 TCP 精确补回 11,504 帧，快照 `4740/4740` 与整簿摘要全一致。
+       - `300750` 0% 丢包 `.pcap`：670 次 `rte_eth_rx_burst` 收完 21,432 帧，0 次 TCP 请求，快照 `4740/4740` 全一致。
 
 ## 6. 离线验证与脚手架
 
@@ -291,7 +293,7 @@ toc: true
 - **`tools/fill_checker.h`（`FillChecker`）**：跟在 `BookBuilderSZ` 旁边只读运行。每笔委托先调 `preview_holding()` 预测撮合成交序列，再和交易所紧跟的逐笔成交逐条比对对手委托号、价格和数量。
 - **`tools/replay.cpp` + `tools/axob_digest.py`**：整日历史数据回放与三层对拍入口，同时提供 `--bench` 测速模式（配合 `tools/bench/` 下的构建、逐字节校验和配对测速脚本）。
 - **`tools/mcast_pub.cpp` + `tools/mcast_sub.cpp` + `tools/pcap_gen.cpp` + `tools/dpdk_sub.cpp` + `tools/m4_bench.cpp`**：M3 组播随机丢包回放、内核 socket 接收端、DPDK `.pcap` 封装与用户态收包验收工具，以及 M4 端到端分段 P50/P99 测量工具。
-- **`tests/`**：`ArrayBook` 和笨实现 `RefBook`（`map` + `list` + 哈希表）跑同一套 typed test 与 8 组 × 2 万步随机全量对拍，覆盖 1/2/63/64/65/129/401 档的位图边界；`tests/mutation_check.sh` 故意改坏 10 处全部抓到；连同解析、Binary 编解码、频道序号重组、建簿、笼子、集合竞价一共 111 个单元测试全部通过。
+- **`tests/`**：`ArrayBook` 和笨实现 `RefBook`（`map` + `list` + 哈希表）跑同一套 typed test 与 8 组 × 2 万步随机全量对拍，覆盖 1/2/63/64/65/129/401 档的位图边界；`tests/mutation_check.sh` 故意改坏 10 处全部抓到；连同解析、Binary 编解码、频道序号重组与 A/B 仲裁、无锁 SPSC 跨线程压测、建簿、笼子、集合竞价一共 117 个单元测试全部通过。
 
 **三层对拍分工**
 
