@@ -336,9 +336,93 @@ toc: true
 
 ### 5.2 深交所 Binary 协议编解码与流式拆帧（`binary_codec_sz.h`）
 
-1. **统一帧格式与 4 种消息**
+<svg viewBox="0 0 820 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="binary_codec_sz.h 数据形态与函数用途全景图。顶部分层边界说明网络层先剥离以太网、IP、UDP、TCP 包头，binary_codec_sz.h 只处理纯深交所应用层字节。左列为编码端：模拟交易所回放端调用 encode_order、encode_exec、encode_heartbeat，实盘接收端冷线程调用 encode_resend 发出 56 字节请求。中列为线上统一大端字节帧格式，以及 UDP 一包多帧入口 decode_datagram 与 TCP 流式入口 decode_one_frame。右列为 decode_one_frame 配合 detail::parse_*_body 完成长度预检、校验和与静态回调分派，输出 OrderMsgSZ、ExecMsgSZ、SkippedTickSZ、ResendMsgSZ 与 HeartbeatMsgSZ，以及错误出口。底部说明单测使用的严格单体包装 decode_order_body 与 decode_exec_body。" style="display:block;width:820px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<defs>
+<marker id="codecm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+<path class="obs-ah" d="M0 0 L10 5 L0 10 z"/>
+</marker>
+</defs>
+<rect class="obs-bg" x="1" y="1" width="818" height="468" rx="10"/>
+<rect class="obs-o" x="18" y="14" width="784" height="36" rx="6"/>
+<text class="obs-t" x="410" y="29" text-anchor="middle">分层边界：内核 / udp_receiver / dpdk_receiver 先剥离 L2 / IP / UDP / TCP 包头</text>
+<text class="obs-d" x="410" y="44" text-anchor="middle">→ binary_codec_sz.h 只处理纯深交所 Binary 应用层字节（不涉及 UDP / TCP 协议）</text>
+<text class="obs-hd" x="18" y="73">编码：结构体 → 帧</text>
+<text class="obs-hd" x="256" y="73">线上：大端字节流</text>
+<text class="obs-hd" x="522" y="73">解码：字节流 → 结构体</text>
+<rect class="obs-c" x="18" y="82" width="210" height="176" rx="8"/>
+<text class="obs-hd" x="30" y="102">模拟交易所 / 回放端</text>
+<text class="obs-d" x="30" y="119">mcast_pub, pcap_gen,</text>
+<text class="obs-d" x="30" y="134">TcpRetransmitServer</text>
+<text class="obs-t" x="30" y="156">OrderMsgSZ, ExecMsgSZ,</text>
+<text class="obs-t" x="30" y="172">HeartbeatMsgSZ</text>
+<path class="obs-l" d="M42 179 V199" fill="none" marker-end="url(#codecm)"/>
+<text class="obs-t" x="30" y="213">encode_order()</text>
+<text class="obs-t" x="30" y="229">encode_exec()</text>
+<text class="obs-t" x="30" y="245">encode_heartbeat()</text>
+<rect class="obs-s" x="18" y="274" width="210" height="120" rx="8"/>
+<text class="obs-hd" x="30" y="294">实盘接收端冷线程</text>
+<text class="obs-d" x="30" y="311">TcpRetransmitClient</text>
+<text class="obs-t" x="30" y="331">ResendMsgSZ（status=0 请求）</text>
+<path class="obs-l" d="M42 337 V354" fill="none" marker-end="url(#codecm)"/>
+<text class="obs-t" x="30" y="367">encode_resend()</text>
+<text class="obs-d" x="30" y="384">→ 56B TCP 重传请求</text>
+<rect class="obs-o" x="256" y="82" width="238" height="154" rx="8"/>
+<text class="obs-hd" x="268" y="102">统一帧格式</text>
+<rect class="obs-s" x="268" y="112" width="86" height="40"/>
+<rect class="obs-m" x="354" y="112" width="68" height="40"/>
+<rect class="obs-c" x="422" y="112" width="60" height="40"/>
+<text class="obs-t" x="311" y="129" text-anchor="middle">Header 8B</text>
+<text class="obs-d" x="311" y="144" text-anchor="middle">MsgType+Len</text>
+<text class="obs-t" x="388" y="129" text-anchor="middle">Body</text>
+<text class="obs-d" x="388" y="144" text-anchor="middle">12..66B</text>
+<text class="obs-t" x="452" y="129" text-anchor="middle">Tail 4B</text>
+<text class="obs-d" x="452" y="144" text-anchor="middle">校验和</text>
+<text class="obs-d" x="268" y="171">逐字节移位 read_be* / write_be*</text>
+<text class="obs-d" x="268" y="186">（无 reinterpret_cast UB）</text>
+<text class="obs-t" x="268" y="207">300192: 63B | 300191: 78B</text>
+<text class="obs-t" x="268" y="224">390094: 56B | 390095: 24B</text>
+<rect class="obs-c" x="256" y="262" width="238" height="132" rx="8"/>
+<text class="obs-hd" x="268" y="282">两个解码入口</text>
+<text class="obs-t" x="268" y="301">UDP 报文（≤16 帧拼包）</text>
+<text class="obs-t" x="268" y="317">→ decode_datagram()</text>
+<text class="obs-d" x="268" y="332">循环调用 decode_one_frame()</text>
+<path class="obs-l" d="M268 342 H482" fill="none" stroke-dasharray="3 3"/>
+<text class="obs-t" x="268" y="361">TCP 字节流（可能半包 / 粘包）</text>
+<text class="obs-t" x="268" y="378">→ 直接调 decode_one_frame()</text>
+<rect class="obs-m" x="522" y="82" width="280" height="246" rx="8"/>
+<text class="obs-hd" x="534" y="102">decode_one_frame()</text>
+<text class="obs-d" x="534" y="118">+ detail::parse_*_body()</text>
+<text class="obs-d" x="534" y="136">1. 包头与定长预检 → 2. 校验和</text>
+<text class="obs-d" x="534" y="151">→ 3. 解析并静态回调分派</text>
+<rect class="obs-c" x="532" y="160" width="260" height="37" rx="5"/>
+<text class="obs-t" x="542" y="175">300192 Ok → h.on_order(OrderMsgSZ)</text>
+<text class="obs-t" x="542" y="190">300191 Ok → h.on_exec(ExecMsgSZ)</text>
+<rect class="obs-c" x="532" y="201" width="260" height="37" rx="5"/>
+<text class="obs-d" x="542" y="216">300192 / 300191 跳过占位（4 类原因）</text>
+<text class="obs-t" x="542" y="231">→ h.on_skipped(SkippedTickSZ)</text>
+<rect class="obs-c" x="532" y="242" width="260" height="37" rx="5"/>
+<text class="obs-d" x="542" y="257">390094 → decode_resend_body()</text>
+<text class="obs-t" x="542" y="272">→ h.on_resend(ResendMsgSZ, st=1/2/4)</text>
+<rect class="obs-c" x="532" y="283" width="260" height="37" rx="5"/>
+<text class="obs-d" x="542" y="298">390095 → decode_heartbeat_body()</text>
+<text class="obs-t" x="542" y="313">→ h.on_heartbeat(HeartbeatMsgSZ)</text>
+<rect class="obs-c" x="522" y="348" width="280" height="46" rx="8"/>
+<text class="obs-t" x="534" y="367">错误出口：NeedMore | BadChecksum</text>
+<text class="obs-t" x="534" y="384">| BadBody（仅帧头长度损坏）</text>
+<path class="obs-l" d="M228 165 H254" fill="none" marker-end="url(#codecm)"/>
+<path class="obs-l" d="M228 334 H242 V205 H254" fill="none" marker-end="url(#codecm)"/>
+<path class="obs-l" d="M375 236 V260" fill="none" marker-end="url(#codecm)"/>
+<path class="obs-l" d="M494 328 H508 V114 H520" fill="none" marker-end="url(#codecm)"/>
+<path class="obs-l" d="M662 328 V346" fill="none" marker-end="url(#codecm)"/>
+<rect class="obs-c" x="18" y="406" width="784" height="48" rx="8" stroke-dasharray="5 4"/>
+<text class="obs-t" x="410" y="426" text-anchor="middle">严格单体包装（供单测）：decode_order_body() / decode_exec_body() 内部调 detail::parse_*_body()</text>
+<text class="obs-d" x="410" y="443" text-anchor="middle">返回 std::optional：仅 Ok 返回结构体；Skipped / Invalid 一律返回 nullopt</text>
+</svg>
+
+1. **统一帧格式与 4 种消息（不涉及 UDP / TCP 协议头）**
+   - 网络层包头已由内核或 `dpdk_receiver.h` 提前剥离，本文件只在“纯大端字节流”和“内存 C++ 结构体”之间转换。
    - 每帧固定为 `Header(8B: MsgType 4B + BodyLength 4B) + Body + Tail(4B: Checksum)`，其中 `Checksum` 为包头到包体所有字节无符号累加 `% 256`。
-   - 支持 `300192` 逐笔委托（Body 51B / 整帧 63B）、`300191` 逐笔成交或撤单（Body 66B / 整帧 78B）、`390094` 重传请求/响应（Body 44B / 整帧 56B）、`390095` 频道心跳（Body 12B / 整帧 24B）。
+   - 支持 `300192` 逐笔委托（Body 51B / 整帧 63B）、`300191` 逐笔成交或撤单（Body 66B / 整帧 78B）、`390094` 重传请求/响应（Body 44B / 整帧 56B，**双向共用**，`resend_status = 0` 为接收端发给网关的请求，`1/2/4` 为网关发回的结束响应）、`390095` 频道心跳（Body 12B / 整帧 24B）。
    - 回放端按一包最多 16 帧（≤ 1,400B，低于以太网 1,500B MTU 避免 IP 分片）打包发送。
 2. **逐字节大端移位读写**
    - 协议整数字段是大端且不按 8 字节对齐（委托帧长 63B 为奇数，`seq` 在偏移 10、`price` 在偏移 33）。全部用 `detail::read_be16/32/64` 与 `write_be*` 按字节移位读写，避开对象生存期、严格别名与未对齐访问 UB，且 `-O2` 下直接折叠成 `mov + bswap`（原理详见 [#13 第 1.4 节](/zh/posts/type-punning-calls-compiler-hints/#wire-struct)）。
