@@ -96,7 +96,7 @@ toc: true
 | `include/feed/` | 实盘核心（序号重组与仲裁） | `channel_sequencer.h` | 单频道序号检查、A/B 双路组播仲裁（双路越过或宽限超时才补发）、有界乱序缓存、心跳尾包检测 |
 | `include/net/` | 实盘核心（Linux 收包与重传） | `udp_receiver.h`、`dpdk_receiver.h`、`spsc_queue.h`、`tcp_retransmit.h` | 两套收包层（内核 `recvmsg` / `recvmmsg` + 用户态 DPDK `rte_eth_rx_burst`）、无锁 SPSC 队列、冷路径 TCP 390094 重传线程 |
 | `tools/` | 离线脚手架与回放 | `axsbe_text.h`、`fill_checker.h`、`replay.cpp`、`mcast_pub.cpp`、`mcast_sub.cpp`、`pcap_gen.cpp`、`dpdk_sub.cpp`、`m4_bench.cpp`、`axob_digest.py`、`bench/` | 样例文本解析、三层对拍、单/双路组播丢包回放、DPDK `.pcap` 验收、M4 分段测量、配对测速脚本 |
-| `tests/` | 测试 | `book/`、`szse/`、`feed/`、`net/`、`tools/`、`mutation_check.sh` | 127 个单元测试、参照版 `RefBook` 随机对拍、10 处变异测试 |
+| `tests/` | 测试 | `book/`、`szse/`、`feed/`、`net/`、`tools/`、`mutation_check.sh` | 130 个单元测试、参照版 `RefBook` 随机对拍、10 处变异测试 |
 
 ## 2. 底层订单簿：`ArrayBook` 与 `OrderStore`
 
@@ -366,7 +366,7 @@ toc: true
 3. **A/B 双路仲裁走查（带数字例子，当前期望 `next_seq_ = 100`）**
    - **场景 A（单路丢包，零 TCP）**：A 路丢了 100、先收到 101（`max_A = 101, max_B = 99`），状态机把 101 暂存入 `buffer_`，在 `gap_windows_` 记下 `{end_seq = 100, since_ns = t0}`，**不发 TCP**；200 µs 后 B 路送来 100，立刻交付 100 并 `drain` 出 101，记 `arbiter_saves++`，全程 0 次 TCP 请求。
    - **场景 B（双路同丢，立刻补发）**：A 路收到 101 后，B 路也跳过了 100 直接送来 101（`max_A = 101, max_B = 101`）。此时 `min(max_A, max_B) = 101 >= 100`，立刻确认双路同丢，跳过 `buffer_` 已有项只向 TCP 请求精确缺失区间 `[100, 100]`，不用傻等宽限期。
-   - **场景 C（单路断流 + 前后相接缺口）**：A 路持续推进而 B 路断流时，每段新缺口在 `gap_windows_` 里独立计时；`poll_gap_timeout` 只对已满 `gap_grace_ns_`（默认 5 ms）的前缀缺口发补发，绝不提前打断后面刚出现的新缺口；`retry_pending_gap` 在双路模式下也只重试 `<= requested_upto_` 的区间，不抢跑宽限期。
+   - **场景 C（单路断流 + 前后相接缺口）**：A 路持续推进而 B 路断流时，每段新缺口在 `gap_windows_` 里独立计时；`poll_gap_timeout` 只对已满 `gap_grace_ns_`（类默认 500 µs，`mcast_sub` 默认 5 ms）的前缀缺口发补发，绝不提前打断后面刚出现的新缺口；`retry_pending_gap` 在双路模式下也只重试 `<= requested_upto_` 的区间，不抢跑宽限期。
 
 ### 5.4 冷热线程分离与无锁队列（`spsc_queue.h` / `tcp_retransmit.h`）
 
@@ -377,9 +377,9 @@ toc: true
    - **热核侧（`submit` / `has_inflight` / `drain`）**：发现真缺口时 `submit` 往 `req_q_` 写 24B 请求并把热核私有普通变量 `inflight_reqs_++`（零系统调用）；99.99% 无丢包时段 `inflight_reqs_ == 0`，主循环连 `resp_q_` 的缓存行都不碰；一旦有在途请求，即使后来 B 路先补平了缺口（`has_gap()` 变 `false`），仍靠 `inflight_reqs_ > 0` 把迟到的 TCP 帧全部排空，直到消费到 `RetransmitDone` 才 `inflight_reqs_--`。
    - **冷核侧（`run_cold_loop`）**：
      - 启动时若指定 `exclude_cpu`（如 `dpdk_sub` 在 `rte_eal_init` 前传入 `exclude_cpu = 0`），主动清掉热核亲和位，防止真机 Linux 下和 DPDK 抢核；
-     - 底层 `TcpRetransmitClient` 全程非阻塞收发（写缓冲用 `NonBlockTxBuffer` 遇 `EAGAIN` 暂存，无 `usleep`）；
+     - 底层 `TcpRetransmitClient` 全程非阻塞收发（写缓冲用 `NonBlockTxBuffer` 遇 `EAGAIN` 暂存，无 `usleep`），支持有界超时的断线退避自动重连；
      - 收到补发帧经 `decode_one_frame` 推入 `resp_q_`（`resp_q_` 满时先暂存冷线程本地 `pending_out`，永不阻塞热核）；
-     - 无论正常收到 `390094` 响应还是发送失败/对端断连，都严格按 **1:1** 回发 `RetransmitDone`，保证热核 `inflight_reqs_` 绝不泄漏；无在途请求时冷核 `sleep_for(200 µs)`，有在途请求时用 `::poll` 等 socket 就绪。
+     - 无论正常收到 `390094` 响应、发送失败/对端断连、TCP 字节流出现坏校验和主动断开，还是在途请求超过响应超时上限（默认 2,000 ms），都按 **1:1** 补齐 `RetransmitDone`（异常置 `status = 255` 并计数 `failed_responses`），防止 `inflight_reqs_` 泄漏；无在途请求时冷核 `sleep_for(200 µs)`，有在途请求时用 `::poll` 等 socket 就绪。
 
 ### 5.5 主循环串联与端到端验收（`mcast_sub.cpp` / `dpdk_sub.cpp`）
 
@@ -409,7 +409,7 @@ toc: true
 - **`tools/fill_checker.h`（`FillChecker`）**：跟在 `BookBuilderSZ` 旁边只读运行。每笔委托先调 `preview_holding()` 预测撮合成交序列，再和交易所紧跟的逐笔成交逐条比对对手委托号、价格和数量。
 - **`tools/replay.cpp` + `tools/axob_digest.py`**：整日历史数据回放与三层对拍入口，同时提供 `--bench` 测速模式（配合 `tools/bench/` 下的构建、逐字节校验和配对测速脚本）。
 - **`tools/mcast_pub.cpp` + `tools/mcast_sub.cpp` + `tools/pcap_gen.cpp` + `tools/dpdk_sub.cpp` + `tools/m4_bench.cpp`**：M3 组播随机丢包回放、内核 socket 接收端、DPDK `.pcap` 封装与用户态收包验收工具，以及 M4 端到端分段 P50/P99 测量工具。
-- **`tests/`**：`ArrayBook` 和笨实现 `RefBook`（`map` + `list` + 哈希表）跑同一套 typed test 与 8 组 × 2 万步随机全量对拍，覆盖 1/2/63/64/65/129/401 档的位图边界；`tests/mutation_check.sh` 故意改坏 10 处全部抓到；连同解析、Binary 编解码（含 2 万次随机变异、坏长度、非股票次分精度）、频道序号重组与 A/B 仲裁（含跨频道过滤、独立缺口宽限、溢出防风暴）、无锁 SPSC 跨线程压测、建簿、笼子、集合竞价一共 127 个单元测试全部通过，且在 WSL1 下通过 ASan+UBSan 与 TSan 检查。
+- **`tests/`**：`ArrayBook` 和笨实现 `RefBook`（`map` + `list` + 哈希表）跑同一套 typed test 与 8 组 × 2 万步随机全量对拍，覆盖 1/2/63/64/65/129/401 档的位图边界；`tests/mutation_check.sh` 故意改坏 10 处全部抓到；连同解析、Binary 编解码（含 2 万次随机变异、坏长度、次分价格/小数股数/未知枚举跳过不卡频道）、频道序号重组与 A/B 仲裁（含跨频道过滤、独立缺口宽限、溢出防风暴与统计校准）、无锁 SPSC 跨线程压测、建簿、笼子、集合竞价一共 130 个单元测试全部通过，且在 WSL1 下通过 ASan+UBSan、TSan 与重传断线重连/静默超时回归验证。
 
 **三层对拍分工**
 
@@ -476,11 +476,11 @@ toc: true
    - **TCP 390094 重传必须拆到冷核（`RetransmitWorker`）**：
      - 避免一包 16 帧解码中途同步 `::send()` 陷入内核、冲脏热核 L1 缓存，也彻底消除了写缓冲满时阻塞的风险（收发统一用非阻塞 `NonBlockTxBuffer`，无 `usleep`）；
      - 避免无丢包时每轮白做一次 `::recv()` 空系统调用；
-     - 让 DPDK 用户态热核在全程零系统调用的前提下无缝挂上内核 TCP 补包（实盘高频 DPDK 行情的标准形态）。
+     - 让 DPDK 用户态热核在正常收包建簿热路径零系统调用的前提下无缝挂上内核 TCP 补包（仅在等待重传缺口的空轮询分支调用 `yield()` 礼让，避免无谓空烧）。
 2. **用热核私有 `inflight_reqs_` 守门，不用 `seq.has_gap()` 也不盲查 `resp_q_`**
    - **平时零碰队列**：热核维护私有普通计数 `inflight_reqs_`，99.99% 无丢包时段为 0，`drain()` 首行分支直接返回（分支预测几乎 100% 命中），连 `resp_q_` 的缓存行都不拉进热核 L1D。
    - **为什么不能用 `seq.has_gap()` 代替**：热核发出 TCP 请求后、回包到达前，若 B 路或晚到 UDP 抢先补平了缺口，`has_gap()` 会立刻变成 `false`，但冷线程随后仍会把迟到的 TCP 补发帧塞进 `resp_q_`；只看 `has_gap()` 会导致迟到帧永久积压堵死队列。
-   - **严格 1:1 配对防泄漏**：每条进入 `req_q_` 的请求，冷线程无论收到 `390094` 响应（`status=1/2/4`）还是遇到发送失败/对端断连，都保证回发恰好一条 `RetransmitDone` 标记，确保 `inflight_reqs_` 绝不会泄漏卡死在 `> 0`。
+   - **严格 1:1 配对 + 响应超时与自动重连**：每条进入 `req_q_` 的请求，冷线程均记录发送时间戳；无论正常收到 `390094` 响应（`status=1/2/4`）、发送失败/对端断连、TCP 流出现坏校验和主动断开，还是静默服务端超过响应超时阈值（默认 2,000 ms），都保证补齐恰好一条 `RetransmitDone`（异常 `status=255` 同时暴露 `failed_responses` / `reconnects` / `timeouts` 供上层感知），并按退避周期自动重连，彻底避免 `inflight_reqs_` 泄漏。
    - **背压永不阻塞热核**：`req_q_` 满时热核直接跳过本次计数，由后续重试兜底；单次补发帧数超出 `resp_q_` 容量时，冷线程把未推完的帧暂存进本地 `std::deque`，等热核消费后继续刷出。
 3. **无锁 `SpscQueue` 的三处低延迟细节（`include/net/spsc_queue.h`）**
    - **缓存行隔离 + 本地缓存下标**：`head_` 与 `cached_tail_` 共占一条 64B 缓存行，`tail_` 与 `cached_head_` 共占另一条 64B 缓存行，消除伪共享；仅在本地缓存判定队满/队空时才 `acquire` 读取对端原子下标，大幅降低跨核一致性流量。
@@ -490,13 +490,13 @@ toc: true
    - **避免假缺口重传**：A/B 两路天然存在微秒级交错抖动，单路丢包时另一路马上送达；若一看到 `seq > next_seq_` 就发 TCP，会造成大量无效重传。
    - **快条件（双路同丢立刻补）**：每路独立记录见过的最大序号 `feed_max_seq_[2]`（哪怕收到的是重复包也先推进该路进度）。一旦 `min(max_A, max_B) >= missing_seq`，说明两路都已错过该序号，无需傻等超时，立刻触发 TCP。
    - **慢条件（分缺口独立宽限超时 + 溢出防风暴）**：仅一路越过缺口时把每段新缺口记入按序号单调递增的 `gap_windows_` 队列，各段缺口独立计时互不提前打断；`retry_pending_gap` 在双路模式下仅重试已请求区间（`<= requested_upto_`），杜绝抢跑宽限期；乱序缓存满后不再对溢出消息逐条发请求，待队头补齐缓存排空后再一次性批量补齐溢出段。
-   - **频道过滤与非股票精度跳过**：所有入口统一核对 `channel == channel_`，过滤跨频道串帧；同频道混发合法但价格精度低于 1 分的非股票帧（如 0.001 元基金/债券）通过 `on_skip` 占序号不进订单簿，避免卡死频道序号。
+   - **频道过滤与异常/非股票记录跳过**：`on_order`、`on_exec`、`on_skip` 及带 `channel` 参数的 `on_heartbeat` 重载均核对 `channel == channel_`（另有两枚省略 `channel` 的心跳重载仅用于单频道单测），过滤跨频道串帧；同频道内校验和合法但无法或不应用于股票订单簿的帧（如 0.001 元基金/债券、小数股数、未知枚举或字段超界）统一通过 `on_skip` 占序号不进订单簿并按 `SkipReason` 分类计数告警，避免单条记录卡死整个频道。
    - **精确补交集**：`request_missing_in_buffer` 扫描 `buffer_` 跳过已收到的超前序号，哪怕 A、B 两路交错丢包，也只向 TCP 请求双路都缺失的连续子区间，绝不重复要缓存里已有的帧。
 5. **Binary 编解码：零 `reinterpret_cast`、模板回调零虚调用、控 MTU 一包多帧（`binary_codec_sz.h`）**
-   - 深交所 Binary 字段大端且不按 8 字节对齐，用字节移位 + `std::memcpy` 避开未对齐访问 UB（`-O2` 下自动编成 `bswap`）。
-   - `decode_one_frame` 用模板 `Handler` 替代虚基类，零虚表跳转；同一拆帧函数同时覆盖 UDP 一包多帧（≤ 1,400B 避开 1500B 以太网分片）和 TCP 粘包/半包流式解码（字节不足返回 `NeedMore`），并预检 `kMaxBodyLen`（64 KiB）与已知消息定长、拦截非正数量/限价/成交价，遇到失步帧头主动关闭 TCP 流防止永久卡死。
+   - 深交所 Binary 字段大端且不按 8 字节对齐，用逐字节大端移位读写避开对象生存期、严格别名与未对齐访问 UB（`-O2` 下自动编成 `bswap`）。
+   - `decode_one_frame` 用模板 `Handler` 替代虚基类，零虚表跳转；同一拆帧函数同时覆盖 UDP 一包多帧（≤ 1,400B 避开 1500B 以太网分片）和 TCP 粘包/半包流式解码（字节不足返回 `NeedMore`），并预检 `kMaxBodyLen`（64 KiB）与已知消息定长；帧头损坏或 TCP 流出现坏校验和时主动关闭连接并触发重连，防止永久卡死。
 6. **内核 socket 与 DPDK 共用同一 `poll(on_packet)` 接口（`udp_receiver.h` / `dpdk_receiver.h`）**
-   - `BlockingRecvMsg`、`BusyPollRecvMMsg`、`DpdkRecvBurst` 统一暴露 `poll(on_packet)` 模板入口，下游解码、定序、建簿代码一行不改；双路阻塞模式通过 `poll_dual_blocking` 用 `::poll` 多路复用两路 socket 并交替非阻塞排空，避免一路断流时卡死在死 socket 上拖垮另一路。
+   - `BlockingRecvMsg`、`BusyPollRecvMMsg`、`DpdkRecvBurst` 统一暴露 `poll(on_packet)` 模板入口，下游解码、定序、建簿代码一行不改；UDP 组播 socket 设置 `IP_MULTICAST_ALL = 0`，防止真 Linux 下 A/B 两路共用端口时内核把两组报文串投到同一 socket；双路阻塞模式通过 `poll_dual_blocking` 用 `::poll` 多路复用两路 socket 并交替非阻塞排空，避免一路断流时卡死在死 socket 上拖垮另一路。
    - **阻塞 vs 忙轮询**：忙轮询牺牲一个物理核换取更低收包 P50/P99，同时保持 CPU 处于热态和高频，M4 实测连带让下游解码和改簿也快约 300 ns；`recvmmsg` 一次系统调用最多批收 32 包，摊薄系统调用切换成本。
    - **DPDK 零拷贝、池化与冷热核隔离**：预分配 `mbuf_count = 8191`（2¹³ − 1 对环形池最优）加 256 大小的单核缓存，零运行时 `malloc`；手剥 L2 Ethernet(14B) + L3 IPv4 + L4 UDP(8B) 包头后直接用 `std::span` 零拷贝交付载荷，消费完立刻 `rte_pktmbuf_free` 归还池中；`dpdk_sub` 在调用 `rte_eal_init(--lcores=0)` 之前创建 `RetransmitWorker` 并显式从冷线程亲和掩码排除核心 0，防止真机 Linux 下冷线程继承 DPDK 热核掩码。
 
