@@ -7,7 +7,7 @@ weight: -2
 toc: true
 ---
 
-这一页是简历原文，只留**专业技能、实习经历、项目 1、项目 2** 四块，**每一句都能点**：
+这一页是简历原文，留有**专业技能、实习经历、项目 1、项目 2**，以及待收尾定稿的**项目 3（草案）**，**每一句都能点**：
 
 - **技能行**：每个词点进去是讲它的博客；行末的“问答”是这一行最可能被问的题（[技能行](/zh/interview/cv-skills-review/)）。
 - **实习、项目**：每一句点进去是这一句的讲法；行末的“代码”是能跑的完整代码，没有“代码”的那几句是做法和数字，点进去看怎么讲。
@@ -223,7 +223,37 @@ toc: true
 
 → 代码：[Pimpl](/zh/interview/cv-projects/#quality-pimpl)、[测试](/zh/interview/cv-projects/#quality-test)
 
-## 5. CV 上没写、讨论过的知识点 {#extra}
+## 5. 项目 3：深交所逐笔订单簿与行情接入（草案） {#project3}
+
+专页：[代码结构](/zh/projects/orderbook-structure/)、[工程复盘](/zh/projects/orderbook-retrospective/)（M4 优化收尾后定稿进正式简历）。
+
+基于 C++20 实现的深交所 Level-2 逐笔行情接入与订单簿重建系统，覆盖[行情接收、协议解析、双路容错、逐笔建簿与本地撮合](/zh/projects/orderbook-structure/#1-整体架构)。
+
+### 5.1 订单簿数据结构与内存布局 {#p3-book}
+
+[以涨跌停价为基址的平坦数组价位簿](/zh/projects/orderbook-structure/#2-底层订单簿arraybook-与-orderstore) + [64-bit 位图（`ctz`/`clz` `O(1)` 定位最优价）](/zh/projects/orderbook-structure/#2-底层订单簿arraybook-与-orderstore) + [同价位槽位双向链表与频道级平坦对象池（`OrderStore`）](/zh/projects/orderbook-structure/#2-底层订单簿arraybook-与-orderstore)，热路径零动态分配。
+
+→ 设计取舍：[订单簿与逐笔重建层 7.1](/zh/projects/orderbook-structure/#71-订单簿与逐笔重建层)、[复盘第 1 节](/zh/projects/orderbook-retrospective/#1-m1-订单簿2026-12-14)
+
+### 5.2 逐笔重建、撮合与三层对拍 {#p3-rebuild}
+
+[实现深交所 Level-2 逐笔委托/成交重建，支持“暂存等成交”与“本地模拟撮合”双模式切换](/zh/projects/orderbook-structure/#replay)，覆盖[五种市价单与本方最优](/zh/projects/orderbook-structure/#42-五种市价单与本方最优)、[集合竞价](/zh/projects/orderbook-structure/#43-集合竞价)与[创业板 2% 价格笼子](/zh/projects/orderbook-structure/#41-创业板价格笼子pricecagesz)；经[逐笔成交、参照模型、交易所十档快照三层对拍](/zh/projects/orderbook-retrospective/#29-三层对拍)及[单元测试、模糊测试与 ASan/UBSan/TSan 验证](/zh/projects/orderbook-structure/#6-离线验证与脚手架)。
+
+→ 坑与边界：[复盘第 2 节](/zh/projects/orderbook-retrospective/#2-m2-重建2026-12-16)、[与上交所差异](/zh/projects/orderbook-structure/#44-与上交所的差异暂未实现)
+
+### 5.3 行情接入、协议解析与容错架构 {#p3-feed}
+
+[按深交所 Binary 规范实现逐笔委托/成交、重传与心跳的流式解析](/zh/projects/orderbook-structure/#5-行情接入轻版与收包层m3)，[以逐字节大端移位替代结构体指针强转](/zh/posts/type-punning-calls-compiler-hints/#wire-struct)，[规避对象生存期、严格别名与未对齐访问 UB](/zh/posts/type-punning-calls-compiler-hints/#punning-need)；抽象 [`recvmsg` 阻塞、`recvmmsg` 忙轮询与 DPDK PMD 三种收包后端](/zh/projects/orderbook-structure/#5-行情接入轻版与收包层m3)；实现[单频道序号重组与 A/B 双路组播仲裁（双路越过缺口或独立宽限期超时才触发补发）](/zh/projects/orderbook-structure/#72-行情接入ab-仲裁与冷热分离)，通过 [SPSC 无锁队列将 TCP 补发隔离到冷线程，热核靠本地在途计数做到无缺口时零队列访问](/zh/projects/orderbook-structure/#72-行情接入ab-仲裁与冷热分离)。
+
+→ 复盘与补强：[M3 补强 4.3](/zh/projects/orderbook-retrospective/#43-m3-补强ab-双路组播仲裁与冷热线程分离2026-12-22)、[7 处边界缺陷审查 4.4](/zh/projects/orderbook-retrospective/#44-m3-独立审查暴露的-7-处边界缺陷与更正2026-12-22)
+
+### 5.4 热点剖析、访存优化与分段测量（M4 待定稿） {#p3-opt}
+
+〔待 M4 优化收尾后填入实测〕在真实逐笔回放上定位瓶颈，挑 2–3 条能讲清底层原理的访存/布局改动写百分比收益；附[收包 → 解码 → 重组 → 改订单簿的分段 P50/P99 对比](/zh/projects/orderbook-retrospective/#42-m4端到端分段延迟toolsm4_benchcpp)（注明环境与计时边界）。
+
+→ 已有记录：[优化实测 3.7](/zh/projects/orderbook-retrospective/#opt-results)
+
+## 6. CV 上没写、讨论过的知识点 {#extra}
 
 简历上没有、准备时聊到的知识点，从 11-20 起记在这里，一条一句话加链接。
 
