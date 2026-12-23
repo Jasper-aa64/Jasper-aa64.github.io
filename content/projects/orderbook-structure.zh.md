@@ -346,7 +346,7 @@ toc: true
    - **① 包头够长检查**：不足 8B 返回 `NeedMore`。
    - **② 包头长度预检**：`body_len > kMaxBodyLen`（64 KiB）或已知 `MsgType` 的 `body_len` 与定长不符，立刻返回 `BadBody` 且 `consumed = 0`（TCP 客户端见 `consumed == 0` 主动断连，防止坏包头把字节流永久卡死在 `NeedMore`）。
    - **③ 整帧够长与 Checksum 校验**：不足整帧返回 `NeedMore`；校验和不匹配推进 `consumed = frame_len` 并返回 `BadChecksum`。
-   - **④ 字段合法性与非股票精度分流**：校验市场来源 `"102"`、`raw_qty > 0`、`time >= 0`、限价/成交价 `> 0` 与方向枚举；若同频道混入合法但价格细于 1 分的非股票帧（如 0.001 元基金/债券），返回 `BodyDecodeResult::SubCent`，填充 `SkippedTickSZ` 通知上层 `on_skipped` 只推进序号、不进股票订单簿。
+   - **④ 字段合法性与跳过分流**：校验市场来源 `"102"`、`raw_qty > 0`、`time >= 0`、限价/成交价 `> 0` 与方向枚举；任何校验和合法但无法或不应用于股票订单簿的帧（次分价格、小数股数、未知枚举或字段超界）均返回 `BodyDecodeResult::Skipped`，填充带 `SkipReason` 的 `SkippedTickSZ` 通知上层 `on_skipped` 只推进序号、不进股票订单簿且不中断整包后续帧。
    - **⑤ 模板静态回调分发**：直接调 `h.on_order` / `h.on_exec` / `h.on_resend` / `h.on_heartbeat`，零虚函数、不打包 `std::variant`，允许编译器内联；未知但校验合法的 `MsgType` 直接跳过返回 `Ok`。
    - **`decode_datagram`**：在单个 UDP 负载里循环调 `decode_one_frame`，中途遇错立刻停止并返回已解帧数。
 
@@ -377,9 +377,9 @@ toc: true
    - **热核侧（`submit` / `has_inflight` / `drain`）**：发现真缺口时 `submit` 往 `req_q_` 写 24B 请求并把热核私有普通变量 `inflight_reqs_++`（零系统调用）；99.99% 无丢包时段 `inflight_reqs_ == 0`，主循环连 `resp_q_` 的缓存行都不碰；一旦有在途请求，即使后来 B 路先补平了缺口（`has_gap()` 变 `false`），仍靠 `inflight_reqs_ > 0` 把迟到的 TCP 帧全部排空，直到消费到 `RetransmitDone` 才 `inflight_reqs_--`。
    - **冷核侧（`run_cold_loop`）**：
      - 启动时若指定 `exclude_cpu`（如 `dpdk_sub` 在 `rte_eal_init` 前传入 `exclude_cpu = 0`），主动清掉热核亲和位，防止真机 Linux 下和 DPDK 抢核；
-     - 底层 `TcpRetransmitClient` 全程非阻塞收发（写缓冲用 `NonBlockTxBuffer` 遇 `EAGAIN` 暂存，无 `usleep`），支持有界超时的断线退避自动重连；
+     - 底层 `TcpRetransmitClient` 全程非阻塞收发（写缓冲用 `NonBlockTxBuffer` 遇 `EAGAIN` 暂存，无 `usleep`），支持空闲断线主动探测与有界超时的退避自动重连；对端发完完整响应后顺手关闭连接时，先解码完已读入 `rx_buf_` 的合法帧再清理连接；
      - 收到补发帧经 `decode_one_frame` 推入 `resp_q_`（`resp_q_` 满时先暂存冷线程本地 `pending_out`，永不阻塞热核）；
-     - 无论正常收到 `390094` 响应、发送失败/对端断连、TCP 字节流出现坏校验和主动断开，还是在途请求超过响应超时上限（默认 2,000 ms），都按 **1:1** 补齐 `RetransmitDone`（异常置 `status = 255` 并计数 `failed_responses`），防止 `inflight_reqs_` 泄漏；无在途请求时冷核 `sleep_for(200 µs)`，有在途请求时用 `::poll` 等 socket 就绪。
+     - 无论正常收到 `390094` 响应、发送失败/对端断连、TCP 字节流出现坏校验和主动断开，还是在途请求无进展超时（默认 2,000 ms，收到合法帧即刷新计时），都按 **1:1** 补齐 `RetransmitDone`（异常置 `status = 255` 并计数 `failed_responses`），防止 `inflight_reqs_` 泄漏；无在途请求时冷核 `sleep_for(200 µs)` 并探测空闲断线，有在途请求时用 `::poll` 等 socket 就绪。
 
 ### 5.5 主循环串联与端到端验收（`mcast_sub.cpp` / `dpdk_sub.cpp`）
 
@@ -480,7 +480,7 @@ toc: true
 2. **用热核私有 `inflight_reqs_` 守门，不用 `seq.has_gap()` 也不盲查 `resp_q_`**
    - **平时零碰队列**：热核维护私有普通计数 `inflight_reqs_`，99.99% 无丢包时段为 0，`drain()` 首行分支直接返回（分支预测几乎 100% 命中），连 `resp_q_` 的缓存行都不拉进热核 L1D。
    - **为什么不能用 `seq.has_gap()` 代替**：热核发出 TCP 请求后、回包到达前，若 B 路或晚到 UDP 抢先补平了缺口，`has_gap()` 会立刻变成 `false`，但冷线程随后仍会把迟到的 TCP 补发帧塞进 `resp_q_`；只看 `has_gap()` 会导致迟到帧永久积压堵死队列。
-   - **严格 1:1 配对 + 响应超时与自动重连**：每条进入 `req_q_` 的请求，冷线程均记录发送时间戳；无论正常收到 `390094` 响应（`status=1/2/4`）、发送失败/对端断连、TCP 流出现坏校验和主动断开，还是静默服务端超过响应超时阈值（默认 2,000 ms），都保证补齐恰好一条 `RetransmitDone`（异常 `status=255` 同时暴露 `failed_responses` / `reconnects` / `timeouts` 供上层感知），并按退避周期自动重连，彻底避免 `inflight_reqs_` 泄漏。
+   - **严格 1:1 配对 + 无进展超时与自动重连**：冷线程在无在途请求时主动探测空闲断线并退避重连，在途期间以“无进展超时”（默认 2,000 ms，每收到合法帧即刷新，不误杀排队恢复）兜底；无论正常收到 `390094` 响应（`status=1/2/4`）、发送失败/对端断连、TCP 流出现坏校验和主动断开，还是静默服务端超时，都保证补齐恰好一条 `RetransmitDone`（异常 `status=255` 同时暴露 `failed_responses` / `reconnects` / `timeouts` 并在主循环告警与汇总），彻底避免 `inflight_reqs_` 泄漏。
    - **背压永不阻塞热核**：`req_q_` 满时热核直接跳过本次计数，由后续重试兜底；单次补发帧数超出 `resp_q_` 容量时，冷线程把未推完的帧暂存进本地 `std::deque`，等热核消费后继续刷出。
 3. **无锁 `SpscQueue` 的三处低延迟细节（`include/net/spsc_queue.h`）**
    - **缓存行隔离 + 本地缓存下标**：`head_` 与 `cached_tail_` 共占一条 64B 缓存行，`tail_` 与 `cached_head_` 共占另一条 64B 缓存行，消除伪共享；仅在本地缓存判定队满/队空时才 `acquire` 读取对端原子下标，大幅降低跨核一致性流量。
@@ -490,7 +490,7 @@ toc: true
    - **避免假缺口重传**：A/B 两路天然存在微秒级交错抖动，单路丢包时另一路马上送达；若一看到 `seq > next_seq_` 就发 TCP，会造成大量无效重传。
    - **快条件（双路同丢立刻补）**：每路独立记录见过的最大序号 `feed_max_seq_[2]`（哪怕收到的是重复包也先推进该路进度）。一旦 `min(max_A, max_B) >= missing_seq`，说明两路都已错过该序号，无需傻等超时，立刻触发 TCP。
    - **慢条件（分缺口独立宽限超时 + 溢出防风暴）**：仅一路越过缺口时把每段新缺口记入按序号单调递增的 `gap_windows_` 队列，各段缺口独立计时互不提前打断；`retry_pending_gap` 在双路模式下仅重试已请求区间（`<= requested_upto_`），杜绝抢跑宽限期；乱序缓存满后不再对溢出消息逐条发请求，待队头补齐缓存排空后再一次性批量补齐溢出段。
-   - **频道过滤与异常/非股票记录跳过**：`on_order`、`on_exec`、`on_skip` 及带 `channel` 参数的 `on_heartbeat` 重载均核对 `channel == channel_`（另有两枚省略 `channel` 的心跳重载仅用于单频道单测），过滤跨频道串帧；同频道内校验和合法但无法或不应用于股票订单簿的帧（如 0.001 元基金/债券、小数股数、未知枚举或字段超界）统一通过 `on_skip` 占序号不进订单簿并按 `SkipReason` 分类计数告警，避免单条记录卡死整个频道。
+   - **频道过滤与异常/非股票记录跳过**：`on_order`、`on_exec`、`on_skip` 及带 `channel` 参数的 `on_heartbeat` 重载均核对 `channel == channel_`（另有两枚省略 `channel` 的心跳重载仅用于单频道单测），过滤跨频道串帧；同频道内校验和合法但无法或不应用于股票订单簿的帧（如 0.001 元基金/债券、小数股数、未知枚举或字段超界）统一通过 `on_skip` 占序号不进订单簿（`SkippedTickSZ` 携带 `SkipReason`，接收端对非次分原因汇总计入 `skipped_invalid` 并限频告警），避免单条记录卡死整个频道。
    - **精确补交集**：`request_missing_in_buffer` 扫描 `buffer_` 跳过已收到的超前序号，哪怕 A、B 两路交错丢包，也只向 TCP 请求双路都缺失的连续子区间，绝不重复要缓存里已有的帧。
 5. **Binary 编解码：零 `reinterpret_cast`、模板回调零虚调用、控 MTU 一包多帧（`binary_codec_sz.h`）**
    - 深交所 Binary 字段大端且不按 8 字节对齐，用逐字节大端移位读写避开对象生存期、严格别名与未对齐访问 UB（`-O2` 下自动编成 `bswap`）。
