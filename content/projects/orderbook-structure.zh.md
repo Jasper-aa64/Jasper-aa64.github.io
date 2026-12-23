@@ -377,9 +377,9 @@ toc: true
    - **热核侧（`submit` / `has_inflight` / `drain`）**：发现真缺口时 `submit` 往 `req_q_` 写 24B 请求并把热核私有普通变量 `inflight_reqs_++`（零系统调用）；99.99% 无丢包时段 `inflight_reqs_ == 0`，主循环连 `resp_q_` 的缓存行都不碰；一旦有在途请求，即使后来 B 路先补平了缺口（`has_gap()` 变 `false`），仍靠 `inflight_reqs_ > 0` 把迟到的 TCP 帧全部排空，直到消费到 `RetransmitDone` 才 `inflight_reqs_--`。
    - **冷核侧（`run_cold_loop`）**：
      - 启动时若指定 `exclude_cpu`（如 `dpdk_sub` 在 `rte_eal_init` 前传入 `exclude_cpu = 0`），主动清掉热核亲和位，防止真机 Linux 下和 DPDK 抢核；
-     - 底层 `TcpRetransmitClient` 全程非阻塞收发（写缓冲用 `NonBlockTxBuffer` 遇 `EAGAIN` 暂存，无 `usleep`），支持空闲断线主动探测与有界超时的退避自动重连；对端发完完整响应后顺手关闭连接时，先解码完已读入 `rx_buf_` 的合法帧再清理连接；
+     - 底层 `TcpRetransmitClient` 全程非阻塞收发（写缓冲用 `NonBlockTxBuffer` 遇 `EAGAIN` 暂存，无 `usleep`），空闲时也持续读走并解码到达的字节（心跳读掉后才能看到排在后面的 EOF），断线立即发现并自动重连；重连默认按退避间隔（100 ms）进行，只有完成过补发且无未答请求的连接断开后才免退避重连一次，防止“接受即关闭”的服务端引发重连风暴；对端发完完整响应后顺手关闭连接时，先解码完已读入 `rx_buf_` 的合法帧再清理连接；
      - 收到补发帧经 `decode_one_frame` 推入 `resp_q_`（`resp_q_` 满时先暂存冷线程本地 `pending_out`，永不阻塞热核）；
-     - 无论正常收到 `390094` 响应、发送失败/对端断连、TCP 字节流出现坏校验和主动断开，还是在途请求无进展超时（默认 2,000 ms，收到合法帧即刷新计时），都按 **1:1** 补齐 `RetransmitDone`（异常置 `status = 255` 并计数 `failed_responses`），防止 `inflight_reqs_` 泄漏；无在途请求时冷核 `sleep_for(200 µs)` 并探测空闲断线，有在途请求时用 `::poll` 等 socket 就绪。
+     - 无论正常收到 `390094` 响应、发送失败/对端断连、TCP 字节流出现坏校验和主动断开，还是在途请求无进展超时（默认 2,000 ms，只有补发逐笔帧和 `390094` 响应刷新计时，`390095` 心跳不算），都按 **1:1** 补齐 `RetransmitDone`（异常置 `status = 255` 并计数 `failed_responses`），防止 `inflight_reqs_` 泄漏；无在途请求时冷核每轮读一次 socket 后 `sleep_for(200 µs)`，有在途请求时用 `::poll` 等 socket 就绪。
 
 ### 5.5 主循环串联与端到端验收（`mcast_sub.cpp` / `dpdk_sub.cpp`）
 
@@ -387,7 +387,7 @@ toc: true
 1. **收包**：阻塞单路调 `rx_a.poll`，阻塞双路调 `poll_dual_blocking(rx_a, ..., rx_b, ...)`，忙轮询/DPDK 调 `rx.poll`；
 2. **解码与定序**：回调内 `decode_datagram` → `ChannelSequencer::on_order/on_exec/on_skip/on_heartbeat`，按序消息直接触发 `deliver` 喂给 `BookBuilderSZ`（委托前若 `has_holding()` 先 `settle()`）；
 3. **排空冷路径回包**：仅当 `retx.has_inflight()` 时调 `retx.drain(...)`，将 TCP 补回的帧以 `FeedSource::Retransmit` 回注 `ChannelSequencer`；
-4. **缺口超时与重试**：若 `seq.has_gap()`，双路调 `poll_gap_timeout`，且每当 `seq.next_seq()` 变动时重置 `last_retry_ns`，同一缺口卡住满 200 ms 才调 `retry_pending_gap`；
+4. **缺口超时与重试**：若 `seq.has_gap()`，双路调 `poll_gap_timeout`，且每当 `seq.next_seq()` 变动时重置 `last_retry_ns`，同一缺口卡住满 200 ms 才调 `retry_pending_gap`；收到包会顺延空闲超时，队头缺口则另有独立期限（两者都由 `--timeout-sec` 设定，默认 20 s），后续实时包再多也掩盖不了补不回来的缺口；
 5. **收尾核对**：收到 `EndOfChannel` 且补齐全部序号后 `book.settle()`，对比离线 M2 整簿摘要与 `4740/4740` 十档快照。
 
 **WSL1 端到端实测验收（全部场景快照 `4740/4740` 与整簿摘要 100% 一致）**
@@ -480,7 +480,7 @@ toc: true
 2. **用热核私有 `inflight_reqs_` 守门，不用 `seq.has_gap()` 也不盲查 `resp_q_`**
    - **平时零碰队列**：热核维护私有普通计数 `inflight_reqs_`，99.99% 无丢包时段为 0，`drain()` 首行分支直接返回（分支预测几乎 100% 命中），连 `resp_q_` 的缓存行都不拉进热核 L1D。
    - **为什么不能用 `seq.has_gap()` 代替**：热核发出 TCP 请求后、回包到达前，若 B 路或晚到 UDP 抢先补平了缺口，`has_gap()` 会立刻变成 `false`，但冷线程随后仍会把迟到的 TCP 补发帧塞进 `resp_q_`；只看 `has_gap()` 会导致迟到帧永久积压堵死队列。
-   - **严格 1:1 配对 + 无进展超时与自动重连**：冷线程在无在途请求时主动探测空闲断线并退避重连，在途期间以“无进展超时”（默认 2,000 ms，每收到合法帧即刷新，不误杀排队恢复）兜底；无论正常收到 `390094` 响应（`status=1/2/4`）、发送失败/对端断连、TCP 流出现坏校验和主动断开，还是静默服务端超时，都保证补齐恰好一条 `RetransmitDone`（异常 `status=255` 同时暴露 `failed_responses` / `reconnects` / `timeouts` 并在主循环告警与汇总），彻底避免 `inflight_reqs_` 泄漏。
+   - **严格 1:1 配对 + 无进展超时与自动重连**：冷线程空闲时也持续读 socket，断线即发现并按退避重连，在途期间以“无进展超时”（默认 2,000 ms，只有补发逐笔帧和 `390094` 响应刷新计时：既不误杀排队恢复，也不让只发心跳却不回应的服务端躲过超时）兜底；无论正常收到 `390094` 响应（`status=1/2/4`）、发送失败/对端断连、TCP 流出现坏校验和主动断开，还是静默服务端超时，都保证补齐恰好一条 `RetransmitDone`（异常 `status=255` 同时暴露 `failed_responses` / `reconnects` / `timeouts` 并在主循环告警与汇总），彻底避免 `inflight_reqs_` 泄漏。
    - **背压永不阻塞热核**：`req_q_` 满时热核直接跳过本次计数，由后续重试兜底；单次补发帧数超出 `resp_q_` 容量时，冷线程把未推完的帧暂存进本地 `std::deque`，等热核消费后继续刷出。
 3. **无锁 `SpscQueue` 的三处低延迟细节（`include/net/spsc_queue.h`）**
    - **缓存行隔离 + 本地缓存下标**：`head_` 与 `cached_tail_` 共占一条 64B 缓存行，`tail_` 与 `cached_head_` 共占另一条 64B 缓存行，消除伪共享；仅在本地缓存判定队满/队空时才 `acquire` 读取对端原子下标，大幅降低跨核一致性流量。
