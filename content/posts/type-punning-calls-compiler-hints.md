@@ -1,7 +1,7 @@
 ---
 title: "Trading System Notes #13: Type Punning, Function Calls, and Compiler Hints"
 date: 2026-10-15
-lastmod: 2026-12-22
+lastmod: 2026-12-23
 slug: "type-punning-calls-compiler-hints"
 description: "Hardware sees raw bytes, while the C++ abstract machine sees typed objects with lifetimes: casting a byte buffer or a double to another pointer type breaks object lifetime and strict aliasing, and on wire buffers adds misalignment, padding and endianness hazards. Only two approaches are legal—copying into a live target object (memcpy, std::bit_cast, byte shifts) or starting a lifetime in place (C++23 std::start_lifetime_as)—and both compile to a single load. Section 2 covers calling conventions, pass-by-value vs const&, tail calls, inline linkage and inline assembly."
 summary: "How far the compiler can optimize depends on what it dares to assume and what it can see: C++ memory holds typed objects rather than raw bytes, so cross-type pointer casts read objects that do not exist; an invisible function body means arguments go by the calling convention, and inlining is the compiler's own cost estimate."
@@ -93,7 +93,9 @@ How far the compiler can optimize depends on what it dares to assume and what it
 
 2. **Exact boundaries of strict aliasing and the one-way byte exception**
    - **Only a few glvalue types may access a live object of type `T`**: `T` itself (with or without `const` / `volatile`), the signed or unsigned counterpart of `T`, and the byte types (`char`, `unsigned char`, `std::byte`).
-   - **The byte exception works in one direction only**: inspecting a `double` or `Header` through `unsigned char*` is legal, whereas casting an `unsigned char[]` buffer to `Header*` to read bytes as a struct is not covered by the exception.
+   - **The byte exception works in one direction only**:
+     - **Live object → byte pointer (legal)**: a real `double` or `Header` already lives in memory, and every object has an underlying byte representation, so reading it via `unsigned char*` (serialization, checksums, `memcpy`) is legal; the compiler also stays conservative around byte pointers and assumes they may alias anything.
+     - **Byte array → concrete type pointer (UB)**: casting an `unsigned char[]` buffer to `Header*` is not covered by the exception—the compiler makes three aggressive assumptions for concrete type pointers (no overlap across unrelated types, alignment to `alignof(T)`, and a live `T` object at that address), all of which would break if arbitrary byte buffers could be dereferenced directly as structs.
    - **`reinterpret_cast` itself is not UB; dereferencing is**: casting a pointer to another type and back to its original type before use is legal; UB occurs when reading or writing through the mismatched pointer type.
    - **Equivalent patterns break the same rule**:
      - **Reading an inactive union member**: writing `pun.f` and reading `pun.u` is legal in C but UB in C++ (GCC and Clang allow it as an extension, not a standard guarantee).
@@ -179,8 +181,11 @@ Because the root fault is reading a nonexistent `T` object, there are exactly tw
    - **Zero overhead and zero alignment restriction**: even when `p` sits on an odd address, both versions avoid misaligned-access UB and avoid any library call or byte loop; the 64-bit shift version likewise folds to a single `movq (%rdi), %rax` plus `bswap %rax` on Linux GCC 15.2 `-O2`.
 
 2. **Path 2: Start an object lifetime in place without altering bytes (C++23 `std::start_lifetime_as`)**
+   - **Does the receive buffer disappear after starting a lifetime in place**:
+     - **Both the physical memory and the byte array remain alive**: the C++ standard gives `unsigned char[]` and `std::byte[]` the special role of *providing storage*. Calling `std::start_lifetime_as<Header>(buf)` does not end `buf`'s lifetime; it simply registers a nested live `Header` object at those bytes without touching a single bit.
+     - **Reusing the buffer for the next packet**: when the next `recvmsg` or DMA write overwrites `buf`, the old `Header` ends its lifetime automatically (it is trivially destructible, so no destructor runs), the old pointer becomes invalid, and you call `std::start_lifetime_as` again for the new packet.
    - **Why placement new cannot do this**: `new (p) Header{}` runs value-initialization and zeroes out received bytes, while `new (p) Header` leaves scalar members indeterminate under the standard—both destroy the incoming payload.
-   - **`std::start_lifetime_as<T>(p)` changes abstract-machine lifetime without touching a bit**: it runs no constructor and copies no memory, simply declaring that a `T` object now lives at `p` with the existing byte representation; GCC 16.2 measurably compiles it to a single 4-byte `mov`.
+   - **`std::start_lifetime_as<T>(p)` changes abstract-machine lifetime without touching a bit**: it runs no constructor and copies no memory; GCC 16.2 measurably compiles it to a single 4-byte `mov`.
 
    ```cpp
    uint32_t seq_of(unsigned char* p) {
@@ -189,10 +194,12 @@ Because the root fault is reading a nonexistent `T` object, there are exactly tw
    ```
 
    - **Three hard preconditions must all hold**:
-     - **Implicit-lifetime type**: `T` must be an implicit-lifetime type (e.g. a struct with scalar members and no user-provided destructor).
+     - **Implicit-lifetime type**: `T` must be an implicit-lifetime type—for a struct, this means it is **trivially destructible** (safe to overwrite without running a destructor) and has **at least one eligible trivial constructor** (no constructor logic needed).
      - **Proper alignment**: `p` must already be aligned to `alignof(T)`; passing a misaligned address is still UB.
      - **Matching layout and endianness**: field offsets and byte order in memory must match the host C++ struct definition byte for byte.
-   - **Where it fits**: NIC DMA buffers or shared-memory large structs where field-by-field `memcpy` is verbose and whole-struct copies may not be elided; guard with `__cpp_lib_start_lifetime_as` (supported in GCC 16.2 libstdc++).
+   - **Is skipping the copy actually faster**:
+     - **No difference for small objects**: for an 8-byte header or a few-dozen-byte tick frame, `memcpy` and byte shifts produce zero memory copies at `-O2`—identical machine code to `start_lifetime_as`.
+     - **Faster for sparse reads on large structs**: for multi-hundred-byte snapshots or shared-memory slots where you only read one or two fields, a whole-struct `memcpy` onto the stack may not be elided and pollutes L1 cache lines, whereas an in-place pointer loads only the cache line you actually touch (check `__cpp_lib_start_lifetime_as`, supported in GCC 16.2 libstdc++).
 
 ### 1.4 Back to Wire Buffers: Casting Packet Bytes to a Struct Breaks Four Separate Things {#wire-struct}
 
@@ -202,12 +209,17 @@ Even if you pass `-fno-strict-aliasing`, casting a `recvmsg` byte buffer directl
    - The receive buffer holds an `unsigned char` / `uint8_t` array with no live protocol struct object, breaking the rule in 1.1.
 
 2. **Misaligned access (layer 2, independent UB)**
-   - Exchange binary feeds pack multiple frames into one UDP datagram, and frame sizes are often not multiples of 8. In SZSE Binary, a 300192 order frame is 63 bytes (odd), with 8-byte fields at offsets 10, 33 and 41, so the second frame begins at odd offset 63.
-   - Dereferencing an address misaligned for `alignof(T)` is independent UB: UBSan flags it immediately, compilers assuming alignment may emit aligned vector loads (`movaps`) that fault, and strict-alignment architectures raise `SIGBUS`. `std::start_lifetime_as` also requires alignment and cannot bypass this layer.
+   - **Same root gap: hardware tolerance is not language permission**: C++ gives every type `T` an alignment requirement `alignof(T)` (e.g. 8 for `uint64_t`), and any dereferenced `T*` must hold a multiple of `alignof(T)`. Dereferencing a misaligned `T*` is immediately UB.
+   - **Why wire streams are naturally misaligned**: exchange binary feeds pack multiple frames into one UDP datagram, and frame sizes are often not multiples of 8. In SZSE Binary, a 300192 order frame is 63 bytes (odd), with 8-byte fields at offsets 10, 33 and 41, so the second frame begins at odd offset 63.
+   - **How this breaks even on x86-64** (scalar `mov` tolerates misalignment in hardware, but the compiler still optimizes under the alignment contract):
+     - **Vectorization crashes**: trusting that `uint64_t*` or `double*` is aligned, the compiler can emit 16-byte-aligned SIMD instructions (`movaps` / `movdqa`), which immediately fault on a misaligned address;
+     - **Low-bit assumption miscompiles**: knowing the bottom 3 bits of an 8-byte-aligned pointer are zero, the optimizer can fold alignment checks to constants or simplify address math erroneously;
+     - **Cross-architecture and sanitizer failures**: strict-alignment CPUs raise `SIGBUS`, and UBSan aborts in testing. Even `std::start_lifetime_as` requires alignment and cannot bypass this layer.
+   - **Why `memcpy` and `uint8_t*` byte shifts are immune**: `alignof(uint8_t) == 1` holds for every odd address, and `memcpy` operates on byte semantics, so the compiler never makes high-alignment assumptions and only emits unaligned-safe loads.
 
 3. **Struct padding and `packed` pitfalls (layer 3)**
    - Normal C++ structs insert padding between members for natural alignment, breaking wire offsets.
-   - `#pragma pack(1)` or `__attribute__((packed))` removes padding but is a non-standard extension; taking the address of a packed member or binding it to `const uint64_t&` strips the packed qualifier and brings back misaligned-reference UB (flagged by GCC's `-Waddress-of-packed-member`).
+   - `#pragma pack(1)` or `__attribute__((packed))` removes padding but is a non-standard extension; taking the address of a packed member or binding it to `const uint64_t&` (such as passing it to `std::min` or a byte-swap wrapper) strips the packed qualifier and brings back misaligned-reference UB (flagged by GCC's `-Waddress-of-packed-member`).
 
 4. **Big-endian byte order and wire-to-domain conversion (layer 4)**
    - Exchange protocols such as SZSE Binary and Nasdaq ITCH encode integers big-endian while x86-64 is little-endian, so every integer still needs `bswap`.
