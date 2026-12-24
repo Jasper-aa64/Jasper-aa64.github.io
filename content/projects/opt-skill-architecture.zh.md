@@ -7,7 +7,7 @@ weight: 6
 toc: true
 ---
 
-这一页讲性能优化 Skill 的架构和工作流，内容对应公开仓库 [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill) 的 `88bd53d` 版本；研究综述、裁决脚本和冻结的实验数据在 [promotion-gate-audit](https://github.com/Jasper-aa64/promotion-gate-audit)。裁决规则背后的统计模型、误差来源和下一步实验，见配套的[性能门禁：统计建模与研究设计](/zh/projects/promotion-gate-modeling/)。
+这一页讲性能优化 Skill 的架构和工作流，内容对应公开仓库 [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill) 的 `4e8b969` 版本；研究综述、裁决脚本和冻结的实验数据在 [promotion-gate-audit](https://github.com/Jasper-aa64/promotion-gate-audit)。裁决规则背后的统计模型、误差来源和下一步实验，见配套的[性能门禁：统计建模与研究设计](/zh/projects/promotion-gate-modeling/)。
 
 ## 1. 问题与设计边界
 
@@ -133,9 +133,9 @@ toc: true
   <text class="osa-t" x="188" y="107">墙钟对 CPU 时间</text>
   <text class="osa-d" x="188" y="126">perf / 两条下限</text>
   <rect class="osa-s" x="332" y="62" width="136" height="76" rx="8"/>
-  <text class="osa-hd" x="344" y="85">3 匹配瓶颈</text>
-  <text class="osa-t" x="344" y="107">按信号查卡片</text>
-  <text class="osa-d" x="344" y="126">写出一个假设</text>
+  <text class="osa-hd" x="344" y="85">3 形成假设</text>
+  <text class="osa-t" x="344" y="107">查卡片或直出假设</text>
+  <text class="osa-d" x="344" y="126">复盘可沉淀新卡片</text>
   <rect class="osa-m" x="488" y="62" width="136" height="76" rx="8"/>
   <text class="osa-hd" x="500" y="85">4 改动与裁决</text>
   <text class="osa-t" x="500" y="107">一次只验证一件事</text>
@@ -191,13 +191,13 @@ toc: true
 2. **瓶颈卡片和 Skill 分开维护**
    - **位置**：卡片放在博客的 `content/bottlenecks/`，每张一个文件，汇总在[瓶颈速查表](/zh/ref/bottlenecks/#lookup)。
    - **检索**：每张卡片有一行 `signal:`，写明在 profile 或源码里看到什么算命中；检索只扫这一行。
-   - **扩展**：新增一类瓶颈就新增一个文件，速查表自动多一行，`SKILL.md` 不用改。
-   - **约束**：命中信号后先读卡片再改代码，不凭记忆修。
+   - **扩展与复盘闭环**：新增一类瓶颈就新增一个文件，速查表自动多一行，`SKILL.md` 不用改；一条优化线复盘时，把“无卡落地但具有通用性”的常见模式沉淀成新卡片，项目特有的改法则留在项目文档里。
+   - **约束与放行**：命中已有卡片时先读卡片再改代码，不凭记忆修；**卡片并不要求囊括所有瓶颈**——未命中的项目特例或新思路可以直接按证据提出假设（账本记 `card=none`），走同一套正确性门禁与新数据确认。
 
 3. **五个阶段**
    - **阶段 1，合约与验收**：开跑前写下指标、负载、编译配置、机器状态、允许的改动、正确性检查、预算和停止条件；测量入口通过验收之前，数字不能支持任何结论。
    - **阶段 2，定位耗时**：先用低成本的测量区分症状，再选剖析工具。
-   - **阶段 3，匹配瓶颈**：用 profile 或源码里的信号查卡片，写出一个可检查的假设。
+   - **阶段 3，形成假设**：先用 profile 或源码信号查卡片，命中则按卡推进，未命中则直接依据实测证据写出一个可检查的假设。
    - **阶段 4，改动与裁决**：每个候选只带一个假设，依次过正确性、筛选、确认和护栏。
    - **阶段 5，停止与重测**：停止规则触发后，原版和所有落地版本在同一场里重测。
 

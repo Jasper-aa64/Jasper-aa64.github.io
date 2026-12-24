@@ -7,7 +7,7 @@ weight: 6
 toc: true
 ---
 
-This page describes the architecture and workflow of the performance optimization skill, as of commit `88bd53d` of the public repository [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill). The research overview, the decision-rule script and the frozen experiment data are in [promotion-gate-audit](https://github.com/Jasper-aa64/promotion-gate-audit). For the statistical model behind the verdict rule, its error sources and the next experiments, see the companion page, [Promotion Gate: Statistical Modeling & Research Design](/projects/promotion-gate-modeling/).
+This page describes the architecture and workflow of the performance optimization skill, as of commit `4e8b969` of the public repository [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill). The research overview, the decision-rule script and the frozen experiment data are in [promotion-gate-audit](https://github.com/Jasper-aa64/promotion-gate-audit). For the statistical model behind the verdict rule, its error sources and the next experiments, see the companion page, [Promotion Gate: Statistical Modeling & Research Design](/projects/promotion-gate-modeling/).
 
 ## 1. Problem and Design Boundary
 
@@ -133,9 +133,9 @@ An optimization line moves through five stages and returns to stage 2 after each
   <text class="osa-t" x="188" y="107">Wall vs CPU time</text>
   <text class="osa-d" x="188" y="126">perf / two floors</text>
   <rect class="osa-s" x="332" y="62" width="136" height="76" rx="8"/>
-  <text class="osa-hd" x="344" y="85">3 Match</text>
-  <text class="osa-t" x="344" y="107">Signal → card</text>
-  <text class="osa-d" x="344" y="126">Write one hypothesis</text>
+  <text class="osa-hd" x="344" y="85">3 Hypothesize</text>
+  <text class="osa-t" x="344" y="107">Card or own idea</text>
+  <text class="osa-d" x="344" y="126">Distill new cards later</text>
   <rect class="osa-m" x="488" y="62" width="136" height="76" rx="8"/>
   <text class="osa-hd" x="500" y="85">4 Patch, judge</text>
   <text class="osa-t" x="500" y="107">One idea at a time</text>
@@ -189,13 +189,13 @@ An optimization line moves through five stages and returns to stage 2 after each
 2. **Bottleneck cards are maintained apart from the skill**
    - **Location**: one file per card in the blog's `content/bottlenecks/`, collected in the [bottleneck lookup](/ref/bottlenecks/#lookup).
    - **Search**: each card has one `signal:` line stating what in a profile or in source counts as a match; the search scans only that line.
-   - **Extension**: a new kind of bottleneck is a new file. The lookup gains a row and `SKILL.md` stays unchanged.
-   - **Constraint**: once a signal matches, the card is read before any edit; fixes are never written from memory.
+   - **Extension and post-line feedback**: a new kind of bottleneck is a new file; the lookup gains a row and `SKILL.md` stays unchanged. During post-line review, recurring general patterns that landed without a card are distilled into new card files, while project-specific tricks stay in the project's own docs.
+   - **Constraint and escape hatch**: when a signal matches an existing card, read the card before editing instead of fixing from memory. **Cards do not need to cover every bottleneck**: an uncarded project-specific or novel idea may proceed directly from profile evidence (recorded as `card=none`) through the exact same correctness gate and fresh confirmation.
 
 3. **The five stages**
    - **Stage 1, contract and acceptance**: before any run, write down the metric, workload, build configuration, host state, allowed changes, correctness checks, budget and stop conditions. No number supports a conclusion until the measurement entry passes acceptance.
    - **Stage 2, find the time**: separate the symptoms with a cheap measurement, then choose a profiling tool.
-   - **Stage 3, match the bottleneck**: look up the card for a signal in the profile or source, and write one testable hypothesis.
+   - **Stage 3, form a hypothesis**: check the bottleneck lookup for a matching card; if none matches, write one testable hypothesis directly from the profile and source evidence.
    - **Stage 4, patch and judge**: each candidate carries one hypothesis and passes correctness, screening, confirmation and guards in turn.
    - **Stage 5, stop and re-measure**: when a stop rule fires, the original and every landed version are measured again in one session.
 
