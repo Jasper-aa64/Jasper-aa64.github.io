@@ -395,22 +395,25 @@ This is the C10K problem: ten thousand connections should not need ten thousand 
 
 ### 4.3 Non-Blocking Sockets: EAGAIN Instead of Sleeping {#nonblocking}
 
-1. **Enabling it**
-   - **Existing fd**: `fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)`. For a new socket, pass `SOCK_NONBLOCK` to `socket`.
-   - **Accepted fds do not inherit it**: On Linux a non-blocking listener still yields blocking connections, so set it explicitly with `accept4(..., SOCK_NONBLOCK)`.
+Sockets are **blocking** by default: calling `read` on an empty buffer puts the calling thread to sleep until data arrives. To let one thread manage many connections, a single idle connection must never stall that thread. Setting `O_NONBLOCK` tells the kernel not to sleep when an operation cannot proceed; instead, it returns `-1` immediately with `errno = EAGAIN` ("not ready now, try later") and hands control straight back.
 
-2. **How each call changes**
-   - **`read`**: Returns -1 with `EAGAIN` when there is no data (the same value as `EWOULDBLOCK` on Linux). A return of 0 still means the peer closed; do not confuse the two.
-   - **`write`**: Returns `EAGAIN` when the send buffer is full, or writes only part of the data.
-   - **`accept`**: Returns `EAGAIN` when the queue is empty.
-   - **`connect`**: Usually returns `EINPROGRESS`. Wait until the fd is writable, then check the outcome with `getsockopt(fd, SOL_SOCKET, SO_ERROR, ...)`. Writability alone is not enough, because a failed handshake also makes the fd writable.
+1. **How the four blocking calls change**
+   - **`read`**: Returns `-1` with `EAGAIN` when the receive buffer is empty (same value as `EWOULDBLOCK` on Linux). A return of `0` still means the peer closed its write side; never confuse the two.
+   - **`write`**: Copies as much as fits and returns the actual byte count, or returns `EAGAIN` when the send buffer is full (buffer the remaining bytes in user space and retry later).
+   - **`accept`**: Returns `EAGAIN` immediately when the completed-connection queue is empty.
+   - **`connect`**: Sends SYN and returns `-1` with `EINPROGRESS` while the handshake runs in the background. Wait for the fd to become writable via `epoll`/`poll`, then inspect the result with `getsockopt(fd, SOL_SOCKET, SO_ERROR, ...)` — writability alone does not mean success, because a failed handshake also triggers writability.
 
-3. **It needs epoll, and epoll needs it**
-   - **Non-blocking alone is not enough**: Trying thousands of fds one by one is wasteful, so ask the kernel with one `epoll_wait` which fds are ready and touch only those.
-   - **epoll alone is not enough**: In a single-threaded event loop, any blocking call stalls every connection. Edge-triggered mode requires reading until `EAGAIN`, and a blocking fd would sleep forever once drained.
-   - **Level-triggered mode needs it too**: "Readable" describes the moment of notification. By the time you call `accept`, another thread sharing the listener may have taken that connection, and a UDP datagram may be discarded at read time for a bad checksum.
+2. **How to enable it (and a common pitfall)**
+   - **Enabling**: On an existing fd, use `fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)`; on a new socket, pass `SOCK_NONBLOCK` to `socket()` to save a syscall.
+   - **Accepted fds do not inherit `O_NONBLOCK`**: On Linux, a non-blocking listener still returns blocking connection fds from plain `accept()`; use `accept4(..., SOCK_NONBLOCK)` to set it explicitly.
 
-[epoll](/zh/ref/epoll-internals/) (Chinese) explains how epoll looks only at ready fds and how level- and edge-triggered modes differ.
+3. **Two distinct ways to use non-blocking sockets**
+   - **Many connections (thousands of fds) — pair with `epoll` (4.4)**:
+     - **Non-blocking alone is wasteful**: Polling thousands of fds in a loop burns CPU on `EAGAIN` misses; use `epoll_wait` so the kernel reports only the ready fds.
+     - **`epoll` alone cannot safely use blocking fds**: Edge-triggered mode requires draining until `EAGAIN`, where a blocking fd would sleep forever. Even in level-triggered mode, "readable" is only a snapshot at notification time — another thread sharing the listener may take the connection before your `accept`, or the kernel may drop a UDP datagram on checksum failure at read time, leaving a blocking call stuck and stalling the whole loop.
+   - **A handful of ultra-low-latency fds (e.g. 1–2 multicast feeds) — pinned busy-polling (5.2)**: With only a couple of fds, a dedicated pinned core can loop over non-blocking receives and move straight to the next iteration on `EAGAIN`, trading 100% of one core to eliminate the multi-microsecond sleep/wakeup latency and cache cooling of `epoll_wait`.
+
+[epoll](/zh/ref/epoll-internals/) (Chinese) covers how epoll inspects only ready fds, how level- and edge-triggered modes differ, and where `epoll_wait` sleep/wakeup costs come from.
 
 ### 4.4 Reactor: One Thread Waits for Events and Dispatches Them to Handlers {#reactor}
 
