@@ -62,10 +62,11 @@ Because a socket is an fd, the generic file interfaces (`read`, `write`, `close`
    - **Transfer and close**: Both use `read` and `write`, and either may `close` first; the side that closes first ends up in TIME_WAIT.
    - **`close` does not always send FIN**: If another fd refers to the same socket (`dup`, `fork`), `close` only drops a reference. If unread data remains in the receive buffer, `close` sends RST and the peer sees `ECONNRESET`.
 
-<svg viewBox="0 0 760 452" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The server calls socket, setsockopt, bind, listen, and accept in order, then loops over read and write, and finally closes; the client calls socket and connect; the server kernel completes the handshake started by connect and queues the connection before accept takes it" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 760 476" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Server calls socket, setsockopt, bind, and listen; the kernel completes the 3-way handshake and places the connection into the completed queue before accept retrieves it, followed by byte-stream I/O and 4-way close" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
     .s1bg  { fill: #fbfaf7; }
     .s1sv  { fill: #e3ecf6; stroke: #7d98b8; stroke-width: 1.3; }
+    .s1q   { fill: #f6ddd6; stroke: #b4553e; stroke-width: 1.2; stroke-dasharray: 4 2; }
     .s1cl  { fill: #f3e6cf; stroke: #b99254; stroke-width: 1.3; }
     .s1io  { fill: #dcecc6; stroke: #6f8f3f; stroke-width: 1.3; }
     .s1ink { fill: #1c1b18; font-size: 12.5px; }
@@ -78,6 +79,7 @@ Because a socket is an fd, the generic file interfaces (`read`, `write`, `close`
     .s1hr  { fill: #b4553e; }
       :root:is([data-theme="dark"], [data-theme="black"]) .s1bg { fill: #17161b; }
       :root:is([data-theme="dark"], [data-theme="black"]) .s1sv { fill: #23303f; stroke: #5d7898; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s1q  { fill: #4a2f2c; stroke: #e08a70; }
       :root:is([data-theme="dark"], [data-theme="black"]) .s1cl { fill: #3d3222; stroke: #a4824a; }
       :root:is([data-theme="dark"], [data-theme="black"]) .s1io { fill: #33421f; stroke: #8fb257; }
       :root:is([data-theme="dark"], [data-theme="black"]) .s1ink, :root:is([data-theme="dark"], [data-theme="black"]) .s1ttl { fill: #e9e7ef; }
@@ -91,7 +93,7 @@ Because a socket is an fd, the generic file interfaces (`read`, `write`, `close`
     <marker id="s1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="s1hd"/></marker>
     <marker id="s1r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="s1hr"/></marker>
   </defs>
-  <rect class="s1bg" x="0" y="0" width="760" height="452" rx="10"/>
+  <rect class="s1bg" x="0" y="0" width="760" height="476" rx="10"/>
   <text class="s1ttl" x="40" y="30">Server</text>
   <text class="s1ttl" x="460" y="30">Client</text>
   <rect class="s1sv" x="40" y="44" width="260" height="34" rx="6"/>
@@ -102,39 +104,43 @@ Because a socket is an fd, the generic file interfaces (`read`, `write`, `close`
   <text class="s1ink" x="54" y="166">bind(): claim IP and port</text>
   <rect class="s1sv" x="40" y="194" width="260" height="34" rx="6"/>
   <text class="s1ink" x="54" y="216">listen(): kernel answers handshakes</text>
-  <rect class="s1sv" x="40" y="264" width="260" height="34" rx="6"/>
-  <text class="s1ink" x="54" y="286">accept(): take a ready connection</text>
-  <rect class="s1io" x="40" y="330" width="260" height="34" rx="6"/>
-  <text class="s1ink" x="54" y="352">read() / write() on the new fd</text>
-  <rect class="s1sv" x="40" y="396" width="260" height="34" rx="6"/>
-  <text class="s1ink" x="54" y="418">close(): send FIN</text>
+  <rect class="s1q" x="100" y="246" width="140" height="24" rx="12"/>
+  <text class="s1nt" x="170" y="262" text-anchor="middle">completed queue</text>
+  <rect class="s1sv" x="40" y="288" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="54" y="310">accept(): take a ready connection</text>
+  <rect class="s1io" x="40" y="354" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="54" y="376">read() / write() on the new fd</text>
+  <rect class="s1sv" x="40" y="420" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="54" y="442">close(): send FIN</text>
   <path class="s1ln" d="M170,78 L170,92" marker-end="url(#s1a)"/>
   <path class="s1ln" d="M170,128 L170,142" marker-end="url(#s1a)"/>
   <path class="s1ln" d="M170,178 L170,192" marker-end="url(#s1a)"/>
-  <path class="s1ln" d="M170,228 L170,262" marker-end="url(#s1a)"/>
-  <path class="s1ln" d="M170,298 L170,328" marker-end="url(#s1a)"/>
-  <path class="s1ln" d="M170,364 L170,394" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M170,228 L170,244" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M170,270 L170,286" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M170,322 L170,352" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M170,388 L170,418" marker-end="url(#s1a)"/>
   <rect class="s1cl" x="460" y="44" width="260" height="34" rx="6"/>
   <text class="s1ink" x="474" y="66">socket()</text>
   <rect class="s1cl" x="460" y="194" width="260" height="34" rx="6"/>
   <text class="s1ink" x="474" y="216">connect(): returns once established</text>
-  <rect class="s1io" x="460" y="330" width="260" height="34" rx="6"/>
-  <text class="s1ink" x="474" y="352">write() / read()</text>
-  <rect class="s1cl" x="460" y="396" width="260" height="34" rx="6"/>
-  <text class="s1ink" x="474" y="418">close(): send FIN</text>
+  <rect class="s1io" x="460" y="354" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="474" y="376">write() / read()</text>
+  <rect class="s1cl" x="460" y="420" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="474" y="442">close(): send FIN</text>
   <path class="s1ln" d="M590,78 L590,192" marker-end="url(#s1a)"/>
-  <path class="s1ln" d="M590,228 L590,328" marker-end="url(#s1a)"/>
-  <path class="s1ln" d="M590,364 L590,394" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M590,228 L590,352" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M590,388 L590,418" marker-end="url(#s1a)"/>
   <path class="s1net" d="M457,206 L303,206" marker-end="url(#s1r)"/>
   <path class="s1net" d="M303,216 L457,216" marker-end="url(#s1r)"/>
-  <text class="s1nt" x="380" y="198" text-anchor="middle">3-way handshake (kernel)</text>
-  <text class="s1mut" x="380" y="234" text-anchor="middle">enters accept queue</text>
-  <path class="s1net" d="M303,342 L457,342" marker-end="url(#s1r)"/>
-  <path class="s1net" d="M457,352 L303,352" marker-end="url(#s1r)"/>
-  <text class="s1nt" x="380" y="335" text-anchor="middle">byte stream</text>
-  <path class="s1net" d="M303,408 L457,408" marker-end="url(#s1r)"/>
-  <path class="s1net" d="M457,418 L303,418" marker-end="url(#s1r)"/>
-  <text class="s1nt" x="380" y="401" text-anchor="middle">4-way close</text>
+  <text class="s1nt" x="380" y="198" text-anchor="middle">SYN / SYN+ACK (kernel)</text>
+  <path class="s1net" d="M480,228 L480,258 L243,258" marker-end="url(#s1r)"/>
+  <text class="s1nt" x="362" y="251" text-anchor="middle">ACK arrives, queued</text>
+  <path class="s1net" d="M303,366 L457,366" marker-end="url(#s1r)"/>
+  <path class="s1net" d="M457,376 L303,376" marker-end="url(#s1r)"/>
+  <text class="s1nt" x="380" y="359" text-anchor="middle">byte stream</text>
+  <path class="s1net" d="M303,432 L457,432" marker-end="url(#s1r)"/>
+  <path class="s1net" d="M457,442 L303,442" marker-end="url(#s1r)"/>
+  <text class="s1nt" x="380" y="425" text-anchor="middle">4-way close</text>
 </svg>
 
 ## 2. Addresses and Byte Order

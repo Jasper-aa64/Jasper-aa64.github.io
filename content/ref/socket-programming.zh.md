@@ -61,10 +61,11 @@ weight: 120
    - **收发和关闭**：两边都用 `read`、`write` 收发，谁先 `close` 都行；先关的一方承担 TIME_WAIT。
    - **`close` 不一定发 FIN**：还有别的 fd 指向同一个 socket 时（`dup`、`fork`），只减引用计数；接收缓冲区里还有没读的数据就 `close`，发的是 RST，对方会看到 `ECONNRESET`。
 
-<svg viewBox="0 0 760 452" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="服务端依次调用 socket、setsockopt、bind、listen、accept，再循环 read 和 write，最后 close；客户端调用 socket 和 connect，connect 发出的握手由服务端内核完成，连接进队列后 accept 才取走它" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 760 476" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="服务端依次调用 socket、setsockopt、bind、listen 后，由内核完成三次握手并将连接放入已完成连接队列，accept 再从队列取走连接并收发字节流，最后四次挥手关闭" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
     .s1bg  { fill: #fbfaf7; }
     .s1sv  { fill: #e3ecf6; stroke: #7d98b8; stroke-width: 1.3; }
+    .s1q   { fill: #f6ddd6; stroke: #b4553e; stroke-width: 1.2; stroke-dasharray: 4 2; }
     .s1cl  { fill: #f3e6cf; stroke: #b99254; stroke-width: 1.3; }
     .s1io  { fill: #dcecc6; stroke: #6f8f3f; stroke-width: 1.3; }
     .s1ink { fill: #1c1b18; font-size: 12.5px; }
@@ -77,6 +78,7 @@ weight: 120
     .s1hr  { fill: #b4553e; }
       :root:is([data-theme="dark"], [data-theme="black"]) .s1bg { fill: #17161b; }
       :root:is([data-theme="dark"], [data-theme="black"]) .s1sv { fill: #23303f; stroke: #5d7898; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s1q  { fill: #4a2f2c; stroke: #e08a70; }
       :root:is([data-theme="dark"], [data-theme="black"]) .s1cl { fill: #3d3222; stroke: #a4824a; }
       :root:is([data-theme="dark"], [data-theme="black"]) .s1io { fill: #33421f; stroke: #8fb257; }
       :root:is([data-theme="dark"], [data-theme="black"]) .s1ink, :root:is([data-theme="dark"], [data-theme="black"]) .s1ttl { fill: #e9e7ef; }
@@ -90,7 +92,7 @@ weight: 120
     <marker id="s1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="s1hd"/></marker>
     <marker id="s1r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="s1hr"/></marker>
   </defs>
-  <rect class="s1bg" x="0" y="0" width="760" height="452" rx="10"/>
+  <rect class="s1bg" x="0" y="0" width="760" height="476" rx="10"/>
   <text class="s1ttl" x="40" y="30">服务端</text>
   <text class="s1ttl" x="460" y="30">客户端</text>
   <rect class="s1sv" x="40" y="44" width="260" height="34" rx="6"/>
@@ -101,39 +103,43 @@ weight: 120
   <text class="s1ink" x="54" y="166">bind()　占住 IP 和端口</text>
   <rect class="s1sv" x="40" y="194" width="260" height="34" rx="6"/>
   <text class="s1ink" x="54" y="216">listen()　内核开始替它回握手</text>
-  <rect class="s1sv" x="40" y="264" width="260" height="34" rx="6"/>
-  <text class="s1ink" x="54" y="286">accept()　取走一条建好的连接</text>
-  <rect class="s1io" x="40" y="330" width="260" height="34" rx="6"/>
-  <text class="s1ink" x="54" y="352">read() / write()　用新 fd 收发</text>
-  <rect class="s1sv" x="40" y="396" width="260" height="34" rx="6"/>
-  <text class="s1ink" x="54" y="418">close()　发 FIN</text>
+  <rect class="s1q" x="100" y="246" width="140" height="24" rx="12"/>
+  <text class="s1nt" x="170" y="262" text-anchor="middle">已完成连接队列</text>
+  <rect class="s1sv" x="40" y="288" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="54" y="310">accept()　从队列取走连接</text>
+  <rect class="s1io" x="40" y="354" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="54" y="376">read() / write()　用新 fd 收发</text>
+  <rect class="s1sv" x="40" y="420" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="54" y="442">close()　发 FIN</text>
   <path class="s1ln" d="M170,78 L170,92" marker-end="url(#s1a)"/>
   <path class="s1ln" d="M170,128 L170,142" marker-end="url(#s1a)"/>
   <path class="s1ln" d="M170,178 L170,192" marker-end="url(#s1a)"/>
-  <path class="s1ln" d="M170,228 L170,262" marker-end="url(#s1a)"/>
-  <path class="s1ln" d="M170,298 L170,328" marker-end="url(#s1a)"/>
-  <path class="s1ln" d="M170,364 L170,394" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M170,228 L170,244" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M170,270 L170,286" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M170,322 L170,352" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M170,388 L170,418" marker-end="url(#s1a)"/>
   <rect class="s1cl" x="460" y="44" width="260" height="34" rx="6"/>
   <text class="s1ink" x="474" y="66">socket()</text>
   <rect class="s1cl" x="460" y="194" width="260" height="34" rx="6"/>
   <text class="s1ink" x="474" y="216">connect()　握手完成才返回</text>
-  <rect class="s1io" x="460" y="330" width="260" height="34" rx="6"/>
-  <text class="s1ink" x="474" y="352">write() / read()</text>
-  <rect class="s1cl" x="460" y="396" width="260" height="34" rx="6"/>
-  <text class="s1ink" x="474" y="418">close()　发 FIN</text>
+  <rect class="s1io" x="460" y="354" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="474" y="376">write() / read()</text>
+  <rect class="s1cl" x="460" y="420" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="474" y="442">close()　发 FIN</text>
   <path class="s1ln" d="M590,78 L590,192" marker-end="url(#s1a)"/>
-  <path class="s1ln" d="M590,228 L590,328" marker-end="url(#s1a)"/>
-  <path class="s1ln" d="M590,364 L590,394" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M590,228 L590,352" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M590,388 L590,418" marker-end="url(#s1a)"/>
   <path class="s1net" d="M457,206 L303,206" marker-end="url(#s1r)"/>
   <path class="s1net" d="M303,216 L457,216" marker-end="url(#s1r)"/>
-  <text class="s1nt" x="380" y="198" text-anchor="middle">三次握手（内核完成）</text>
-  <text class="s1mut" x="380" y="234" text-anchor="middle">进入已完成队列</text>
-  <path class="s1net" d="M303,342 L457,342" marker-end="url(#s1r)"/>
-  <path class="s1net" d="M457,352 L303,352" marker-end="url(#s1r)"/>
-  <text class="s1nt" x="380" y="335" text-anchor="middle">字节流</text>
-  <path class="s1net" d="M303,408 L457,408" marker-end="url(#s1r)"/>
-  <path class="s1net" d="M457,418 L303,418" marker-end="url(#s1r)"/>
-  <text class="s1nt" x="380" y="401" text-anchor="middle">四次挥手</text>
+  <text class="s1nt" x="380" y="198" text-anchor="middle">三次握手：SYN / SYN+ACK</text>
+  <path class="s1net" d="M480,228 L480,258 L243,258" marker-end="url(#s1r)"/>
+  <text class="s1nt" x="362" y="251" text-anchor="middle">ACK 到达，连接入队</text>
+  <path class="s1net" d="M303,366 L457,366" marker-end="url(#s1r)"/>
+  <path class="s1net" d="M457,376 L303,376" marker-end="url(#s1r)"/>
+  <text class="s1nt" x="380" y="359" text-anchor="middle">字节流</text>
+  <path class="s1net" d="M303,432 L457,432" marker-end="url(#s1r)"/>
+  <path class="s1net" d="M457,442 L303,442" marker-end="url(#s1r)"/>
+  <text class="s1nt" x="380" y="425" text-anchor="middle">四次挥手</text>
 </svg>
 
 ## 2. 地址和字节序
