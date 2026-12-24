@@ -1,0 +1,752 @@
+---
+title: "Socket Programming: Which Calls the Server and Client Make"
+date: 2026-11-02
+lastmod: 2026-12-24
+slug: "socket-programming"
+description: "For one TCP connection the server calls socket, bind, listen, and accept, while the client needs only socket and connect. Covers what each call does in the kernel, sockaddr_in and network byte order, why nearly every server sets SO_REUSEADDR, and a complete blocking echo server and client; then partial reads and writes, and the path from one process or thread per connection to a Reactor on non-blocking sockets and epoll; and finally UDP, joining multicast groups, batch receive with recvmmsg, and Unix domain sockets."
+summary: "The server binds an address and listens; the kernel completes handshakes, and accept only dequeues a finished connection and returns a new fd. On the client, connect lets the kernel pick the local port. TCP does not promise one full message per read, so reads and writes loop and the protocol defines message boundaries. Concurrency moves from one process or thread per connection to one thread waiting on many non-blocking sockets with epoll. UDP multicast receivers set SO_REUSEADDR, join the group, turn off IP_MULTICAST_ALL, and drain batches with recvmmsg."
+toc: true
+math: false
+group: cpplinux
+topic: net
+weight: 120
+---
+
+Two processes talking over a network each need an endpoint, and that endpoint is a socket. On Linux it is an fd, still read and written with `read` and `write`; what differs is how a connection is set up. The server must claim an address and wait, and the client must know where to find it. This page covers the call sequence on both sides and what each step does in the kernel, builds a working echo server, scales it from one client at a time to thousands on one thread, and ends with UDP, multicast receive, and local sockets.
+
+## 1. One TCP Connection: The Calls on Each Side
+
+### 1.1 A Socket Is an fd: Two Kernel Buffers Plus Protocol State {#socket-fd}
+
+1. **What `socket(AF_INET, SOCK_STREAM, 0)` creates**
+   - **Kernel object**: A send buffer, a receive buffer, and TCP state (sequence numbers, windows, timers), with an fd that refers to them. A new socket has no address and no connection; the calls below fill those in.
+   - **Three arguments**: The first is the address family (`AF_INET` for IPv4, `AF_INET6` for IPv6, `AF_UNIX` for local). The second selects a byte stream or datagrams. Passing 0 for the third picks the default protocol for the first two: TCP for a stream, UDP for datagrams.
+
+2. **Reads and writes copy between user and kernel buffers**
+   - **`write`**: Returns once the data is copied into the send buffer; segmentation, transmission, and waiting for ACKs are the kernel's job. If the send buffer is full, a blocking socket sleeps until space frees up.
+   - **`read`**: Copies out of the receive buffer and sleeps if it is empty.
+   - **A successful `write` means the data reached the local kernel, not the peer**. A network error that happens later is reported by the next read or write.
+
+Because a socket is an fd, the generic file interfaces (`read`, `write`, `close`, `epoll`) all work on it.
+
+### 1.2 Server: socket → bind → listen → accept {#server-calls}
+
+1. **`bind`: claim a fixed address**
+   - **Which IP**: `INADDR_ANY` (0.0.0.0) accepts traffic to this port on every local address; 127.0.0.1 accepts only local traffic; a specific interface address accepts only traffic sent to that address.
+   - **Common failures**: `EADDRINUSE` if the port is taken, `EACCES` for ports below 1024 without privilege (by default), `EADDRNOTAVAIL` if the IP is not local. Port 0 lets the kernel pick a free port, which `getsockname` reports.
+
+2. **`listen`: turn it into a listening socket**
+   - **The kernel handles handshakes**: From here on it answers incoming handshakes and queues finished connections for the program to collect.
+   - **The backlog limits the completed queue**: The effective limit is the smaller of the backlog and `net.core.somaxconn`; larger values are silently capped.
+
+3. **`accept`: take one finished connection off the queue**
+   - **The kernel completes the three-way handshake before `accept`; `accept` only collects the result**: The connection's kernel state already exists when the handshake finishes. `accept` attaches a new fd to it and returns, sleeping if the queue is empty.
+   - **Two kinds of fd**: The new fd talks to this client; the listening fd stays open for the next one.
+   - **How connections are told apart**: Every connection fd has the same local port as the listener. The kernel distinguishes them by the full 4-tuple (both IPs and both ports), so one listening port can carry far more than 65535 connections.
+
+[TCP States](/zh/ref/tcp-states/) (Chinese) covers which handshake step and state each call maps to, and what happens when either queue fills.
+
+### 1.3 Client: socket → connect, With the Kernel Picking the Local Address {#client-calls}
+
+1. **What `connect` does**
+   - **Picks a local address**: Clients normally skip `bind`. The routing table determines the source IP, and the port comes from the ephemeral range (32768–60999 by default). One ephemeral port can serve several destinations at once as long as the 4-tuples differ.
+   - **Performs the handshake**: It sends a SYN and blocks until the SYN+ACK arrives and the ACK is sent, which takes about one round trip.
+
+2. **Check `errno` on failure**
+   - **`ECONNREFUSED`**: The host is up but nothing listens on that port; it replied with RST, so the call fails at once.
+   - **`ETIMEDOUT`**: No response at all. The kernel gives up after several SYN retransmissions, about two minutes by default. To give up sooner, use a non-blocking `connect` with your own timeout (section 4.3).
+   - **`EINTR`**: The handshake continues in the background, so do not simply call `connect` again (it returns `EALREADY`). Wait until the fd is writable, then read the result from `SO_ERROR`.
+   - **Do not reuse a failed socket**: `close` it and create a new one.
+
+3. **Once connected, the two sides are symmetric**
+   - **Transfer and close**: Both use `read` and `write`, and either may `close` first; the side that closes first ends up in TIME_WAIT.
+   - **`close` does not always send FIN**: If another fd refers to the same socket (`dup`, `fork`), `close` only drops a reference. If unread data remains in the receive buffer, `close` sends RST and the peer sees `ECONNRESET`.
+
+<svg viewBox="0 0 760 452" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The server calls socket, setsockopt, bind, listen, and accept in order, then loops over read and write, and finally closes; the client calls socket and connect; the server kernel completes the handshake started by connect and queues the connection before accept takes it" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+  <style>
+    .s1bg  { fill: #fbfaf7; }
+    .s1sv  { fill: #e3ecf6; stroke: #7d98b8; stroke-width: 1.3; }
+    .s1cl  { fill: #f3e6cf; stroke: #b99254; stroke-width: 1.3; }
+    .s1io  { fill: #dcecc6; stroke: #6f8f3f; stroke-width: 1.3; }
+    .s1ink { fill: #1c1b18; font-size: 12.5px; }
+    .s1mut { fill: #6b6558; font-size: 12px; }
+    .s1ttl { fill: #1c1b18; font-size: 14px; font-weight: 700; }
+    .s1ln  { stroke: #6b6558; stroke-width: 1.4; fill: none; }
+    .s1net { stroke: #b4553e; stroke-width: 1.5; fill: none; }
+    .s1nt  { fill: #b4553e; font-size: 12px; }
+    .s1hd  { fill: #6b6558; }
+    .s1hr  { fill: #b4553e; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s1bg { fill: #17161b; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s1sv { fill: #23303f; stroke: #5d7898; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s1cl { fill: #3d3222; stroke: #a4824a; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s1io { fill: #33421f; stroke: #8fb257; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s1ink, :root:is([data-theme="dark"], [data-theme="black"]) .s1ttl { fill: #e9e7ef; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s1mut { fill: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s1ln { stroke: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s1hd { fill: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s1net { stroke: #e08a70; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s1nt, :root:is([data-theme="dark"], [data-theme="black"]) .s1hr { fill: #e08a70; }
+  </style>
+  <defs>
+    <marker id="s1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="s1hd"/></marker>
+    <marker id="s1r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="s1hr"/></marker>
+  </defs>
+  <rect class="s1bg" x="0" y="0" width="760" height="452" rx="10"/>
+  <text class="s1ttl" x="40" y="30">Server</text>
+  <text class="s1ttl" x="460" y="30">Client</text>
+  <rect class="s1sv" x="40" y="44" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="54" y="66">socket(): an fd, no address yet</text>
+  <rect class="s1sv" x="40" y="94" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="54" y="116">setsockopt(SO_REUSEADDR)</text>
+  <rect class="s1sv" x="40" y="144" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="54" y="166">bind(): claim IP and port</text>
+  <rect class="s1sv" x="40" y="194" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="54" y="216">listen(): kernel answers handshakes</text>
+  <rect class="s1sv" x="40" y="264" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="54" y="286">accept(): take a ready connection</text>
+  <rect class="s1io" x="40" y="330" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="54" y="352">read() / write() on the new fd</text>
+  <rect class="s1sv" x="40" y="396" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="54" y="418">close(): send FIN</text>
+  <path class="s1ln" d="M170,78 L170,92" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M170,128 L170,142" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M170,178 L170,192" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M170,228 L170,262" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M170,298 L170,328" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M170,364 L170,394" marker-end="url(#s1a)"/>
+  <rect class="s1cl" x="460" y="44" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="474" y="66">socket()</text>
+  <rect class="s1cl" x="460" y="194" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="474" y="216">connect(): returns once established</text>
+  <rect class="s1io" x="460" y="330" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="474" y="352">write() / read()</text>
+  <rect class="s1cl" x="460" y="396" width="260" height="34" rx="6"/>
+  <text class="s1ink" x="474" y="418">close(): send FIN</text>
+  <path class="s1ln" d="M590,78 L590,192" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M590,228 L590,328" marker-end="url(#s1a)"/>
+  <path class="s1ln" d="M590,364 L590,394" marker-end="url(#s1a)"/>
+  <path class="s1net" d="M458,211 L304,240" marker-end="url(#s1r)"/>
+  <text class="s1nt" x="318" y="200">3-way handshake</text>
+  <text class="s1nt" x="318" y="216">by the kernel</text>
+  <text class="s1mut" x="318" y="258">into completed queue</text>
+  <path class="s1net" d="M304,342 L456,342" marker-end="url(#s1r)"/>
+  <path class="s1net" d="M456,352 L304,352" marker-end="url(#s1r)"/>
+  <text class="s1nt" x="356" y="336">byte stream</text>
+  <path class="s1net" d="M304,413 L456,413" marker-end="url(#s1r)"/>
+  <path class="s1net" d="M456,413 L304,413" marker-end="url(#s1r)"/>
+  <text class="s1nt" x="346" y="406">4-way close</text>
+</svg>
+
+## 2. Addresses and Byte Order
+
+### 2.1 sockaddr_in: Every Address Goes Through One Generic Pointer {#sockaddr}
+
+`bind`, `connect`, and `accept` must handle IPv4, IPv6, and local paths, and C has no overloading, so they all take a `struct sockaddr*` plus a length. On Linux the first field of every address struct is the address family; the kernel reads it first, then interprets the remaining bytes accordingly. IPv4 uses `sockaddr_in`:
+
+```cpp
+struct sockaddr_in {
+    sa_family_t    sin_family;   // AF_INET
+    in_port_t      sin_port;     // port, network byte order
+    struct in_addr sin_addr;     // IPv4 address, network byte order
+    unsigned char  sin_zero[8];  // padding up to the size of sockaddr
+};
+```
+
+- **Cast at the call**: Convert `sockaddr_in*` to `sockaddr*` and pass the size of the actual struct.
+- **Peer may be IPv4 or IPv6**: Receive into a `sockaddr_storage`, which is large enough for any of them, then branch on `ss_family`.
+- **Use `getaddrinfo` to resolve names**: It consults `/etc/hosts` and DNS as configured and returns a list of filled-in `sockaddr`s, possibly both IPv4 and IPv6.
+  - **Try each entry**: Walk the list and `connect` until one succeeds; trying only the first fails on hosts with broken IPv6. Free the list with `freeaddrinfo`.
+  - **Errors are not in `errno`**: Check the return value and print it with `gai_strerror`.
+  - **It blocks**: There is no non-blocking mode, so never call it directly in an event loop.
+
+### 2.2 Network Byte Order: Multi-Byte Integers Are Big-Endian {#byte-order}
+
+Port 9000 is 0x2328 as a 2-byte integer. x86 and mainstream ARM systems are little-endian and store the low byte first, so memory holds `28 23`. TCP/IP headers are big-endian, high byte first, so the wire must carry `23 28`. The value therefore has to be converted before it goes into a header. Output on x86:
+
+```text
+9000 = 0x2328, in memory: 28 23
+after htons, in memory: 23 28
+192.168.1.1 network order: 192 168 1 1
+```
+
+- **The names give the direction**: h is host, n is network, s is 16 bits (ports), l is 32 bits (IPv4 addresses). `htons` converts a port from host to network order and `ntohs` converts back; `htonl` and `ntohl` work the same way. On big-endian machines they do nothing, so calling them is always correct.
+- **Use `inet_pton` for address strings**: It turns dotted decimal into 4 bytes already in network order, so no `htonl` is needed. It returns 1 on success and 0, not -1, for a malformed string, so test for `!= 1`. `inet_ntop` does the reverse for printing a peer address.
+- **Only the port and address in `sockaddr` need converting, because the kernel puts them into protocol headers**: The kernel does not interpret the bytes you `write`. The byte order of integers inside them is up to your protocol, as long as both ends agree.
+
+### 2.3 SO_REUSEADDR: Restarting Without Being Blocked by TIME_WAIT {#so-reuseaddr}
+
+1. **The problem it solves**
+   - **Symptom**: Connections the server closed first stay in TIME_WAIT for 60 s and still hold the local port. A restarted server fails to `bind` that port with `EADDRINUSE` for up to a minute.
+   - **Fix**: Set `SO_REUSEADDR` before `bind`. As long as no socket is listening on the port, `bind` succeeds whether the leftovers are in TIME_WAIT or still-open old connections.
+   - **Both the old and new sockets need it**: Linux's conflict check also looks at whether the old socket had the option set (connections inherit it from the listener). If the previous version did not set it, the first restart after adding it can still fail.
+
+2. **It does not let two processes listen on the same port**
+   - **A second TCP listener still fails**: To share a port between listeners, use `SO_REUSEPORT`. Every socket, including the first, must set it before `bind`, and all must belong to the same user. The kernel spreads new connections across them by 4-tuple hash, so several processes or threads can each `accept` on their own socket.
+   - **Scaling down drops connections**: When one of those listeners closes, connections already in its queue but not yet accepted are reset by default.
+   - **UDP behaves differently**: UDP sockets that all set `SO_REUSEADDR` can bind the same port at the same time, which multicast receivers rely on (section 5.2).
+
+Section 2 of [TCP States](/zh/ref/tcp-states/) (Chinese) explains why TIME_WAIT must wait and what to do when a client runs out of ports.
+
+## 3. A Complete Echo Server
+
+### 3.1 Server: One Client at a Time {#echo-server}
+
+It sends back whatever it receives and accepts the next client once the current one disconnects:
+
+```cpp
+// echo_server.cpp: an echo server that serves one client at a time
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#include <cerrno>
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
+
+static void die(const char* what) { std::perror(what); std::exit(1); }
+
+// write may accept only part of the data, so loop until it is all written
+static bool write_all(int fd, const char* p, size_t n) {
+    while (n > 0) {
+        ssize_t k = write(fd, p, n);
+        if (k < 0) {
+            if (errno == EINTR) continue;           // interrupted by a signal: retry
+            return false;
+        }
+        p += k;
+        n -= static_cast<size_t>(k);
+    }
+    return true;
+}
+
+int main() {
+    std::signal(SIGPIPE, SIG_IGN);                 // writing to a dead connection reports EPIPE, doesn't kill us
+
+    int lfd = socket(AF_INET, SOCK_STREAM, 0);     // (1) a TCP socket with no address yet
+    if (lfd < 0) die("socket");
+    int on = 1;                                    // don't let old connections hold the port on restart
+    if (setsockopt(lfd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on) < 0) die("setsockopt");
+
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(9000);                   // port in network byte order
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);      // accept on every local address
+    if (bind(lfd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) < 0) die("bind");  // (2)
+    if (listen(lfd, SOMAXCONN) < 0) die("listen");                                     // (3)
+
+    for (;;) {
+        sockaddr_in peer{};
+        socklen_t len = sizeof peer;
+        int cfd = accept(lfd, reinterpret_cast<sockaddr*>(&peer), &len);  // (4) take a finished connection
+        if (cfd < 0) {
+            if (errno == EINTR || errno == ECONNABORTED) continue;        // affects only this connection
+            die("accept");
+        }
+        char ip[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &peer.sin_addr, ip, sizeof ip);
+        std::printf("client %s:%d\n", ip, ntohs(peer.sin_port));
+
+        char buf[4096];
+        for (;;) {
+            ssize_t n = read(cfd, buf, sizeof buf);    // (5) take whatever is buffered
+            if (n == 0) break;                         // peer closed its sending side
+            if (n < 0) {
+                if (errno == EINTR) continue;
+                break;                                 // e.g. the peer sent RST
+            }
+            if (!write_all(cfd, buf, static_cast<size_t>(n))) break;
+        }
+        close(cfd);                                    // (6) send FIN
+    }
+}
+```
+
+- **`accept`'s `len` is a value-result argument**: It holds the buffer size on entry and the actual address length on return, so reset it before every call.
+- **`read` returns 0**: The peer sent FIN and no more data will come. It may only have half-closed and still be waiting for a reply, so finish writing before `close`; this server already does, since it writes back after every read.
+- **`read` returns -1 with `ECONNRESET`**: The peer sent RST.
+- **An `accept` error does not mean the server is broken**: Linux reports network errors already pending on the new connection (`ENETUNREACH`, `EHOSTUNREACH`, `EPROTO`, and so on) through `accept`. A long-running service should log them and keep accepting rather than exit as this example does.
+
+Compile and run it, connect with `nc 127.0.0.1 9000`, and every line you type comes back.
+
+### 3.2 Client {#echo-client}
+
+```cpp
+// echo_client.cpp: send one message, wait for the echo
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#include <cerrno>
+#include <cstdio>
+#include <cstring>
+
+int main(int argc, char** argv) {
+    const char* host = argc > 1 ? argv[1] : "127.0.0.1";
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) { std::perror("socket"); return 1; }
+
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(9000);
+    if (inet_pton(AF_INET, host, &addr.sin_addr) != 1) {    // "127.0.0.1" → 4 bytes, network byte order
+        std::fprintf(stderr, "bad address: %s\n", host);
+        return 1;
+    }
+    if (connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) < 0) {  // the handshake happens here
+        std::perror("connect");
+        return 1;
+    }
+
+    const char* msg = "hello";
+    size_t want = std::strlen(msg);
+    for (size_t sent = 0; sent < want; ) {     // same idea as the server's write_all
+        ssize_t n = send(fd, msg + sent, want - sent, MSG_NOSIGNAL);
+        if (n < 0 && errno == EINTR) continue;
+        if (n < 0) { std::perror("send"); return 1; }
+        sent += static_cast<size_t>(n);
+    }
+
+    char buf[64];
+    size_t got = 0;
+    while (got < want) {                       // the echo may arrive in pieces: stop only when complete
+        ssize_t n = read(fd, buf + got, want - got);
+        if (n < 0 && errno == EINTR) continue;
+        if (n < 0) { std::perror("read"); return 1; }
+        if (n == 0) { std::fprintf(stderr, "server closed early\n"); return 1; }
+        got += static_cast<size_t>(n);
+    }
+    std::printf("echo: %.*s\n", static_cast<int>(got), buf);
+    close(fd);
+}
+```
+
+- **Stop only when everything has arrived**: The client knows it sent 5 bytes, so it reads until it has 5 instead of assuming one read is enough.
+- **Writing everything before reading deadlocks on large data**: If the client only writes, the echo fills its receive buffer, the server blocks in `write` and stops reading, and the client then blocks in `write` too. For bulk data, interleave reads and writes with a non-blocking socket or two threads.
+
+### 3.3 TCP Is a Byte Stream: read and write May Both Be Partial {#partial-io}
+
+1. **Reading: one `read` is not one message**
+   - **Boundaries are not preserved**: If one end writes `"hello"` and then `"world"`, the other may read `"helloworld"` at once, or `"hel"` first and the rest later. Each read returns whatever has accumulated in the receive buffer.
+   - **The application protocol must define message boundaries**: Fixed-length messages; delimiters, such as newlines or the blank line that ends HTTP headers; or a length given ahead of the message, as HTTP's `Content-Length` does for the body.
+   - **The receiver needs its own buffer**: Accumulate bytes, process each complete message, and keep the remainder for the next one. [TCP and UDP, section 5](/ref/tcp-reliability/#sticky-packets) covers the causes and a complete frame decoder.
+
+2. **Writing: the return value may be less than requested**
+   - **Blocking sockets**: `write` usually returns only after copying everything into the send buffer, but a signal after a partial copy, or an expired `SO_SNDTIMEO`, makes it return the count so far.
+   - **Non-blocking sockets**: `write` accepts as much as fits and returns `EAGAIN` when nothing fits. That is why `write_all` in 3.1 loops and resumes where it stopped.
+
+3. **Writing after the peer has closed**
+   - **What happens**: The first `write` often succeeds because the data only enters the local buffer, and the peer answers with RST. The next `write` returns `EPIPE` and the kernel sends `SIGPIPE`, which kills the process by default.
+   - **Handling**: Call `signal(SIGPIPE, SIG_IGN)` at startup, or use `send(fd, buf, n, MSG_NOSIGNAL)` instead of `write`, and treat it as an ordinary error.
+
+4. **`EINTR`: a signal arrives while the call is asleep**
+   - **When you see it**: glibc's `signal()` sets `SA_RESTART`, so `read`, `write`, and `accept` restart automatically. They return `EINTR` if the handler was installed by `sigaction` without that flag, or if the socket has a send or receive timeout.
+   - **`epoll_wait` and `poll` never restart automatically**, so always be ready to retry.
+
+## 4. Serving Many Clients at Once
+
+### 4.1 One Process per Connection: fork {#fork-per-conn}
+
+While the server in 3.1 serves one client, the others wait in the queue. The most direct fix is to `fork` a child for each accepted connection while the parent goes straight back to `accept`:
+
+```cpp
+signal(SIGCHLD, SIG_IGN);                 // the kernel reaps exited children: no zombies
+for (;;) {
+    int cfd = accept(lfd, nullptr, nullptr);
+    if (cfd < 0) continue;
+    pid_t pid = fork();
+    if (pid == 0) {                       // child
+        close(lfd);                       // the child doesn't need the listening socket
+        serve(cfd);
+        close(cfd);
+        _exit(0);
+    }
+    if (pid < 0) perror("fork");          // process limit reached: drop this connection
+    close(cfd);                           // parent drops its copy, leaving the child's as the only reference
+}
+```
+
+- **The parent must `close(cfd)`**: After `fork`, parent and child each have an fd table entry for the same connection, and the kernel sends FIN only when the last reference closes. Otherwise the connection stays open after the child finishes, the client never sees FIN, and the parent leaks fds.
+- **Children must be reaped**: Either ignore `SIGCHLD`, or loop on `waitpid(-1, nullptr, WNOHANG)` in its handler until nothing is left to reap. The loop matters because several children exiting together may produce only one signal.
+- **The benefit is isolation**: A crash while handling one connection kills only that child.
+- **The cost is high**: Each connection needs a process, `fork` copies page tables, and switching between processes changes address spaces. Hundreds of connections are fine; tens of thousands are not.
+
+[Processes, Threads, and fork](/zh/ref/process-thread-fork/) (Chinese) covers `fork` and copy-on-write in detail.
+
+### 4.2 One Thread per Connection {#thread-per-conn}
+
+Replace `fork` with `std::thread(serve, cfd).detach()` to get one thread per connection, with `serve` responsible for the final `close(cfd)`.
+
+- **Benefits**: Threads are cheaper to create than processes, switching between them keeps the same page tables, and they share data directly. The code is still blocking and reads top to bottom for each connection.
+- **Isolation is gone**: A segfault in one thread takes down the process and every connection. If a thread cannot be created, `std::thread` throws `std::system_error`, which also ends the process if uncaught.
+- **Thread count equals connection count**:
+  - **Memory**: Each thread has its own stack (Linux reserves 8 MiB of virtual space by default and uses physical memory only for touched pages), plus a kernel stack and scheduler structures.
+  - **Switching**: Threads spend most of their time asleep in `read`, where they use no CPU, but each message requires a wakeup and a context switch. With many active connections, time goes into switching and rewarming caches.
+- **A fixed-size thread pool does not help**: A thread blocked in `read` on a slow client is occupied, and slow connections soon fill the pool.
+
+This is the C10K problem: ten thousand connections should not need ten thousand threads. **The root cause is that waiting for data occupies a whole thread; to need fewer threads, waiting must stop occupying one.**
+
+### 4.3 Non-Blocking Sockets: EAGAIN Instead of Sleeping {#nonblocking}
+
+1. **Enabling it**
+   - **Existing fd**: `fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)`. For a new socket, pass `SOCK_NONBLOCK` to `socket`.
+   - **Accepted fds do not inherit it**: On Linux a non-blocking listener still yields blocking connections, so set it explicitly with `accept4(..., SOCK_NONBLOCK)`.
+
+2. **How each call changes**
+   - **`read`**: Returns -1 with `EAGAIN` when there is no data (the same value as `EWOULDBLOCK` on Linux). A return of 0 still means the peer closed; do not confuse the two.
+   - **`write`**: Returns `EAGAIN` when the send buffer is full, or writes only part of the data.
+   - **`accept`**: Returns `EAGAIN` when the queue is empty.
+   - **`connect`**: Usually returns `EINPROGRESS`. Wait until the fd is writable, then check the outcome with `getsockopt(fd, SOL_SOCKET, SO_ERROR, ...)`. Writability alone is not enough, because a failed handshake also makes the fd writable.
+
+3. **It needs epoll, and epoll needs it**
+   - **Non-blocking alone is not enough**: Trying thousands of fds one by one is wasteful, so ask the kernel with one `epoll_wait` which fds are ready and touch only those.
+   - **epoll alone is not enough**: In a single-threaded event loop, any blocking call stalls every connection. Edge-triggered mode requires reading until `EAGAIN`, and a blocking fd would sleep forever once drained.
+   - **Level-triggered mode needs it too**: "Readable" describes the moment of notification. By the time you call `accept`, another thread sharing the listener may have taken that connection, and a UDP datagram may be discarded at read time for a bad checksum.
+
+[epoll](/zh/ref/epoll-internals/) (Chinese) explains how epoll looks only at ready fds and how level- and edge-triggered modes differ.
+
+### 4.4 Reactor: One Thread Waits for Events and Dispatches Them to Handlers {#reactor}
+
+Combining the two gives the Reactor pattern. An event loop blocks in `epoll_wait`, the only place the thread ever sleeps. When it wakes, it calls the handler registered for each ready fd. Handlers do only non-blocking work and return to the loop at once.
+
+```cpp
+// reactor.cpp: one thread, one epoll instance, non-blocking sockets
+#include <netinet/in.h>
+#include <sys/epoll.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#include <cerrno>
+#include <cstdio>
+
+int make_listener();                      // socket + bind + listen as above, but with SOCK_NONBLOCK
+
+static void on_readable(int fd) {         // edge-triggered: read until EAGAIN
+    char buf[4096];
+    for (;;) {
+        ssize_t n = read(fd, buf, sizeof buf);
+        if (n > 0) { /* process n bytes; replies must also handle partial writes */ continue; }
+        if (n == 0) { close(fd); return; }                 // peer closed
+        if (errno == EAGAIN || errno == EWOULDBLOCK) return;  // drained for now
+        if (errno == EINTR) continue;
+        close(fd); return;
+    }
+}
+
+int main() {
+    int lfd = make_listener();
+    int ep = epoll_create1(EPOLL_CLOEXEC);
+    epoll_event ev{};
+    ev.events = EPOLLIN;                                   // level-triggered for the listener
+    ev.data.fd = lfd;
+    epoll_ctl(ep, EPOLL_CTL_ADD, lfd, &ev);
+
+    epoll_event evs[64];
+    for (;;) {
+        int n = epoll_wait(ep, evs, 64, -1);               // the only place we sleep; -1 on a signal: just loop again
+        for (int i = 0; i < n; ++i) {
+            int fd = evs[i].data.fd;
+            if (fd == lfd) {                               // listener readable = new connections
+                for (;;) {
+                    int cfd = accept4(lfd, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
+                    if (cfd < 0) {
+                        if (errno == EINTR || errno == ECONNABORTED) continue;
+                        break;                             // EAGAIN: batch done; EMFILE: see below
+                    }
+                    epoll_event cev{};
+                    cev.events = EPOLLIN | EPOLLET;
+                    cev.data.fd = cfd;
+                    if (epoll_ctl(ep, EPOLL_CTL_ADD, cfd, &cev) < 0) close(cfd);
+                }
+            } else {
+                on_readable(fd);                           // dispatch to this connection's handler
+            }
+        }
+    }
+}
+```
+
+1. **A real server gives each connection two buffers**
+   - **Input buffer**: Accumulates bytes until a full message can be processed (section 3.3).
+   - **Output buffer**: When `write` returns `EAGAIN`, store the remainder and add `EPOLLOUT` for that fd. Resume when it is writable, and remove `EPOLLOUT` once everything is written. Otherwise, in level-triggered mode, `epoll_wait` keeps reporting it writable because the send buffer almost always has room, and the loop spins.
+   - **Cap the output buffer**: If a client sends requests but never reads replies, the backlog grows until memory runs out. Past the cap, stop reading from that connection or disconnect it.
+
+2. **Three easily missed edge cases**
+   - **Running out of fds (`EMFILE`) makes the loop spin**: `accept4` fails but the connection stays queued, so the level-triggered listener is reported on every iteration at 100% CPU. Common fixes are to stop watching the listener temporarily, or to keep a spare fd in reserve and use it to accept and immediately close the connection.
+   - **One fast connection can starve the rest**: If the peer keeps sending, "read until `EAGAIN`" never ends. Cap the bytes read per turn and remember unfinished connections for the next iteration.
+   - **fd numbers get reused**: If a handler closes a different connection, its fd number may go to a new connection while the current batch still holds an event for the old one. A common fix is to defer `close` until the batch is done.
+
+3. **Using multiple cores**
+   - **One loop per thread**: The main loop only accepts and hands connections to worker loops in turn. All I/O for a connection then stays on its worker thread, with no locks. muduo and Netty both work this way.
+   - **Send slow work to a [thread pool](/zh/ref/thread-pool-future/) (Chinese)**: If a message needs heavy computation or a blocking call (a database query, a disk read), compute elsewhere and pass the result back to the connection's own loop for writing, waking that loop with an `eventfd`. The connection may be gone by then, so the code must be able to detect that.
+
+4. **Reactor vs. Proactor**
+   - **Reactor**: epoll only says "you can read now"; you still call `read` to copy the data.
+   - **Proactor**: The program submits "read into this buffer" and is notified when the kernel has finished. Windows IOCP and Linux io_uring work this way.
+
+**The Reactor has one constraint: never block in the event loop, because a single blocking call stalls every connection on that loop.**
+
+<svg viewBox="0 0 760 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three concurrency models: one process per connection, where the parent accepts and forks a child; one thread per connection, where thread count equals connection count; and one thread plus epoll, where every connection is registered with epoll and the event loop dispatches ready events to per-connection callbacks" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+  <style>
+    .s2bg  { fill: #fbfaf7; }
+    .s2pn  { fill: #f4f2ec; stroke: #d6d1c4; stroke-width: 1.2; }
+    .s2top { fill: #e3ecf6; stroke: #7d98b8; stroke-width: 1.3; }
+    .s2wk  { fill: #f3e6cf; stroke: #b99254; stroke-width: 1.3; }
+    .s2ev  { fill: #dcecc6; stroke: #6f8f3f; stroke-width: 1.3; }
+    .s2cn  { fill: #fbfaf7; stroke: #6b6558; stroke-width: 1.2; }
+    .s2ink { fill: #1c1b18; font-size: 12.5px; }
+    .s2mut { fill: #6b6558; font-size: 12px; }
+    .s2ttl { fill: #1c1b18; font-size: 14px; font-weight: 700; }
+    .s2ln  { stroke: #6b6558; stroke-width: 1.3; fill: none; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s2bg { fill: #17161b; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s2pn { fill: #1f1e24; stroke: #3a3842; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s2top { fill: #23303f; stroke: #5d7898; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s2wk { fill: #3d3222; stroke: #a4824a; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s2ev { fill: #33421f; stroke: #8fb257; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s2cn { fill: #17161b; stroke: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s2ink, :root:is([data-theme="dark"], [data-theme="black"]) .s2ttl { fill: #e9e7ef; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s2mut { fill: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s2ln { stroke: #a19caf; }
+  </style>
+  <rect class="s2bg" x="0" y="0" width="760" height="300" rx="10"/>
+  <rect class="s2pn" x="12" y="12" width="236" height="276" rx="8"/>
+  <text class="s2ttl" x="26" y="38">One process per connection</text>
+  <rect class="s2top" x="56" y="54" width="148" height="34" rx="6"/>
+  <text class="s2ink" x="130" y="76" text-anchor="middle">parent: accept</text>
+  <path class="s2ln" d="M130,88 L54,128"/>
+  <path class="s2ln" d="M130,88 L130,128"/>
+  <path class="s2ln" d="M130,88 L206,128"/>
+  <text class="s2mut" x="136" y="122">fork</text>
+  <rect class="s2wk" x="24" y="128" width="60" height="34" rx="6"/>
+  <text class="s2ink" x="54" y="150" text-anchor="middle">child</text>
+  <rect class="s2wk" x="100" y="128" width="60" height="34" rx="6"/>
+  <text class="s2ink" x="130" y="150" text-anchor="middle">child</text>
+  <rect class="s2wk" x="176" y="128" width="60" height="34" rx="6"/>
+  <text class="s2ink" x="206" y="150" text-anchor="middle">child</text>
+  <path class="s2ln" d="M54,162 L54,190"/>
+  <path class="s2ln" d="M130,162 L130,190"/>
+  <path class="s2ln" d="M206,162 L206,190"/>
+  <circle class="s2cn" cx="54" cy="200" r="10"/>
+  <circle class="s2cn" cx="130" cy="200" r="10"/>
+  <circle class="s2cn" cx="206" cy="200" r="10"/>
+  <text class="s2mut" x="26" y="238">A crash kills only one connection</text>
+  <text class="s2mut" x="26" y="258">fork and address-space switch: costly</text>
+  <rect class="s2pn" x="262" y="12" width="236" height="276" rx="8"/>
+  <text class="s2ttl" x="276" y="38">One thread per connection</text>
+  <rect class="s2top" x="306" y="54" width="148" height="34" rx="6"/>
+  <text class="s2ink" x="380" y="76" text-anchor="middle">main: accept</text>
+  <path class="s2ln" d="M380,88 L304,128"/>
+  <path class="s2ln" d="M380,88 L380,128"/>
+  <path class="s2ln" d="M380,88 L456,128"/>
+  <rect class="s2wk" x="274" y="128" width="60" height="34" rx="6"/>
+  <text class="s2ink" x="304" y="150" text-anchor="middle">thread</text>
+  <rect class="s2wk" x="350" y="128" width="60" height="34" rx="6"/>
+  <text class="s2ink" x="380" y="150" text-anchor="middle">thread</text>
+  <rect class="s2wk" x="426" y="128" width="60" height="34" rx="6"/>
+  <text class="s2ink" x="456" y="150" text-anchor="middle">thread</text>
+  <path class="s2ln" d="M304,162 L304,190"/>
+  <path class="s2ln" d="M380,162 L380,190"/>
+  <path class="s2ln" d="M456,162 L456,190"/>
+  <circle class="s2cn" cx="304" cy="200" r="10"/>
+  <circle class="s2cn" cx="380" cy="200" r="10"/>
+  <circle class="s2cn" cx="456" cy="200" r="10"/>
+  <text class="s2mut" x="276" y="238">Linear code; blocking is fine</text>
+  <text class="s2mut" x="276" y="258">Threads = connections, most asleep</text>
+  <rect class="s2pn" x="512" y="12" width="236" height="276" rx="8"/>
+  <text class="s2ttl" x="526" y="38">One thread + epoll</text>
+  <rect class="s2ev" x="556" y="54" width="148" height="34" rx="6"/>
+  <text class="s2ink" x="630" y="76" text-anchor="middle">epoll_wait</text>
+  <path class="s2ln" d="M630,88 L630,128"/>
+  <rect class="s2ev" x="540" y="128" width="180" height="34" rx="6"/>
+  <text class="s2ink" x="630" y="150" text-anchor="middle">dispatch to callbacks</text>
+  <path class="s2ln" d="M554,190 L600,162"/>
+  <path class="s2ln" d="M630,190 L630,162"/>
+  <path class="s2ln" d="M706,190 L660,162"/>
+  <circle class="s2cn" cx="554" cy="200" r="10"/>
+  <circle class="s2cn" cx="630" cy="200" r="10"/>
+  <circle class="s2cn" cx="706" cy="200" r="10"/>
+  <text class="s2mut" x="526" y="238">Thread count is fixed</text>
+  <text class="s2mut" x="526" y="258">One blocking callback stalls all</text>
+</svg>
+
+## 5. UDP and Local Sockets
+
+### 5.1 UDP: No Connection, One Datagram per recvfrom {#udp}
+
+A UDP socket from `socket(AF_INET, SOCK_DGRAM, 0)` has no handshake, so there is no `listen` or `accept`. The server binds a port and calls `recvfrom`, which returns the data and fills in the sender's address; passing that address to `sendto` sends the reply. A client can skip `bind`, and the kernel picks an ephemeral port on its first `sendto`:
+
+```cpp
+int main() {                                  // UDP echo: no listen, no accept
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) { std::perror("socket"); return 1; }
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(9001);
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    if (bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) < 0) { std::perror("bind"); return 1; }
+    static char buf[65536];                   // max IPv4 UDP payload is 65507 bytes, so nothing is truncated
+    for (;;) {
+        sockaddr_in peer{};
+        socklen_t len = sizeof peer;
+        ssize_t n = recvfrom(fd, buf, sizeof buf, 0, reinterpret_cast<sockaddr*>(&peer), &len);  // exactly one datagram
+        if (n < 0) continue;                  // n == 0 is a valid empty datagram, not a close
+        sendto(fd, buf, static_cast<size_t>(n), 0, reinterpret_cast<sockaddr*>(&peer), len);       // reply to the sender
+    }
+}
+```
+
+1. **How the interface differs from TCP**
+   - **One socket, many clients**: Each datagram identifies its sender, so the server handles many clients without `fork` or threads.
+   - **UDP preserves message boundaries: one `sendto` is one `recvfrom`**, never split and never merged with the next.
+   - **A small buffer truncates**: The excess is discarded, and `recvfrom` reports no error by default. With `recvmsg`, check for `MSG_TRUNC` in `msg_flags`.
+
+2. **It is unreliable, so keep datagrams small**
+   - **Loss, duplication, and reordering are all possible**, and there is no flow or congestion control. A successful `sendto` only means the local stack took the datagram; if you send faster than the peer reads, its receive buffer fills and the rest is dropped.
+   - **Keep the payload within 1472 B**: That is the most an option-free IPv4 datagram can carry unfragmented over standard Ethernet (1500 B MTU). Anything larger is fragmented at the IP layer, and losing one fragment loses the whole datagram. Low-latency UDP protocols typically cap each datagram at 1200–1400 B.
+   - See [TCP and UDP, section 1.2](/ref/tcp-reliability/#udp) for MTU fragmentation, DF, and receive-buffer overflow.
+
+3. **UDP sockets can `connect` too**
+   - **Nothing is sent**: The kernel just records a default peer. You can then use `send` and `recv`, and datagrams from other addresses are filtered out.
+   - **Errors become visible**: If nothing listens on the peer's port, the returning ICMP error surfaces as `ECONNREFUSED` on a later send or receive. An unconnected socket does not see it by default.
+
+4. **Replies from a multi-homed host may carry the wrong source address**
+   - **Cause**: With `INADDR_ANY`, the routing table picks the source IP for `sendto`, which may not be the address the client sent to. A client that called `connect` drops such a reply.
+   - **Fix**: Bind one socket per local address, or use `IP_PKTINFO` to read each datagram's destination address and set it as the source of the reply.
+
+DNS queries, audio/video, games, and QUIC all run over UDP: they either do not need reliability or implement what they need in the application.
+
+### 5.2 UDP Multicast and Batch Receive {#udp-multicast}
+
+With multicast, a sender transmits one copy to a group address (224.0.0.0–239.255.255.255) and the network replicates it to every host that joined the group. Most exchange market data is distributed this way. The receiver is still an ordinary UDP socket; what is new is joining the group and receiving fast enough.
+
+1. **Joining a multicast group**
+   - **`SO_REUSEADDR`**: When several processes or sockets on one host receive on the same port, each must set it before `bind`, or the second `bind` fails with `EADDRINUSE`. Every matching socket gets its own copy of a multicast datagram; a unicast datagram goes to only one of them.
+   - **`bind` to the port**: Use `INADDR_ANY`, or on Linux the group address itself. Do not use the NIC's own unicast address: the kernel compares it with the datagram's destination (the group address), finds no match, and delivers no multicast at all.
+   - **`IP_ADD_MEMBERSHIP`**: `imr_multiaddr` is the group, and `imr_interface` selects the receiving NIC by its local IP. The kernel sends an IGMP report so that switches forward the group. `INADDR_ANY` lets the routing table choose, which often picks the wrong NIC on a multi-homed host.
+   - **Leaving**: Use `IP_DROP_MEMBERSHIP`, or close the socket and the kernel does it. A socket can join 20 groups by default (`net.ipv4.igmp_max_memberships`); beyond that the call fails with `ENOBUFS`.
+
+2. **Pitfall: other groups on the same port leak in**
+   - **Symptom**: Feeds A and B use different groups on the same port. Two sockets bind `INADDR_ANY` and join one group each, yet each socket receives both feeds.
+   - **Cause**: Joining controls what the host receives, not which socket gets it. Linux's `IP_MULTICAST_ALL` defaults to 1, so a socket bound to `INADDR_ANY` receives every group on that port that any process on the host has joined.
+   - **Two fixes**, which can be combined:
+
+| Approach | Only this group's datagrams | Separates the same group arriving on two NICs | Blocks unicast sent to this port |
+|---|---|---|---|
+| Set `IP_MULTICAST_ALL = 0` | Yes | Yes, only the NIC named in the join | No |
+| `bind` to the group address | Yes | No | Yes |
+
+3. **Receive buffer**
+   - **`SO_RCVBUF` is silently capped**: Values above `net.core.rmem_max` raise no error and are cut to the limit. Raise `rmem_max` first, then confirm with `getsockopt`, which returns the doubled value because the kernel includes bookkeeping overhead. `SO_RCVBUFFORCE` bypasses the limit with `CAP_NET_ADMIN`.
+   - **It holds less than its nominal size**: Each datagram is charged for the kernel memory it occupies, metadata included, so small datagrams are especially expensive. See [TCP and UDP, section 1.2](/ref/tcp-reliability/#udp) for diagnosing overflow.
+
+4. **How to wait when there is no data**
+   - **Blocking with a timeout**: When `SO_RCVTIMEO` expires, the call returns -1 with `EAGAIN`, giving the main loop a chance to handle retransmission and shutdown. It has no effect on non-blocking sockets, `poll`, or `epoll_wait`.
+   - **Non-blocking**: `SOCK_NONBLOCK` applies to the whole socket, `MSG_DONTWAIT` to a single call. If one thread reads two feeds, do not alternate blocking reads, since a silent feed delays the other; use `poll`, or spin over both without blocking.
+
+5. **`recvmsg`: one datagram per call, with more information**
+   - **Scatter read**: An `iovec` array can place the header and body directly in two buffers.
+   - **Ancillary data (cmsg)**: `SO_RXQ_OVFL` reports how many datagrams this socket has dropped in total; it rides on a later datagram and is absent if nothing was dropped. `SO_TIMESTAMPING` attaches hardware timestamps; the NIC must support them and they must first be enabled with `SIOCSHWTSTAMP`.
+   - **Reset `msg_controllen` before every call**: The kernel overwrites it with the length it wrote, so without a reset the next call may have no room for ancillary data. The same goes for `msg_namelen`.
+
+6. **`recvmmsg`: one system call, one batch**
+   - **What it saves**: It takes up to N datagrams per call and spreads the kernel entry and exit cost over the batch. Each datagram still pays for the protocol stack and the copy, and there is no gain when the queue usually holds a single datagram.
+   - **The `timeout` argument cannot bound the wait**: The kernel checks it only after each datagram arrives. If a few arrive, fewer than N, and then nothing more, the call blocks indefinitely; the man page documents this under BUGS.
+   - **Correct use**: Pass `MSG_DONTWAIT` with a `nullptr` timeout to take whatever is there and return at once; with `MSG_DONTWAIT` the timeout has no purpose anyway. To sleep while waiting, call `poll` first, or use `MSG_WAITFORONE`, which waits only for the first datagram, with `SO_RCVTIMEO` bounding that wait.
+
+Putting it together, following `udp_receiver.h` in the [order book project](/zh/projects/orderbook-structure/) (Chinese):
+
+```cpp
+// mcast_recv.cpp: join one multicast group and receive in non-blocking batches (C++20)
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <array>
+#include <cerrno>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <span>
+
+static void die(const char* what) { std::perror(what); std::exit(1); }
+
+static void set_int(int fd, int level, int name, int value, const char* what) {
+    if (setsockopt(fd, level, name, &value, sizeof value) < 0) die(what);
+}
+
+int open_mcast(const char* group, std::uint16_t port, const char* iface_ip) {
+    int fd = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK, 0);
+    if (fd < 0) die("socket");
+    set_int(fd, SOL_SOCKET, SO_REUSEADDR, 1, "SO_REUSEADDR");        // let several sockets bind this port
+
+    constexpr int kRcvBuf = 8 << 20;                                 // 8 MiB
+    set_int(fd, SOL_SOCKET, SO_RCVBUF, kRcvBuf, "SO_RCVBUF");
+    int actual = 0;
+    socklen_t len = sizeof actual;
+    getsockopt(fd, SOL_SOCKET, SO_RCVBUF, &actual, &len);            // reads back the doubled value
+    if (actual / 2 < kRcvBuf) std::fprintf(stderr, "SO_RCVBUF capped at %d, raise net.core.rmem_max\n", actual / 2);
+
+    set_int(fd, IPPROTO_IP, IP_MULTICAST_ALL, 0, "IP_MULTICAST_ALL");  // before bind: packets may arrive as soon as we bind
+
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(port);
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);                        // or the group address itself
+    if (bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) < 0) die("bind");
+
+    ip_mreq mreq{};
+    if (inet_pton(AF_INET, group, &mreq.imr_multiaddr) != 1 ||       // which group to join
+        inet_pton(AF_INET, iface_ip, &mreq.imr_interface) != 1) {    // which NIC to receive on
+        std::fprintf(stderr, "bad group or interface address\n");
+        std::exit(1);
+    }
+    if (setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &mreq, sizeof mreq) < 0) die("IP_ADD_MEMBERSHIP");
+    return fd;
+}
+
+template <class OnPacket>
+void recv_loop(int fd, OnPacket&& on_packet) {
+    constexpr std::size_t kBatch = 32, kMaxDatagram = 2048;
+    static std::array<std::array<std::uint8_t, kMaxDatagram>, kBatch> bufs;
+    std::array<iovec, kBatch> iov{};
+    std::array<mmsghdr, kBatch> msgs{};
+    for (std::size_t i = 0; i < kBatch; ++i) {                       // wire up once, reuse every round
+        iov[i] = {bufs[i].data(), bufs[i].size()};
+        msgs[i].msg_hdr.msg_iov = &iov[i];
+        msgs[i].msg_hdr.msg_iovlen = 1;
+    }
+    for (;;) {
+        int n = recvmmsg(fd, msgs.data(), kBatch, MSG_DONTWAIT, nullptr);  // take what is there, never wait
+        if (n < 0) {
+            if (errno == EAGAIN || errno == EINTR) continue;         // empty: busy-poll, occupying one core
+            die("recvmmsg");
+        }
+        for (std::size_t i = 0; i < static_cast<std::size_t>(n); ++i) {
+            if (msgs[i].msg_hdr.msg_flags & MSG_TRUNC) continue;     // larger than the buffer: unusable
+            on_packet(std::span<const std::uint8_t>(bufs[i].data(), msgs[i].msg_len));
+        }
+    }
+}
+```
+
+- **Consume or copy inside the callback**: The next round overwrites the buffers the `span`s point to.
+- **Joined successfully but nothing arrives**: Check with `tcpdump` whether packets reach the NIC. If they do but the program sees none, suspect reverse-path filtering (`rp_filter`): the routing table expects the feed's source address on another NIC, so the kernel drops the packets, counted by `nstat -az TcpExtIPReversePathFilter`. If they do not, check `imr_interface` and the switch's IGMP configuration.
+- **`SO_BUSY_POLL`: poll the NIC inside the kernel**: When a blocking receive finds no data, the kernel polls the NIC queue for a set number of microseconds before sleeping, avoiding interrupt and wakeup latency. The NIC driver must support it, and raising the value requires `CAP_NET_ADMIN`. The busy-polling in the code above is different: it repeatedly checks the socket queue from user space, while softirqs still deliver the packets. Section 5.2 of [epoll](/zh/ref/epoll-internals/) (Chinese) continues with io_uring and kernel bypass.
+
+### 5.3 Unix Domain Sockets: The Same Calls, With a File Path as the Address {#unix-socket}
+
+For two processes on the same machine, change the address family to `AF_UNIX` and the address struct to `sockaddr_un`, which holds a path such as `/tmp/echo.sock`. `bind`, `listen`, `accept`, `connect`, `read`, and `write` all work as before, so only the address-handling lines of the echo server change.
+
+1. **Three types**
+   - **`SOCK_STREAM`**: A byte stream that needs message framing, just like TCP.
+   - **`SOCK_DGRAM`**: Preserves message boundaries, and on Linux never drops or reorders. Unlike UDP, when the receiver's queue is full the sender blocks, or gets `EAGAIN` if non-blocking.
+   - **`SOCK_SEQPACKET`**: Connection-oriented and preserves message boundaries.
+
+2. **Path pitfalls**
+   - **The file stays behind**: It outlives the process, and the next `bind` to the same path fails with `EADDRINUSE`, so servers `unlink` it at startup. `unlink` does not check whether the socket is in use: if another instance is still running, it silently stops receiving new connections. Use a separate lock file to prevent double starts.
+   - **Limited length**: `sun_path` is only 108 bytes, so deep paths do not fit.
+   - **Permissions**: On Linux, `connect` needs write permission on the file, which can restrict who may connect.
+
+3. **Two ways to avoid the file**
+   - **Abstract namespace (Linux only)**: Set the first byte of `sun_path` to `'\0'` and the name exists only in the kernel, disappearing when the last reference closes. The address length you pass determines the name length, and trailing `'\0'` bytes count as part of the name, so both ends must pass the same length. There are no file permissions to restrict access.
+   - **`socketpair`**: Returns two sockets that are already connected, with no path at all, for use between parent and child.
+
+Section 2.4 of [Inter-Process Communication](/zh/ref/ipc/) (Chinese) explains why this is cheaper than local TCP and how to pass an fd to another process.

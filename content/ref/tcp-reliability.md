@@ -12,7 +12,7 @@ topic: net
 weight: 119
 ---
 
-IP only provides best-effort packet delivery: congested router queues drop packets, multipath routing reorders them, and link-layer retries can duplicate them. The transport layer builds two contrasting abstractions on top of IP: UDP preserves datagram boundaries without guaranteeing delivery, while TCP removes message boundaries and delivers an ordered, gap-free, deduplicated byte stream until the connection fails. Connection lifecycle is covered in [TCP States](/zh/ref/tcp-states/) (Chinese) and the system-call interface in [Socket Programming](/zh/ref/socket-programming/) (Chinese); this page focuses on TCP vs. UDP models, TCP reliability and rate control, and practical byte-stream issues (framing, small-packet latency, and liveness detection).
+IP only provides best-effort packet delivery: congested router queues drop packets, multipath routing reorders them, and link-layer retries can duplicate them. The transport layer builds two contrasting abstractions on top of IP: UDP preserves datagram boundaries without guaranteeing delivery, while TCP removes message boundaries and delivers an ordered, gap-free, deduplicated byte stream until the connection fails. Connection lifecycle is covered in [TCP States](/zh/ref/tcp-states/) (Chinese) and the system-call interface in [Socket Programming](/ref/socket-programming/); this page focuses on TCP vs. UDP models, TCP reliability and rate control, and practical byte-stream issues (framing, small-packet latency, and liveness detection).
 
 ## 1. TCP and UDP: Transport Models and Trade-Offs
 
