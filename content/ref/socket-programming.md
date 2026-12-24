@@ -411,7 +411,9 @@ Sockets are **blocking** by default: calling `read` on an empty buffer puts the 
    - **Many connections (thousands of fds) — pair with `epoll` (4.4)**:
      - **Non-blocking alone is wasteful**: Polling thousands of fds in a loop burns CPU on `EAGAIN` misses; use `epoll_wait` so the kernel reports only the ready fds.
      - **`epoll` alone cannot safely use blocking fds**: Edge-triggered mode requires draining until `EAGAIN`, where a blocking fd would sleep forever. Even in level-triggered mode, "readable" is only a snapshot at notification time — another thread sharing the listener may take the connection before your `accept`, or the kernel may drop a UDP datagram on checksum failure at read time, leaving a blocking call stuck and stalling the whole loop.
-   - **A handful of ultra-low-latency fds (e.g. 1–2 multicast feeds) — pinned busy-polling (5.2)**: With only a couple of fds, a dedicated pinned core can loop over non-blocking receives and move straight to the next iteration on `EAGAIN`, trading 100% of one core to eliminate the multi-microsecond sleep/wakeup latency and cache cooling of `epoll_wait`.
+   - **A handful of ultra-low-latency fds — pinned busy-polling (no `epoll`, see 5.2)**:
+     - **Concrete example — A/B dual-feed market data**: A single channel carries two redundant multicast streams (A and B, 2 non-blocking UDP fds). One dedicated pinned core loops tightly between them — poll A, get `EAGAIN`, immediately poll B, get `EAGAIN`, and loop straight back to A; whichever arrives first is deduplicated and applied to the order book inline on the same lock-free thread without ever sleeping.
+     - **Trade-off**: With only one or two fds, direct polling skips `epoll_wait` itself and — more importantly — trades 100% of one core to eliminate the multi-microsecond sleep/wakeup latency and L1/L2 cache cooling.
 
 [epoll](/zh/ref/epoll-internals/) (Chinese) covers how epoll inspects only ready fds, how level- and edge-triggered modes differ, and where `epoll_wait` sleep/wakeup costs come from.
 
