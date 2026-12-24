@@ -54,7 +54,7 @@ performance-optimization/
 ### 1.3 一轮优化怎么走：一台机器数指令，另一台计时 {#skill-loop}
 
 <figure>
-<svg viewBox="0 0 680 452" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="一轮优化的流程。机器 A 能数指令，负责用 callgrind 数每笔指令数并在终测时复核；机器 B 计时最稳，负责配对计时和读硬件计数器。每个候选依次经过五步：找原因、改一处、比输出、筛选、确认。确认通过的成为新的基线，回到第一步；输出不一致或筛选、确认没过的记进台账。预算用完后，原版和最终版一起重测，再出报告。">
+<svg viewBox="0 0 680 452" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="一轮优化的流程。机器 A 能数指令，负责用 callgrind 数每笔指令数并在终测时复核；机器 B 计时最稳，负责配对计时和读硬件计数器。每个候选依次经过五步：找原因、改一处、比输出、筛选、确认。确认通过的成为新的基线，回到第一步；输出不一致或筛选、确认没过的记进台账。预算用完后，原版和最终版一起重测，再出报告。" style="display:block;width:min(100%,600px);height:auto;margin:0 auto;border-radius:12px;border:1px solid var(--rule);">
   <style>
     .wf1bg  { fill: #fbfaf7; }
     .wf1a   { fill: #e6eef8; stroke: #5b7fa8; stroke-width: 1.4; }
