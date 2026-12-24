@@ -425,6 +425,8 @@ print(f"mean {mean:+.1%}, 95% CI [{lo:+.1%}, {hi:+.1%}]")
 
 ### 4.8 把这套流程写成统计模型：每一步消掉哪一项 {#verify-model}
 
+> 进一步向论文 / 毕设推进的代码布局混淆、性能补丁故障模型与整线假落地核算，单独维护在[性能门禁：统计建模与研究设计](/zh/projects/promotion-gate-modeling/)。
+
 - **第 i 轮，旧版和新版各跑一次，读数写成**：
 
   $$\begin{aligned} T^{\text{旧}}_i &= \mu + b_i + o^{\text{旧}}_i + c^{\text{旧}} + e^{\text{旧}}_i \\ T^{\text{新}}_i &= \mu + \delta + b_i + o^{\text{新}}_i + c^{\text{新}} + L + e^{\text{新}}_i \end{aligned}$$
