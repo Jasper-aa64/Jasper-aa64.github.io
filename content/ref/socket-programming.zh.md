@@ -124,16 +124,16 @@ weight: 120
   <path class="s1ln" d="M590,78 L590,192" marker-end="url(#s1a)"/>
   <path class="s1ln" d="M590,228 L590,328" marker-end="url(#s1a)"/>
   <path class="s1ln" d="M590,364 L590,394" marker-end="url(#s1a)"/>
-  <path class="s1net" d="M458,211 L304,240" marker-end="url(#s1r)"/>
-  <text class="s1nt" x="318" y="200">三次握手</text>
-  <text class="s1nt" x="318" y="216">内核完成</text>
-  <text class="s1mut" x="318" y="258">进已完成队列</text>
-  <path class="s1net" d="M304,342 L456,342" marker-end="url(#s1r)"/>
-  <path class="s1net" d="M456,352 L304,352" marker-end="url(#s1r)"/>
-  <text class="s1nt" x="356" y="336">字节流</text>
-  <path class="s1net" d="M304,413 L456,413" marker-end="url(#s1r)"/>
-  <path class="s1net" d="M456,413 L304,413" marker-end="url(#s1r)"/>
-  <text class="s1nt" x="346" y="406">四次挥手</text>
+  <path class="s1net" d="M457,206 L303,206" marker-end="url(#s1r)"/>
+  <path class="s1net" d="M303,216 L457,216" marker-end="url(#s1r)"/>
+  <text class="s1nt" x="380" y="198" text-anchor="middle">三次握手（内核完成）</text>
+  <text class="s1mut" x="380" y="234" text-anchor="middle">进入已完成队列</text>
+  <path class="s1net" d="M303,342 L457,342" marker-end="url(#s1r)"/>
+  <path class="s1net" d="M457,352 L303,352" marker-end="url(#s1r)"/>
+  <text class="s1nt" x="380" y="335" text-anchor="middle">字节流</text>
+  <path class="s1net" d="M303,408 L457,408" marker-end="url(#s1r)"/>
+  <path class="s1net" d="M457,418 L303,418" marker-end="url(#s1r)"/>
+  <text class="s1nt" x="380" y="401" text-anchor="middle">四次挥手</text>
 </svg>
 
 ## 2. 地址和字节序
