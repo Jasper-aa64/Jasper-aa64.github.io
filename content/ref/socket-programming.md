@@ -42,6 +42,7 @@ Because a socket is an fd, the generic file interfaces (`read`, `write`, `close`
 3. **`accept`: take one finished connection off the queue**
    - **The kernel completes the three-way handshake before `accept`; `accept` only collects the result**: The connection's kernel state already exists when the handshake finishes. `accept` attaches a new fd to it and returns, sleeping if the queue is empty.
    - **Two kinds of fd**: The new fd talks to this client; the listening fd stays open for the next one.
+   - **When to call `accept`**: The application does not guess when clients arrive. In blocking mode it simply loops on `accept` and sleeps until the kernel wakes it on a queued connection; in non-blocking mode it registers the listening fd with `epoll` and drains `accept4` whenever `EPOLLIN` reports the queue is non-empty (section 4.4).
    - **How connections are told apart**: Every connection fd has the same local port as the listener. The kernel distinguishes them by the full 4-tuple (both IPs and both ports), so one listening port can carry far more than 65535 connections.
 
 [TCP States](/zh/ref/tcp-states/) (Chinese) covers which handshake step and state each call maps to, and what happens when either queue fills.
