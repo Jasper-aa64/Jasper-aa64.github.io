@@ -8,6 +8,8 @@ toc: true
 math: true
 ---
 
+> 架构与工作流总览见[性能优化 Skill：架构与工作流](/zh/projects/opt-skill-architecture/)，统计建模与实验设计见[性能门禁：统计建模与研究设计](/zh/projects/promotion-gate-modeling/)。
+
 这一页把简历项目 1 逐条拆开，一条一节；项目 2 雅思平台在[另一页](/zh/interview/cv-projects/)。代码都是为了讲清楚做法重写的简化版，名字和结构不是原工程的。耗时一律写百分比，因为测试机多是虚拟机，绝对值偏高。
 
 ## 1. 项目 1 整体：三种常见的坏结果，对应三道关 {#skill-why}

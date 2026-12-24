@@ -4,4 +4,5 @@ description: "Projects I built myself, and pull requests to open-source projects
 ---
 
 - **My own projects**: two posts each. One covers the code structure (who does the work and when, where the data lives, why it is split that way); the other is a retrospective on what went wrong and what I would do differently.
+- **Research and tooling projects**: also two posts each. One covers the architecture and workflow; the other covers the statistical modeling and experimental design.
 - **Open-source contributions**: pull requests to other people's projects, kept on one page with the problem, the impact, the fix and how it was checked.

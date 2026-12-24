@@ -3,11 +3,11 @@ title: "Promotion Gate: Statistical Modeling & Research Design"
 date: 2026-12-24
 slug: "promotion-gate-modeling"
 description: "Paper-grade statistical modeling and experimental design for automated coding-agent performance gates: code-layout confounding (where more runs raise false landings), a performance-patch fault model, line-level false-landing accounting, and three rejected methods."
-weight: 6
+weight: 7
 toc: true
 ---
 
-For the operational workflow and single-round additive measurement model, see the Chinese skill walkthrough ([cv-skill §4.8–4.10](/zh/interview/cv-skill/#verify-model)). This page records the paper-grade statistical modeling, rejected alternatives from simulation, and next-phase experimental plan accompanying the public repository `promotion-gate-audit`.
+For the architecture and operational workflow, see [Performance Optimization Skill: Architecture & Workflow](/projects/opt-skill-architecture/); for the single-round additive measurement model, see the Chinese skill walkthrough ([cv-skill §4.8–4.10](/zh/interview/cv-skill/#verify-model)). This page records the paper-grade statistical modeling, rejected alternatives from simulation, and next-phase experimental plan accompanying the public repository `promotion-gate-audit`.
 
 ## 1. Research Question: Closing the v0.1 Gap
 

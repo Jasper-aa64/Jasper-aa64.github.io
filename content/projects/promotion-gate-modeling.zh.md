@@ -3,11 +3,11 @@ title: "性能门禁：统计建模与研究设计"
 date: 2026-12-24
 slug: "promotion-gate-modeling"
 description: "围绕 Coding Agent 自动性能优化门禁的论文级统计建模与实验设计：从单二进制配对模型出发，展开代码布局混淆（增轮数反增假落地）、面向性能补丁的故障模型、整线假落地核算，以及被仿真否决的三种直觉方案复盘。"
-weight: 6
+weight: 7
 toc: true
 ---
 
-工程流程与单轮加性统计模型见[项目 1：性能优化 Skill（4.8–4.10 节）](/zh/interview/cv-skill/#verify-model)；这一页记录向论文级 / 毕设级建模推进的核心问题、数学分解、被仿真否决的方案与下一步实验设计，与公开仓库 `promotion-gate-audit` 配套演进。
+整体架构与工作流见[性能优化 Skill：架构与工作流](/zh/projects/opt-skill-architecture/)，单轮加性统计模型见[项目 1：性能优化 Skill（4.8–4.10 节）](/zh/interview/cv-skill/#verify-model)；这一页记录向论文级 / 毕设级建模推进的核心问题、数学分解、被仿真否决的方案与下一步实验设计，与公开仓库 `promotion-gate-audit` 配套演进。
 
 ## 1. 核心研究问题：从 v0.1 的空白切入
 
