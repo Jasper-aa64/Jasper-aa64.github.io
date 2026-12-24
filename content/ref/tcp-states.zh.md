@@ -1,9 +1,10 @@
 ---
 title: "TCP：三次握手、四次挥手和 TIME_WAIT"
 date: 2026-11-02
+lastmod: 2026-12-24
 slug: "tcp-states"
-description: "一条 TCP 连接从建立到关闭要经过 11 个状态，每一步由一个报文推动。握手为什么是三次：两个方向各对一次序列号，还要让发起方有机会拒绝旧的 SYN；listen、connect、accept 各对应哪一步，半连接队列和全连接队列满了会怎样；握手报文里带了哪些选项，三个报文各自丢了谁来重发，SYN 能不能带数据（TCP Fast Open）。挥手为什么是四次，CLOSE_WAIT 为什么几乎总是程序忘了 close，TIME_WAIT 为什么要等 60 s、太多了怎么办，RST 什么时候出现，以及怎么用 ss 和 tcpdump 亲眼看到这些状态。"
-summary: "握手是两个方向各对一次序列号，中间两步合成了 SYN+ACK；第三个报文让发起方能拒绝迟到的旧 SYN。accept 不参与握手，只从全连接队列里取走一条建好的连接。挥手时 ACK 由内核当场回，FIN 要等程序 close，所以通常是四个报文。CLOSE_WAIT 没有超时，成堆出现就是程序漏了 close；TIME_WAIT 是先关的一方替连接收尾，在 Linux 上固定 60 s，太多时靠复用连接解决。"
+description: "一条 TCP 连接从建立到关闭要经过 11 个状态。握手为什么是 3 次，listen、connect、accept 各对应哪一步，半连接队列和全连接队列满了会怎样，SYN cookie 和握手选项，3 个报文各自丢了谁来重发，TCP Fast Open 省了什么；挥手为什么通常是 4 次，CLOSE_WAIT 为什么几乎总是漏了 close，TIME_WAIT 为什么等 60 s、太多了怎么办，RST 什么时候出现，以及怎么用 ss 和 tcpdump 看到这些状态。"
+summary: "握手让两个方向各对一次序列号，第三个报文让发起方能拒绝迟到的旧 SYN；accept 不参与握手，只取走建好的连接。挥手时 ACK 归内核管，FIN 要等程序 close，所以通常是 4 个报文。CLOSE_WAIT 成堆出现，多半是程序漏了 close；TIME_WAIT 是先关的一方在收尾，Linux 固定等 60 s，太多时首选复用连接。"
 toc: true
 math: true
 group: cpplinux
@@ -12,27 +13,35 @@ weight: 118
 aliases: ["/posts/tcp-states/"]
 ---
 
-写过 TCP 服务的人，迟早会在 `ss` 里看到成堆的 `TIME-WAIT` 或 `CLOSE-WAIT`，或者在日志里看到 `Connection reset by peer`。这些都是连接状态留下的痕迹：一条 TCP 连接从建立到关闭要经过一串状态，每一步都由一个报文推动；`connect`、`accept`、`close`、`shutdown` 这些调用，只是让内核去发其中某个报文，或者从内核手里取走一个结果。弄清每个状态在等什么，看到这些痕迹时就知道该查哪里。
+`ss` 里成堆的 `TIME-WAIT` 或 `CLOSE-WAIT`，日志里的 `Connection reset by peer`，都是 TCP 连接状态留下的痕迹。连接的每一步由报文、计时器或程序调用推动；弄清每个状态在等什么，就知道该查哪里。
 
 ## 1. 建立连接：三次握手
 
-### 1.1 序列号（sequence number）：两个方向各有一个起点
+### 1.1 序列号（sequence number）：两个方向各有一个起点 {#sequence-numbers}
 
-TCP 传的是字节流，它靠给每个字节编号来保证不丢、不乱、不重：收的一方按编号把数据排好，再用确认号（ack）告诉对方“编号 N 之前的都收到了”；发的一方没等到确认，就超时重传。编号不从 0 开始，每条连接的每个方向都随机挑一个起点，叫初始序列号（ISN，initial sequence number）。挑随机数，是为了让旧连接遗留的报文、或者别人伪造的报文，编号很难恰好落进这条新连接正在收的范围里。
+TCP 传的是无边界字节流，靠给每个字节编号来排序、去重和确认。**三次握手的本质，是两个方向各自对齐起始编号，顺手把中间两步合并成了一个报文**。
 
-两个方向的编号互不相干：客户端发出的字节从客户端的 ISN 往后编，服务端发出的从服务端的 ISN 往后编。所以建立连接要办成两件事：服务端知道客户端的起点，客户端知道服务端的起点，而且发起点的一方要确认对方真的收到了。每件事要“告诉”和“确认”两个报文，一共四个；可服务端确认客户端的起点、报上自己的起点，这两件事可以放进同一个报文（SYN+ACK），合并以后就剩三个。**三次握手就是两个方向各对一次序列号，中间两步合成了一个报文。**
+1. **握手要对齐两个独立的起始编号**
+   - **两个方向各编各的号**：客户端发出的字节从客户端的初始序列号（ISN，initial sequence number）往后编，服务端发出的从服务端的 ISN 往后编，互不干扰。
+   - **起点不能从 0 开始，必须难以预测**：防止上一条同端口连接滞留在网络里的迟到报文、或外部伪造的报文，恰好落进新连接的接收窗口被误收（生成方式见 1.6 节）。
 
-SYN 和后面关闭时用的 FIN 各占一个序号，虽然它们不带数据。所以对 `seq = x` 的 SYN，确认号是 `ack = x + 1`。
+2. **4 个步骤合并成 3 个报文**
+   - **每个起点都要“告知”再“确认”**：两个方向原本需要 4 次交互；因为服务端确认客户端起点、同时报出自己的起点都不需要等程序，内核可以当场放进同一个 SYN+ACK 发出，于是只剩 3 个报文。
+   - **SYN 和 FIN 各占 1 个序号**：虽然它们不携带应用数据，但本身也要可靠送达并被确认，所以 `seq = x` 的 SYN 对应确认号 `ack = x + 1`。
 
-### 1.2 为什么不能两次：网络里还漂着旧的 SYN
+### 1.2 为什么不能两次：网络里还漂着旧的 SYN {#why-three}
 
-假设两次就算建好：服务端收到 SYN、回出 SYN+ACK，就认为连接已经建立，分配好缓冲区等数据。客户端早先发过一个 SYN，它在网络里绕了很久才到，客户端那边早就超时放弃、改用重发的 SYN 建好连接，甚至用完关掉了。这个旧 SYN 现在才到服务端，服务端照样建一条连接，可客户端根本不知道有这条连接，服务端的资源就一直白白挂着。
+**两次握手不够，因为服务端自己分不清刚收到的 SYN 是新请求，还是网络里绕路迟到的旧包**。
 
-第三个报文就是把判断权交回给发起方。客户端收到 SYN+ACK，先看确认号对上的是不是自己正在连的那个 SYN：对得上，回 ACK，连接才算建立；对不上，说明是旧 SYN 引出来的，回一个 RST，服务端把这条半成品连接扔掉。服务端自己分不清一个 SYN 是新是旧，只有发起方知道。**第三个报文让发起方有机会说“这不是我现在要的连接”，同时也是服务端那个起点的确认。**
+1. **如果两次就算建好，迟到的旧 SYN 会骗出空连接**
+   - **旧 SYN 可能绕路很久才到达**：客户端早先发出的 SYN 超时后重发，新连接早已建好、用完甚至关掉，最早那个滞留的 SYN 此时才漂到服务端。
+   - **服务端会白白分配并占住资源**：若回完 SYN+ACK 就直接进入 ESTABLISHED，服务端只能空等数据，而客户端根本不知道存在这条连接。
 
-### 1.3 socket 调用对应哪一步：握手在 accept 之前就完成了
+2. **第三个报文把最终确认权交回发起方**
+   - **确认号对不上就回 RST 止损**：客户端收到 SYN+ACK 后，核对它确认的是不是自己正在连的那个 SYN；不是，就回 RST 让服务端扔掉这条半成品连接。
+   - **确认号对得上才回 ACK 建连**：第三个报文同时确认了服务端的起始编号，服务端收到后连接才正式建立。
 
-服务端和客户端的典型写法如下：
+### 1.3 socket 调用对应哪一步：握手在 accept 之前就完成了 {#calls-and-states}
 
 ```cpp
 // 服务端
@@ -57,9 +66,14 @@ int fd = socket(AF_INET, SOCK_STREAM, 0);
 connect(fd, reinterpret_cast<sockaddr*>(&srv), sizeof srv);  // 发 SYN，收到 SYN+ACK、回完 ACK 才返回
 ```
 
-`listen` 把这个 socket 变成 LISTEN 状态。从这一刻起，有人发来 SYN，内核在收包的软中断里直接回 SYN+ACK、收第三个 ACK，整个握手不需要你的线程参与。客户端的 `connect` 发出 SYN 就阻塞，收到 SYN+ACK、回出 ACK 才返回，所以一次 `connect` 大约花一个往返时间（RTT）。注意两边进入 ESTABLISHED 的时刻不一样：客户端发出第三个报文时就建立了，服务端要等这个报文到达才建立。
+1. **服务端调完 `listen`，握手就全归内核**
+   - **内核自动回应 SYN**：回 SYN+ACK、收第三个 ACK 都在收包的软中断里完成，不需要你的线程参与。
+   - **`accept` 只取走建好的连接**：它不发报文，只从队列里取一条，配上新的 fd，`lfd` 继续监听。程序一直不调 `accept`，`connect` 也照样成功，直到队列排满（1.4 节）。
 
-`accept` 不发任何报文。它只是从内核的队列里取走一条已经握手完成的连接，给它分配一个新的 fd，以后的收发都走这个新 fd，监听用的 `lfd` 继续等别人来连。**握手在 `accept` 之前就完成了，程序就算一直不调 `accept`，客户端的 `connect` 也照样成功。** 下图是一条连接从建立到关闭的完整时间线，左右两边写的是各自的状态和那一刻的调用：
+2. **客户端的 `connect` 大约花 1 个往返时间（RTT）**
+   - **发出 SYN 后一直阻塞**：收到 SYN+ACK、回出 ACK 才返回。
+
+下图是一条连接的完整时间线，两侧是各自的状态和当时的调用：
 
 <svg viewBox="0 0 760 640" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="一条 TCP 连接的时间线：客户端 connect 发 SYN 进入 SYN_SENT，服务端回 SYN+ACK 进入 SYN_RCVD，客户端回 ACK 后两边 ESTABLISHED；客户端先 close 发 FIN 进入 FIN_WAIT_1，服务端回 ACK 进入 CLOSE_WAIT，客户端进入 FIN_WAIT_2；服务端 close 发 FIN 进入 LAST_ACK，客户端回 ACK 进入 TIME_WAIT，等 60 秒后关闭" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
@@ -141,123 +155,210 @@ connect(fd, reinterpret_cast<sockaddr*>(&srv), sizeof srv);  // 发 SYN，收到
   <text class="tc0mut" x="20" y="624">蓝线 = 握手，橙线 = 挥手，粗红条 = TIME_WAIT。SYN 和 FIN 各占一个序号，所以确认号是 x+1、u+1。</text>
 </svg>
 
-### 1.4 两个队列：半连接队列和全连接队列（backlog）
+### 1.4 两个队列：半连接队列和全连接队列（backlog） {#backlog}
 
-服务端回了 SYN+ACK、还在等第三个报文的连接，放在半连接队列（SYN 队列）里，状态是 SYN_RCVD（`ss` 里显示成 `SYN-RECV`）。第三个报文到了，连接建好，挪进全连接队列（accept 队列），等程序 `accept` 取走。`listen` 的第二个参数 backlog 限制的是全连接队列的长度，实际上限是它和 `net.core.somaxconn` 中较小的那个；`somaxconn` 在 5.4 以后的内核默认是 4096，更早是 128。
+1. **两个队列分别存放半成品和成品**
+   - **半连接队列（SYN 队列）存放 SYN_RCVD 的连接**：服务端回了 SYN+ACK，还在等第三个报文；`ss` 里显示成 `SYN-RECV`。
+   - **全连接队列（accept 队列）存放握手完成的连接**：第三个报文到达后移进来，等 `accept` 取走。
 
-全连接队列满了，说明程序 `accept` 得比连接来得慢，通常是处理线程卡住了。这时 Linux 默认不回 RST，而是把第三个 ACK 直接丢掉，新来的 SYN 也丢掉。客户端那边早已 ESTABLISHED，可能已经把请求发出去了，服务端却当这条连接还没建好，过一会儿重发 SYN+ACK，等队列有了空位才接受它。于是客户端看到的是请求莫名其妙慢了几秒，甚至超时，日志里却没有任何错误。把 `net.ipv4.tcp_abort_on_overflow` 设成 1，内核才改成直接回 RST，客户端立刻收到 `connection reset`。**队列满是 `accept` 跟不上的信号，该查的是程序为什么取得慢；调大 backlog 只是让连接多排一会儿。** 4.1 节的 `ss -lnt` 能直接看到这个队列有多满。
+2. **两个队列默认共用一个上限**
+   - **全连接队列的上限是 `min(backlog, net.core.somaxconn)`**：`somaxconn` 从 5.4 内核起默认 4096，之前是 128。内核判断的是“超过上限才算满”，所以实际能多排 1 条。
+   - **半连接队列默认也用这个上限**：到了上限就改发 SYN cookie（1.5 节）。`net.ipv4.tcp_max_syn_backlog` 只在关掉 SYN cookie 后才起作用。
 
-### 1.5 SYN 洪泛（SYN flood）：用假 SYN 塞满半连接队列
+3. **全连接队列满了，Linux 默认静默丢包**
+   - **新来的 SYN 和第三个 ACK 都会被丢掉**：客户端可能已经 ESTABLISHED，服务端却还停在 SYN_RCVD，只能重发 SYN+ACK，等队列有空位。
+   - **客户端只看到变慢或超时**：两边日志里都没有错误。重发用完仍没空位，服务端就删掉连接，客户端再发数据会收到 RST。
+   - **`net.ipv4.tcp_abort_on_overflow = 1` 会改成回 RST**：只对第三个 ACK 有效，客户端随后得到 `ECONNRESET`；新 SYN 仍然静默丢掉。
+   - **两个计数器的范围不同**：`TcpExtListenOverflows` 只算全连接队列满造成的丢弃；`TcpExtListenDrops` 还包括内存不足等原因，不会比前者小。
 
-攻击者用伪造的源地址大量发 SYN，自己从不回第三个报文。每个 SYN 都在半连接队列里占一项，服务端还要把 SYN+ACK 重发几次（默认 5 次，前后约 1 分钟）才放弃，所以队列很快被占满，正常用户的 SYN 就进不来了。
+4. **队列满本质上是 `accept` 消费跟不上**
+   - **先查程序为什么取连接慢**：通常是事件循环或处理线程卡住，没及时调 `accept` 把建好的连接取走。
+   - **调大 backlog 只能缓冲突发、治不了根因**：用 4.1 节的 `ss -lnt` 观察队列是否长期打满，再配合 `TcpExtListenOverflows` 确认是否已在丢包。
 
-Linux 的对策是 SYN cookie（`net.ipv4.tcp_syncookies`，默认值 1：队列满了才启用）。启用以后，内核不再为这个 SYN 在队列里留一项，而是把这条连接的关键信息（四元组的哈希、时间片、MSS）编码进自己挑的那个起始序号，随 SYN+ACK 发出去。真客户端回第三个报文时，确认号就是这个序号加 1，内核从里面解出信息、校验通过才建连接；伪造的源地址收不到 SYN+ACK，也就不会回，服务端没为它花一点内存。**SYN cookie 把“记住半成品连接”的状态塞进了序列号，让对方原样带回来，服务端就不用存。** 代价是序号里只装得下少数几位：SYN 里的窗口扩大、SACK 这些选项要靠 TCP 时间戳带回，没开时间戳就丢了。
+### 1.5 SYN 洪泛（SYN flood）：用假 SYN 塞满半连接队列 {#syn-flood}
 
-### 1.6 握手报文里带了什么：起始序号和几个只能在握手时谈的选项 {#handshake-options}
+**SYN cookie 的本质是服务端不记状态：把半连接信息编进自己挑的起始序号，等真客户端回第三个 ACK 时原样带回来校验**。
 
-三个报文靠首部里的标志位区分。第一个只有 SYN，`seq` 是客户端的 ISN，没有确认号。第二个 SYN 和 ACK 都置上，`seq` 是服务端的 ISN，`ack` 是客户端 ISN 加 1。第三个只有 ACK，`seq` 是客户端 ISN 加 1，`ack` 是服务端 ISN 加 1，它已经是一个普通报文，可以带数据。ISN 也不是纯随机数：RFC 6528 的做法是一个每 4 µs 加 1 的时钟，加上四元组和一个本机密钥算出来的哈希。时钟让同一个四元组前后两条连接的起点一直往前走，不和旧连接的序号重叠；哈希让外人猜不到起点，伪造的报文落不进窗口。
+1. **攻击者只发 SYN、不回第三个报文，把半连接队列占满**
+   - **每个假 SYN 都会占坑约 1 分钟**：服务端默认重发 5 次 SYN+ACK、约 63 s 才放弃；攻击者专挑不会回 RST 的伪造地址，让半连接占满队列，挡住正常用户。
+   - **队列满后无防护时只能丢弃新连接**：正常用户的 SYN 进不来，服务对外表现为无法建连。
 
-握手还是两端交换“能力”的唯一机会，这些放在 TCP 选项里，只能出现在 SYN 和 SYN+ACK 中。用 tcpdump 抓一次以太网上的握手，SYN 后面能看到：
+2. **SYN cookie 靠无状态编码绕开半连接队列**
+   - **默认只在队列满时启用**：这是 `net.ipv4.tcp_syncookies = 1` 的默认行为——内核不再在队列里留槽位，而是把四元组哈希、分钟级时间计数和 MSS 档位编进 SYN+ACK 的起始序号发出去。
+   - **收到第三个 ACK 再当场校验建连**：真客户端回的确认号等于“序号加 1”，哈希和时间窗口（约 2 分钟内有效）都通过才建连接；伪造源地址收不到回包，服务端零内存损耗。
+
+3. **代价是序号里装不下全部信息**
+   - **MSS 只能取 4 档**：IPv4 是 536、1300、1440、1460，向下取。
+   - **窗口扩大和 SACK 要靠时间戳带回**：客户端没开时间戳就用不上了。
+   - **第三个 ACK 丢了，服务端不会重发**：客户端先说话时，数据报文能补上确认；服务端先说话的协议就会卡住。
+
+### 1.6 握手报文里带了什么：起始序号和选项 {#handshake-options}
+
+用 tcpdump 抓以太网上的第一个 SYN，会看到：
 
 ```text
 Flags [S], seq 1928374650, win 64240, options [mss 1460,sackOK,TS val 3011 ecr 0,nop,wscale 7], length 0
 ```
 
-`mss 1460` 说的是“我这边一个报文最多收 1460 字节数据”，也就是网卡 MTU 1500 减去 IP 和 TCP 首部各 20 字节。它不是谈出来的，两边各报自己的上限，发数据时按对方报的值来切。`wscale 7` 是窗口扩大因子，以后窗口字段的值要左移 7 位再用：首部的窗口字段只有 16 位，不扩大最多 64 KiB，在带宽大、往返长的链路上远远不够，需要多大在 [TCP 怎么做到可靠](/zh/ref/tcp-reliability/#bdp)那页算过。`sackOK` 表示我能处理选择确认（SACK），之后的 ACK 可以告诉对方具体缺了哪几段。`TS val … ecr …` 是时间戳，用来测往返时间、识别序号回绕以后的旧报文，2.5 节的 `tcp_tw_reuse` 就靠它判断新旧。
+1. **3 个报文靠标志位区分**
+   - **第一个是 SYN**：`seq` 是客户端的 ISN。
+   - **第二个是 SYN+ACK**：`seq` 是服务端的 ISN，`ack` 是客户端的 ISN 加 1。
+   - **第三个是 ACK**：`ack` 是服务端的 ISN 加 1；它已经是普通报文，可以带数据。
 
-窗口扩大和 SACK 要两边都在握手里带上才生效，一方没带，整条连接就不用。**选项只能在握手时谈，连接建好以后就改不了了。** 1.5 节的 SYN cookie 不为连接留状态，这些选项只能靠时间戳的几个比特带回来，所以会丢掉一部分。
+2. **ISN 由时钟加哈希得到（RFC 6528）**
+   - **时钟让起点一直往前走**：RFC 的时钟每 4 µs 加 1，Linux 每 64 ns 加 1，同一个四元组前后两条连接的序号很少重叠。
+   - **哈希让外人猜不到起点**：输入是四元组和本机密钥，伪造的报文很难落进接收窗口。
+
+3. **每个选项解决一个问题**
+   - **`mss 1460` 是我这边一个报文能收的上限**：MTU 1500 减去 IP 和 TCP 首部各 20 字节。两边各报各的，不是协商；带时间戳时每个报文再少 12 字节数据。
+   - **`wscale 7` 表示我的窗口值要左移 7 位**：窗口字段只有 16 位，不扩大最多 65535 字节，带宽大、往返长时不够用（见 [TCP 与 UDP 3.3](/zh/ref/tcp-reliability/#bdp)）。
+   - **`sackOK` 表示我能处理选择确认（SACK）**：对方收到了哪几段会告诉我，我只补缺的部分。
+   - **`TS val … ecr …` 是时间戳**：用来测 RTT，也用来识别旧报文（PAWS，2.5 节会用到）。
+
+4. **能力只能在握手时谈定**
+   - **窗口扩大、SACK 和时间戳要两边都带才生效**：一方没带，整条连接都不用，建好以后也改不了。
 
 ### 1.7 某个报文丢了：谁先发现，谁来重发 {#handshake-loss}
 
-握手的三个报文和数据一样会丢，丢在哪一步，由不同的一方超时重发。
+1. **SYN 丢了，只有客户端能发现**
+   - **没人监听和没有回应是两回事**：端口没人监听，对方回 RST，`connect` 立刻报 `ECONNREFUSED`；报文被防火墙静默丢弃，只能等到超时，报 `ETIMEDOUT`。
+   - **默认要等 2 分钟左右**：超时从 1 s 开始翻倍，`net.ipv4.tcp_syn_retries` 默认重发 6 次，共 127 s（算式如下）；6.5 内核起先多做 4 次间隔 1 s 的重发，共 131 s。想早点放弃，就用非阻塞 `connect` 自己计时。
 
-第一个 SYN 丢了，服务端什么都不知道，只能客户端自己重发。客户端从 1 s 的超时开始，每没等到回应就翻倍再等，重发次数由 `net.ipv4.tcp_syn_retries` 决定，默认 6 次：
+   $$
+   1 + 2 + 4 + 8 + 16 + 32 + 64 = 127\ \text{s}
+   $$
 
-$$
-1 + 2 + 4 + 8 + 16 + 32 + 64 = 127\ \text{s}
-$$
+2. **SYN+ACK 丢了，两边都会重发**
+   - **客户端以为自己的 SYN 丢了**：它重发 SYN，服务端就再回一次 SYN+ACK。
+   - **服务端也在等第三个报文**：`net.ipv4.tcp_synack_retries` 默认重发 5 次，共等 63 s。
 
-所以连一个不回包的地址（比如被防火墙静默丢弃），阻塞的 `connect` 要两分钟左右才返回 `ETIMEDOUT`；对端主机在、端口没人监听时，对方会回 RST，`connect` 立刻报 `ECONNREFUSED`。程序想快点放弃，就用非阻塞 `connect` 加自己的超时，或者调小这个次数。
-
-第二个 SYN+ACK 丢了，两边都会重发。客户端没等到回应，以为自己的 SYN 丢了，照常重发 SYN；服务端这时在 SYN_RCVD，等不到第三个报文，也会重发 SYN+ACK，次数由 `net.ipv4.tcp_synack_retries` 决定，默认 5 次，前后约 1 分钟，1.5 节 SYN 洪泛占住队列的时间就是这么来的。服务端收到客户端重发的 SYN，发现队列里已经有这条半成品连接，也只是再回一次 SYN+ACK。
-
-第三个 ACK 丢了，情况就不对称了：客户端发出 ACK 就进了 ESTABLISHED，以为连接建好了；服务端还在 SYN_RCVD，连接还在半连接队列里，`accept` 拿不到它。服务端会继续重发 SYN+ACK，客户端收到后再回一次 ACK，补上就好。更常见的是客户端紧接着就发了请求：数据报文本身带着 ACK 标志和正确的确认号，服务端收到它，照样完成握手，把连接挪进全连接队列，数据也一并收下。**第三个 ACK 丢了通常不出事，因为客户端后面任何一个报文都替它做了确认。** 真出问题的是服务端先说话的协议（MySQL、SMTP 那种连上先收欢迎信息的）：客户端只等不发，服务端的 SYN+ACK 又全部重发失败，服务端就把这条半成品连接删了；之后客户端再发东西，服务端已经不认识这条连接，回 RST。
+3. **第三个 ACK 丢了，通常由后面的报文补上**
+   - **两端的看法会暂时不一致**：客户端已经 ESTABLISHED，服务端还在 SYN_RCVD，`accept` 拿不到这条连接。
+   - **客户端的下一个报文就能补上确认**：数据报文也带正确的确认号。客户端不说话，就由服务端重发的 SYN+ACK 引出新的 ACK。
+   - **服务端先说话的协议更容易卡住**：MySQL、SMTP 的客户端连上后先等欢迎信息。重发的 SYN+ACK 也全丢了，服务端就删掉连接，客户端再发东西只会收到 RST。
 
 ### 1.8 SYN 能不能带数据：TCP Fast Open {#tcp-fast-open}
 
-协议上 SYN 可以带数据，可服务端在握手完成之前，不能把它交给程序：服务端分不清一个 SYN 是不是迟到的旧报文，要等发起方用第三个报文确认，要是把旧 SYN 里的请求当真执行了，就是重复执行。所以普通的 SYN 带上数据也省不了时间，请求最早也要在第三个报文之后才被处理，多出整整一个往返。
+1. **普通的 SYN 带数据也省不了时间**
+   - **服务端不能马上把数据交给程序**：这个 SYN 可能是迟到的旧报文，数据要压到第三个报文到达，请求还是多等 1 个 RTT。
 
-TCP Fast Open（TFO，RFC 7413）用一个 cookie 来证明“这个客户端之前真的和我握过手”。第一次连接照常三次握手，客户端在 SYN 里要一个 cookie，服务端用自己的密钥和客户端 IP 算出来，放在 SYN+ACK 里给它。以后再连同一个服务端，客户端在 SYN 里带上 cookie 和请求数据；服务端校验 cookie 通过，就不等第三个报文，直接把数据交给程序，回复甚至可以跟着 SYN+ACK 一起回去。**TFO 省掉的是重复连接时那一个往返，代价是 SYN 里的数据可能被重复投递，所以只适合重复执行也没关系的请求。** Linux 上它由 `net.ipv4.tcp_fastopen` 控制，默认值 1 只开客户端，3 两边都开；客户端用 `sendto(..., MSG_FASTOPEN, ...)` 或 `TCP_FASTOPEN_CONNECT` 选项发，服务端在监听 socket 上设 `TCP_FASTOPEN`。中间有设备把带数据的 SYN 当异常丢掉时，内核会退回普通握手。
+2. **TCP Fast Open（TFO，RFC 7413）用 cookie 省掉这 1 个 RTT**
+   - **第一次连接领取 cookie**：服务端用密钥和客户端 IP 算出 cookie，放在 SYN+ACK 里。它证明源地址不是伪造的。
+   - **以后的 SYN 带上 cookie 和请求**：校验通过，服务端立刻把数据交给程序，不等第三个报文。
+
+3. **代价是请求可能执行两次**
+   - **cookie 不能防止重复投递**：带数据的 SYN 被复制或重发后，数据可能交给程序两次，所以只适合重复执行也没关系的请求。
+
+4. **在 Linux 上要内核和程序都打开**
+   - **`net.ipv4.tcp_fastopen` 是一组开关位**：1 开客户端（默认），2 开服务端，3 两边都开。
+   - **程序也要用对应的接口**：客户端用 `sendto(..., MSG_FASTOPEN, ...)` 或 `TCP_FASTOPEN_CONNECT` 选项，服务端在监听 socket 上设 `TCP_FASTOPEN`。
+   - **带数据的 SYN 被中间设备丢掉时会退回普通握手**：客户端要先等一次超时，反而更慢。
 
 ## 2. 关闭连接：四次挥手
 
-### 2.1 FIN：只表示“我不再发了”
+### 2.1 FIN：只表示“我不再发了” {#fin}
 
-TCP 连接是两条方向相反的字节流，关闭时也是两条分开关。一方调 `close`，内核把发送缓冲区里剩下的数据发完，再发一个 FIN，意思是“我这个方向的数据发完了”。对方内核回 ACK；对方程序下一次 `read` 读到 0，就知道对端不会再发了（EOF）。另一个方向这时还开着，对方可以继续发，直到它也调 `close`、发出自己的 FIN、被确认。两个方向各一个 FIN、各一个 ACK，就是四次挥手。
+**TCP 是两条方向相反的独立字节流，关闭时各关各的；收到 FIN 后 ACK 由内核立刻回，自己的 FIN 要等程序调 `close` 才发，两件事节奏不同步，所以通常是 4 次挥手**。
 
-握手能把中间两步合成一个 SYN+ACK，是因为服务端回这两样都不用等程序，内核当场就能一起发。挥手时，收到 FIN 的一方内核立刻回 ACK，可自己的 FIN 要等程序调 `close` 才发，中间隔多久由程序决定，可能几微秒，也可能几分钟。**ACK 由内核当场回，FIN 要等程序 `close`，两件事的时间对不上，所以通常是四个报文。** 被动方如果收到 FIN 后马上就 `close`，内核可以把还没发出的 ACK 和 FIN 合成一个报文，这时抓包看到的就只有三个。
+1. **两个方向分开关闭**
+   - **`close` 会先发完数据再发 FIN**：FIN 的意思是“我这个方向发完了”。对方程序读完剩下的数据，`read` 返回 0（EOF）。
+   - **另一个方向这时还开着**：对方可以继续发，直到它也调 `close`。两个方向各一个 FIN、各一个 ACK，就是 4 次挥手。
 
-先调 `close` 的一方叫主动关闭方。它发出 FIN 进入 FIN_WAIT_1，收到 ACK 进入 FIN_WAIT_2，收到对方的 FIN、回出 ACK 进入 TIME_WAIT，等 60 s 才彻底关闭。被动关闭方收到 FIN 进入 CLOSE_WAIT，程序调 `close` 发出 FIN 后进入 LAST_ACK，收到最后的 ACK 就关闭。1.3 那张时间线的下半段画的就是这个过程。
+2. **ACK 归内核管，FIN 归程序管，所以通常合不到一起**
+   - **FIN 要等程序调 `close`**：中间可能隔几微秒，也可能隔几分钟，内核不会一直扣着 ACK 等它。握手时 SYN 和 ACK 都由内核决定，才能合成一个。
+   - **对方关得快，就只有 3 个报文**：Linux 收到 FIN 后可以把 ACK 延迟几十毫秒，程序在这期间 `close`，ACK 就和 FIN 一起发出。
 
-### 2.2 半关闭（half-close）：shutdown 只关一个方向
+3. **先发 FIN 的一方和后发的一方走不同的状态**
+   - **主动关闭方最后停在 TIME_WAIT**：依次是 FIN_WAIT_1（等 ACK）、FIN_WAIT_2（等对方的 FIN）、TIME_WAIT（等 60 s）。
+   - **被动关闭方不经过 TIME_WAIT**：依次是 CLOSE_WAIT（等程序 `close`）、LAST_ACK（等最后的 ACK），然后关闭。
 
-`close` 关的是 fd，`shutdown` 关的是连接的一个方向。`shutdown(fd, SHUT_WR)` 立刻发 FIN，告诉对方“我发完了”，但 fd 还在，还能继续读对方的回复。典型的用法是客户端把整个请求发完，用 `SHUT_WR` 告诉服务端“请求就这些”，服务端读到 EOF 才开始处理，把结果写回来，再关自己那一边：
+### 2.2 半关闭（half-close）：shutdown 只关一个方向 {#half-close}
 
-```cpp
-write_all(fd, req.data(), req.size());  // 循环 send，直到全部发完
-shutdown(fd, SHUT_WR);                   // 发 FIN：我发完了；fd 还能读
+1. **`shutdown` 关的是连接的方向，`close` 关的是 fd**
+   - **`shutdown(fd, SHUT_WR)` 只结束发送**：缓冲区里的数据发完后发 FIN，fd 还能读。典型用法是客户端发完请求后半关，服务端读到 EOF 再处理并写回结果。
+   - **`shutdown` 不释放 fd**：最后仍然要 `close`。
 
-std::string reply;
-char buf[4096];
-ssize_t r;
-while ((r = recv(fd, buf, sizeof buf, 0)) > 0)   // 读到 0：对方也发完了
-    reply.append(buf, r);
-close(fd);                               // shutdown 不释放 fd，最后还得 close
-```
+   ```cpp
+   write_all(fd, req.data(), req.size());  // 循环 send，直到全部交给内核
+   shutdown(fd, SHUT_WR);                   // 数据发完后发 FIN；fd 还能读
 
-两者的另一个差别，出现在多个 fd 指向同一个 socket 时，比如 `fork` 以后父子进程各有一个，或者 `dup` 出来的。`close` 只是把这个 socket 的引用计数减 1，减到 0 才真正发 FIN；`shutdown` 不看引用计数，直接作用在连接上，别的进程手里的 fd 也跟着不能写了。所以“每来一个连接 `fork` 一个子进程”的服务器，父进程要是忘了 `close` 自己那份 `cfd`，子进程 `close` 以后计数还剩 1，FIN 发不出去，客户端会一直等。**想让对方收到 FIN，要么指向这个 socket 的 fd 全都 `close` 掉，要么用 `shutdown`。** `fork` 之后父子进程共享哪些东西，在[进程、线程和 fork](/zh/ref/process-thread-fork/)那篇里讲。
+   std::string reply;
+   char buf[4096];
+   ssize_t r;
+   while ((r = recv(fd, buf, sizeof buf, 0)) > 0)   // 读到 0：对方也发完了
+       reply.append(buf, r);
+   close(fd);                               // shutdown 不释放 fd，最后还得 close
+   ```
 
-### 2.3 CLOSE_WAIT：对方关了，你还没 close
+2. **多个 fd 指向同一个 socket 时，效果也不同**
+   - **`close` 只把引用计数减 1**：`fork` 或 `dup` 之后有多个 fd，全部关掉才会发 FIN。
+   - **`shutdown` 直接作用在连接上**：它不看引用计数，别的进程手里的 fd 也不能再写了。
+   - **父进程漏了 `close(cfd)`，客户端就等不到 FIN**：子进程关掉以后计数还剩 1。`fork` 之后共享哪些东西，见[进程、线程和 fork](/zh/ref/process-thread-fork/)。
 
-被动方收到 FIN 进入 CLOSE_WAIT，要一直待到程序调 `close` 才离开。内核不知道程序还要不要往这条连接上写，所以没给这个状态设超时：程序不 `close`，它就永远停在那里。因此 `ss` 里成堆的 CLOSE_WAIT，几乎总是程序的 bug，`read` 返回 0 时没有 `close`，或者某个出错分支漏了 `close`，fd 就泄漏了。连接越积越多，最后进程的 fd 用完，`accept` 开始报 `EMFILE`，新连接一个都接不进来。
+### 2.3 CLOSE_WAIT：对方关了，你还没 close {#close-wait}
 
-```cpp
-ssize_t r = recv(fd, buf, sizeof buf, 0);
-if (r == 0) {
-    // 对端发了 FIN。漏了这一行，这条连接就一直停在 CLOSE_WAIT
-    close(fd);
-}
-```
+**CLOSE_WAIT 多，查自己的代码；TIME_WAIT 多，多半是正常现象**。
 
-对面那一方这时停在 FIN_WAIT_2，等你的 FIN。它如果是用 `close` 关的，已经不能再读，内核不会陪它无限等，过了 `net.ipv4.tcp_fin_timeout`（默认 60 s）就直接释放；如果是 `shutdown(SHUT_WR)` 半关的，它还要读你的数据，就一直等着。**CLOSE_WAIT 多，查自己的代码；TIME_WAIT 多，多半是正常现象。** 用 epoll 写的服务端，这个 `close` 通常就写在 `recv` 返回 0 的分支里，[epoll](/zh/ref/epoll-internals/) 那篇的 `drain()` 就是这么做的。
+1. **CLOSE_WAIT 在等你的程序动手**
+   - **这个状态没有自己的超时**：内核不知道程序还要不要写。程序不 `close`，它就一直停着，除非收到 RST、keepalive 判定对方失联，或者进程退出。
+   - **成堆出现几乎总是漏了 `close`**：`read` 返回 0 或某个出错分支没有关 fd。泄漏到 fd 用完，`accept` 就报 `EMFILE`，新连接都接不进来。epoll 服务端通常在 `recv` 返回 0 的分支里关，见 [epoll](/zh/ref/epoll-internals/) 的 `drain()`。
 
-### 2.4 TIME_WAIT：先 close 的一方最后要等 60 s
+   ```cpp
+   ssize_t r = recv(fd, buf, sizeof buf, 0);
+   if (r == 0) {
+       // 对端发了 FIN。漏了这一行，这条连接就一直停在 CLOSE_WAIT
+       close(fd);
+   }
+   ```
 
-主动关闭方收到对方的 FIN、回出最后一个 ACK 以后，不马上释放连接，而是进入 TIME_WAIT，等 2MSL。MSL（maximum segment lifetime）是一个报文在网络里最多能存活多久，RFC 793 定的是 2 分钟；Linux 不按 MSL 算，直接把 TIME_WAIT 写死成 60 s（内核里的 `TCP_TIMEWAIT_LEN`），没有 sysctl 能改它。
+2. **对方这时停在 FIN_WAIT_2，等你的 FIN**
+   - **对方用的是 `close`，只等一段时间**：没有程序再读这条连接，内核过了 `net.ipv4.tcp_fin_timeout`（默认 60 s）就释放它。你之后再发数据，会收到 RST。
+   - **对方用的是 `shutdown(SHUT_WR)`，会一直等**：程序还拿着 fd 等着读，这个超时不生效。
 
-要等，有两个原因。第一个是最后那个 ACK 可能丢：丢了，对方收不到确认，会重发 FIN；如果这边已经把连接删了，收到这个 FIN 只能回 RST，对方的关闭就以一个错误告终。留在 TIME_WAIT，这边还能再回一次 ACK。等的时间也由这一来一回定：最后的 ACK 最多要 1 个 MSL 才到对方，对方等不到、重发的 FIN 最多再要 1 个 MSL 才回到这边，加起来是 2MSL；在这之内没再收到 FIN，就说明 ACK 已经送到了。第二个是迟到的旧报文：同一个四元组（两边的 IP 和端口）马上又建了一条新连接，旧连接在网络里迟到的报文可能恰好落进新连接的序号范围，被当成新数据收下。等够两倍的报文寿命，一来一回两个方向上的旧报文都已经在网络里消失了。**TIME_WAIT 是在替已经关掉的连接收尾：补发可能丢掉的最后一个 ACK，并挡住它迟到的旧报文。**
+### 2.4 TIME_WAIT：先 close 的一方最后要等 60 s {#time-wait}
 
-谁进 TIME_WAIT 只看谁先发 FIN，和谁是客户端无关；HTTP/1.0 那种由服务端先关的短连接，TIME_WAIT 就堆在服务端。一个 TIME_WAIT 的代价并不大：内核只留一个精简的结构，一两百字节，它不占 fd，程序也看不到它。
+**TIME_WAIT 的本质是替已关闭的连接收尾：兜底重发可能丢失的最后一个 ACK，并挡住网络里迟到的旧报文**。
 
-### 2.5 TIME_WAIT 太多：端口用完和 bind 失败
+1. **等待是为了替关掉的连接收尾**
+   - **最后一个 ACK 可能丢**：对方会重发 FIN，留在 TIME_WAIT 才能再回一次 ACK；状态已经删掉，就只能回 RST。
+   - **旧报文可能迟到**：同一个四元组（两边的 IP 和端口）马上又建新连接，旧报文可能被当成新数据收下。
 
-TIME_WAIT 本身不贵，麻烦在它占着那个四元组。有两种情况会撞上。
+2. **时长按 2MSL 设计，Linux 固定为 60 s**
+   - **2MSL 是一去一回的最长时间**：MSL（maximum segment lifetime）是报文在网络里的最长寿命。最后的 ACK 最多走 1 个 MSL，对方重发的 FIN 最多再走 1 个。
+   - **Linux 不按 RFC 的 MSL 计算**：RFC 9293 的 2MSL 是 4 分钟，Linux 把 `TCP_TIMEWAIT_LEN` 写死成 60 s，没有 sysctl 能改。`tcp_fin_timeout` 管的是 FIN_WAIT_2，不是它。
 
-一种在客户端，或者代理（代理对后端也是客户端）：每次请求都新建一条短连接，用完自己先 `close`，每条都留下一个 TIME_WAIT。连同一个服务端 IP 和端口时，四元组里只有本地端口能变，而临时端口的范围默认是 32768–60999（`net.ipv4.ip_local_port_range`），一共 28232 个。每个端口要在 TIME_WAIT 里占 60 s，所以对同一个目标，新建连接的速度有个上限：
+3. **谁先关，谁承担 TIME_WAIT**
+   - **和谁是客户端无关**：服务端先关短连接，TIME_WAIT 就堆在服务端。
+   - **单个 TIME_WAIT 很便宜**：内核只留一个精简结构，不占 fd。
 
-$$
-\text{每秒新建连接上限} \approx \frac{\text{临时端口个数}}{\text{TIME\_WAIT 时长}} = \frac{28232}{60\ \text{s}} \approx 470\ \text{个/s}
-$$
+### 2.5 TIME_WAIT 太多：端口用完和 bind 失败 {#time-wait-overload}
 
-超过这个速度，端口很快用光，`connect` 开始报 `EADDRNOTAVAIL`。最根本的办法是复用连接：HTTP keep-alive、连接池，让一条连接跑很多个请求，TIME_WAIT 自然就少了。其次可以让服务端先关。再不行，打开 `net.ipv4.tcp_tw_reuse = 1`，允许新的 `connect` 直接复用一个还在 TIME_WAIT 的四元组；它靠 TCP 时间戳判断报文的新旧，所以两边都要开时间戳，默认值 2 只对本机回环地址生效。以前还有个 `tcp_tw_recycle`，会把 NAT 后面多台机器发来的连接误判成旧报文丢掉，4.12 内核已经把它删了。
+TIME_WAIT 的麻烦不在内存，在于它占着四元组。
 
-另一种在服务端重启：老进程退出时主动关掉了一批连接，这些连接停在 TIME_WAIT，占着监听的那个端口，新进程 `bind` 同一个端口就报 `EADDRINUSE`。在 `bind` 之前给监听 socket 设上 `SO_REUSEADDR`，就能绑上，1.3 节代码里的那一行就是做这个的。**`SO_REUSEADDR` 解决的是服务端重启 bind 不上；客户端端口耗尽要靠复用连接和 `tcp_tw_reuse`，这是两件事。**
+1. **客户端端口用完，`connect` 报 `EADDRNOTAVAIL`**
+   - **每条先关的短连接占住端口 60 s**：连同一个服务端 IP 和端口时，只有本地端口能变。
+   - **新建速度因此有上限**：临时端口默认是 32768–60999（`net.ipv4.ip_local_port_range`），共 28232 个：
+
+   $$
+   \text{每秒新建连接上限} \approx \frac{\text{临时端口个数}}{\text{TIME\_WAIT 时长}} = \frac{28232}{60\ \text{s}} \approx 470\ \text{个/s}
+   $$
+
+2. **端口不够时，先减少新建连接**
+   - **首选复用连接**：用 HTTP keep-alive 或连接池，让一条连接跑很多个请求。
+   - **其次分散或转移占用**：放宽端口范围、增加源 IP，或者让服务端先关。
+   - **最后才考虑 `net.ipv4.tcp_tw_reuse = 1`**：它让 `connect` 复用停留约 1 s 以上的 TIME_WAIT 四元组，靠时间戳（PAWS）挡住旧报文，所以两边都要开时间戳。默认值 2（4.19 内核起）只对本机回环生效。
+   - **不要再用 `tcp_tw_recycle`**：它会误丢 NAT 后面的连接，4.12 内核已经删掉。
+
+3. **服务端重启失败，`bind` 报 `EADDRINUSE`**
+   - **老连接还占着监听端口**：老进程退出时先关了一批连接，它们停在 TIME_WAIT。
+   - **在 `bind` 之前设 `SO_REUSEADDR`**：只要没有别的 socket 正在监听这个端口，就能绑上，1.3 节的代码就是这么做的。
+   - **它和 `tcp_tw_reuse` 是两件事**：`SO_REUSEADDR` 解决服务端的 `bind`，`tcp_tw_reuse` 解决客户端的 `connect`。
 
 ## 3. 全部状态和 RST
 
-### 3.1 状态图：11 个状态，两条主路
+### 3.1 状态图：11 个状态，两条主路 {#state-diagram}
 
-把前面两节的状态画在一起，就是下面这张图。每条线上写的是“收到什么报文、发出什么报文”，程序的调用只出现在几处：`listen`、`connect`、`close`（或 `shutdown`）。
+每条线上写的是“收到什么、发出什么”，程序的调用只有 `listen`、`connect`、`close`（或 `shutdown`）：
 
 <svg viewBox="0 0 760 650" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TCP 状态图：主动方 CLOSED 经 connect 到 SYN_SENT，收 SYN+ACK 到 ESTABLISHED，close 后经 FIN_WAIT_1、FIN_WAIT_2 到 TIME_WAIT，等 60 秒回到 CLOSED；被动方 CLOSED 经 listen 到 LISTEN，收 SYN 到 SYN_RCVD，收 ACK 到 ESTABLISHED，收 FIN 到 CLOSE_WAIT，close 后到 LAST_ACK，收 ACK 回到 CLOSED；两边同时 close 时经 CLOSING 到 TIME_WAIT" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
@@ -359,58 +460,78 @@ $$
   <text class="tc1mut" x="20" y="630">灰线 = 两边同时 close。红底的两个状态，是最常在 ss 里成堆出现的。</text>
 </svg>
 
-橙线和绿线是两条主路，一条连接的两端各走一条。灰线是少见的同时关闭：两边几乎同时 `close`，各自发了 FIN、正等着 ACK，却先收到了对方的 FIN，于是进入 CLOSING，等收到 ACK 再进 TIME_WAIT，这时两边都会经过 TIME_WAIT。图上没画超时和 RST 的边：比如 SYN_SENT 一直收不到回应，内核重发 SYN（`net.ipv4.tcp_syn_retries` 默认 6 次，前后约 2 分钟）后放弃，`connect` 返回 `ETIMEDOUT`；在多数状态下收到 RST，连接都直接回到 CLOSED。**连接走到最后，只有 CLOSE_WAIT 必须等你的程序动手，其余状态都会被报文或计时器推着走完。**
+1. **主路有两条，另有一条少见的岔路**
+   - **橙线和绿线分别是主动方和被动方**：建立和关闭要分开看，主动 `connect` 的一方也可以后 `close`。
+   - **灰线是两边同时 `close`**：没等到 ACK 就先收到对方的 FIN，于是进入 CLOSING，之后两边都进 TIME_WAIT。
 
-### 3.2 RST（reset）：不走挥手，直接作废
+2. **图上省略了几条边**
+   - **FIN_WAIT_1 可以直接进 TIME_WAIT**：对方把 ACK 和 FIN 合成一个报文时，不经过 FIN_WAIT_2。
+   - **超时和有效的 RST 会提前结束连接**：比如 SYN_SENT 重发用完后回到 CLOSED。
 
-RST 的意思是“这条连接不存在，或者出错了，立刻作废”。收到的一方不回任何报文，直接把连接删掉，正阻塞在上面的读写调用返回错误。它不走挥手，所以也没有 TIME_WAIT。常见的来源有这几种：
+3. **有些状态可以一直停着**
+   - **CLOSE_WAIT 要等本端程序 `close`**：半关后的 FIN_WAIT_2 等对方程序，空闲的 ESTABLISHED 默认也没有期限。
 
-| 情况 | 谁发 RST | 你的程序看到什么 |
+### 3.2 RST（reset）：不走挥手，直接作废 {#rst}
+
+RST 表示“这条连接不存在，或者出错了，立刻作废”。内核核对序号有效后直接删掉连接，没有挥手，也没有 TIME_WAIT。
+
+| 情况 | 谁发 RST | 程序看到什么 |
 |---|---|---|
 | `connect` 一个没人监听的端口 | 对方内核 | `connect` 立刻失败，`ECONNREFUSED` |
-| 接收缓冲区里还有没读的数据，就 `close` | 你这边的内核，用 RST 代替 FIN | 对方下一次 `read` 得到 `ECONNRESET`，而不是 0 |
-| 对方已经彻底关掉，你还往里写 | 对方内核 | 你第一次写成功；之后的 `read` 得到 `ECONNRESET`，再写返回 `EPIPE`，并收到 `SIGPIPE` |
-| 设了 `SO_LINGER {1, 0}` 再 `close` | 你这边的内核 | 对方 `ECONNRESET`；你这边跳过 TIME_WAIT |
+| 接收缓冲区里还有没读的数据，就 `close` | 你这边的内核，用 RST 代替 FIN | 对方读完已收到的数据后，`read` 得到 `ECONNRESET`，而不是 0 |
+| 对方已经 `close`，FIN 已到，你还往里写 | 对方内核，收到你的数据以后 | `read` 返回 0（EOF）；第一次写通常成功，RST 到达后再写返回 `EPIPE`，并收到 `SIGPIPE` |
+| 对方没发 FIN 就丢了连接（如断电重启），你还往里写 | 对方内核，收到你的数据以后 | 第一次写通常成功；RST 到达后，下一次读或写得到 `ECONNRESET`，之后再写才是 `EPIPE` 和 `SIGPIPE` |
+| 设了 `SO_LINGER {1, 0}` 再 `close` | 你这边的内核 | 对方得到 `ECONNRESET`；你这边跳过 TIME_WAIT |
 
-第二行是在告诉对方：你发过来的东西我没读就扔了，别当它们已经被处理了。第三行里的 `SIGPIPE` 默认会直接杀掉进程，一个客户端断开就能把整个服务端带走，所以服务端通常在启动时 `signal(SIGPIPE, SIG_IGN)`，或者每次 `send` 带上 `MSG_NOSIGNAL`，改成只返回 `EPIPE`。日志里常见的 `Connection reset by peer`，多半就是第二、三行这两种情况。
+1. **对方关掉后，读和写的结果不一样**
+   - **先收到 FIN，`read` 就返回 0**：在 Linux 上，之后又来了 RST 也不变，错误由下一次写以 `EPIPE` 报出。别的系统可能让 `read` 改报 `ECONNRESET`，要移植的代码两种都得处理。
+   - **服务端要防止被 `SIGPIPE` 杀掉**：启动时调 `signal(SIGPIPE, SIG_IGN)`，或者每次 `send` 带上 `MSG_NOSIGNAL`，就只返回 `EPIPE`。
 
-第四行常被当成消灭 TIME_WAIT 的办法：
+2. **`Connection reset by peer` 说明没有正常关闭**
+   - **常见原因是对方没读完就 `close`**：你发过去的数据没有全部被处理。
+   - **也可能是对方已经没有这条连接**：比如主机重启过，或者中间设备清掉了空闲会话。
 
-```cpp
-linger lg{1, 0};   // l_onoff = 1，l_linger = 0
-setsockopt(fd, SOL_SOCKET, SO_LINGER, &lg, sizeof lg);
-close(fd);         // 发 RST，发送缓冲区里没发完的数据也一起丢掉
-```
+3. **`SO_LINGER {1, 0}` 只用来主动作废出错的连接**
+   - **`close` 会立刻发 RST**：没发完的数据一起丢掉。
+   - **不要拿它消除 TIME_WAIT**：这等于放弃 2.4 节的两层保护。
 
-它确实不留 TIME_WAIT，但等于同时放弃了 2.4 节那两层保护，没发完的数据也丢了，对方还会看到一个 reset 错误。**`SO_LINGER {1, 0}` 是“出错了，直接作废”的工具，不是消除 TIME_WAIT 的正常手段。**
+   ```cpp
+   linger lg{1, 0};   // l_onoff = 1，l_linger = 0
+   setsockopt(fd, SOL_SOCKET, SO_LINGER, &lg, sizeof lg);
+   close(fd);         // 发 RST，发送缓冲区里没发完的数据也一起丢掉
+   ```
 
 ## 4. 亲眼看到
 
-### 4.1 ss：看状态和队列
-
-`ss` 直接读内核里的 socket 表，比老的 `netstat` 快，参数也差不多：
+### 4.1 ss：看状态和队列 {#ss}
 
 ```bash
 ss -tan                              # 所有 TCP 连接和它们的状态
 ss -tan state time-wait | wc -l      # 数一数 TIME_WAIT（多一行表头）
-ss -tanp state close-wait            # 谁的 CLOSE_WAIT：最后一列是进程名和 pid
+sudo ss -tanp state close-wait       # 谁的 CLOSE_WAIT：最后一列是进程名和 pid
 ss -s                                # 各个状态的总数
 ss -lnt                              # 只看监听 socket
-nstat -az TcpExtListenOverflows      # 全连接队列满、丢掉第三个 ACK 的累计次数
+nstat -az TcpExtListenOverflows TcpExtListenDrops   # 监听队列的丢弃计数，含义见 1.4
 ```
 
-`ss -lnt` 的输出里，`Recv-Q` 和 `Send-Q` 两列在监听 socket 上有专门的意思：`Recv-Q` 是全连接队列里此刻有几条连接在等 `accept`，`Send-Q` 是这个队列的上限，也就是 1.4 节说的那个较小值。**`Recv-Q` 长期贴着 `Send-Q`，就是 `accept` 跟不上了**：
+`ss -lnt` 看 1.3 节那个服务端，输出是：
 
 ```text
 State   Recv-Q  Send-Q   Local Address:Port   Peer Address:Port
-LISTEN  0       4096           0.0.0.0:8080        0.0.0.0:*
+LISTEN  0       128            0.0.0.0:8080        0.0.0.0:*
 ```
 
-在普通连接上，这两列变回字节数：`Recv-Q` 是接收缓冲区里还没被 `read` 走的，`Send-Q` 是发送缓冲区里还没被对方确认的。这两块缓冲区在 [IO 地图](/maps/io-map.zh.html#recv)里是 TCP/IP 协议栈上面那个“socket 缓冲区”框，`Send-Q` 一直很大，说明对方读得慢或者网络慢。
+1. **监听 socket 上，两列是连接数**
+   - **`Recv-Q` 是正在等 `accept` 的连接数**：`Send-Q` 是全连接队列的上限，也就是 `min(backlog, somaxconn)`。
+   - **`Recv-Q` 长期贴着 `Send-Q`，就是 `accept` 跟不上了**：再看 `TcpExtListenOverflows` 有没有增长，确认是否已经在丢。
 
-### 4.2 tcpdump：看握手和挥手的报文
+2. **普通连接上，两列是字节数**
+   - **`Recv-Q` 是程序还没读走的数据**：一直很大，说明本端程序读得慢。
+   - **`Send-Q` 是对方还没确认的数据**：已发出和还没发出的都算。一直很大，说明对方读得慢或者网络慢。这两块缓冲区在 [IO 地图](/maps/io-map.zh.html#recv)里是协议栈上面那个“socket 缓冲区”框。
 
-在本机开一个监听，再连上去、断开，同时抓回环网卡上的包：
+### 4.2 tcpdump：看握手和挥手的报文 {#tcpdump}
+
+在本机监听、连接、断开，同时抓回环网卡上的包：
 
 ```bash
 sudo tcpdump -i lo -nn 'tcp port 8080'   # 一个终端抓包
@@ -418,7 +539,7 @@ nc -l 8080                               # 另一个终端：监听
 nc 127.0.0.1 8080                        # 第三个终端：连上去，再按 Ctrl+C 断开
 ```
 
-输出大致是下面这样，序号每次都不一样，后面的字段这里省掉了。`Flags` 里 `S` 是 SYN，`.` 是 ACK，`F` 是 FIN，`R` 是 RST，`P` 是 PUSH（带了数据）；握手以后，tcpdump 默认把序号显示成相对第一个序号的偏移，所以会看到 `ack 1`、`ack 2` 这样的小数字：
+输出大致如下，后面的字段省掉了：
 
 ```text
 127.0.0.1.52344 > 127.0.0.1.8080: Flags [S],  seq 1928374650, ...
@@ -429,4 +550,12 @@ nc 127.0.0.1 8080                        # 第三个终端：连上去，再按 
 127.0.0.1.52344 > 127.0.0.1.8080: Flags [.],  ack 2, ...
 ```
 
-前三行是三次握手。后三行是挥手，这次只抓到三个报文：`nc -l` 读到 EOF 就退出，被动方的 ACK 和它自己的 FIN 合成了一个 `[F.]`，正是 2.1 节说的那种情况；被动方关得慢一点，就会看到 ACK 和 FIN 分成两个报文。断开以后马上 `ss -tan | grep 8080`，就能看到先断开的客户端那一头停在 `TIME-WAIT`，一分钟后消失。整个过程在 [C++ 与 Linux 总图](/zh/ref/cpp-linux/#net)的 IO 地图上，对应网卡收包、经协议栈进 socket 缓冲区的那条路。
+1. **先认标志位和序号**
+   - **`Flags` 里每个字符是一个标志**：`S` 是 SYN，`.` 是 ACK，`F` 是 FIN，`R` 是 RST，`P` 是 PSH（通常带了数据）。
+   - **带 SYN 的两行是绝对序号，之后是相对序号**：tcpdump 默认减去各方向的 ISN，所以会看到 `ack 1`、`ack 2`；加 `-S` 可以一直显示绝对值。
+
+2. **再对照握手和挥手**
+   - **前 3 行是握手，后 3 行是挥手**：`nc -l` 读到 EOF 就退出，ACK 和 FIN 合成了一个 `[F.]`（2.1 节）。被动方关得慢一点，就会分成两个报文。
+   - **先断开的客户端停在 TIME_WAIT**：马上运行 `ss -tan | grep 8080` 就能看到，一分钟后消失。
+
+报文从网卡经协议栈进 socket 缓冲区的那条路，见 [C++ 与 Linux 总图](/zh/ref/cpp-linux/#net)。

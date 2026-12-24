@@ -45,7 +45,7 @@ Because a socket is an fd, the generic file interfaces (`read`, `write`, `close`
    - **When to call `accept`**: The application does not guess when clients arrive. In blocking mode it simply loops on `accept` and sleeps until the kernel wakes it on a queued connection; in non-blocking mode it registers the listening fd with `epoll` and drains `accept4` whenever `EPOLLIN` reports the queue is non-empty (section 4.4).
    - **How connections are told apart**: Every connection fd has the same local port as the listener. The kernel distinguishes them by the full 4-tuple (both IPs and both ports), so one listening port can carry far more than 65535 connections.
 
-[TCP States](/zh/ref/tcp-states/) (Chinese) covers which handshake step and state each call maps to, and what happens when either queue fills.
+[TCP States](/ref/tcp-states/) covers which handshake step and state each call maps to, and what happens when either queue fills.
 
 ### 1.3 Client: socket → connect, With the Kernel Picking the Local Address {#client-calls}
 
@@ -192,7 +192,7 @@ after htons, in memory: 23 28
    - **Scaling down drops connections**: When one of those listeners closes, connections already in its queue but not yet accepted are reset by default.
    - **UDP behaves differently**: UDP sockets that all set `SO_REUSEADDR` can bind the same port at the same time, which multicast receivers rely on (section 5.2).
 
-Section 2 of [TCP States](/zh/ref/tcp-states/) (Chinese) explains why TIME_WAIT must wait and what to do when a client runs out of ports.
+Section 2 of [TCP States](/ref/tcp-states/) explains why TIME_WAIT must wait and what to do when a client runs out of ports.
 
 ## 3. A Complete Echo Server
 

@@ -12,7 +12,7 @@ topic: net
 weight: 119
 ---
 
-IP only provides best-effort packet delivery: congested router queues drop packets, multipath routing reorders them, and link-layer retries can duplicate them. The transport layer builds two contrasting abstractions on top of IP: UDP preserves datagram boundaries without guaranteeing delivery, while TCP removes message boundaries and delivers an ordered, gap-free, deduplicated byte stream until the connection fails. Connection lifecycle is covered in [TCP States](/zh/ref/tcp-states/) (Chinese) and the system-call interface in [Socket Programming](/ref/socket-programming/); this page focuses on TCP vs. UDP models, TCP reliability and rate control, and practical byte-stream issues (framing, small-packet latency, and liveness detection).
+IP only provides best-effort packet delivery: congested router queues drop packets, multipath routing reorders them, and link-layer retries can duplicate them. The transport layer builds two contrasting abstractions on top of IP: UDP preserves datagram boundaries without guaranteeing delivery, while TCP removes message boundaries and delivers an ordered, gap-free, deduplicated byte stream until the connection fails. Connection lifecycle is covered in [TCP States](/ref/tcp-states/) and the system-call interface in [Socket Programming](/ref/socket-programming/); this page focuses on TCP vs. UDP models, TCP reliability and rate control, and practical byte-stream issues (framing, small-packet latency, and liveness detection).
 
 ## 1. TCP and UDP: Transport Models and Trade-Offs
 
@@ -220,7 +220,7 @@ $$
 \text{BDP} = 1\ \text{Gbit/s} \times 20\ \text{ms} = 125\ \text{MB/s} \times 0.02\ \text{s} = 2.5\ \text{MB}
 $$
 
-- **Window Scale option**: The 16-bit TCP header window field maxes out at 64 KiB, far below the BDP of long, fast paths (though 10 Gbit/s × 50 µs inside a datacenter is only 62.5 KB); negotiating Window Scale during the handshake (see [TCP States 1.6](/zh/ref/tcp-states/#handshake-options), Chinese) left-shifts the field by up to 14 bits (up to 1 GiB).
+- **Window Scale option**: The 16-bit TCP header window field maxes out at 64 KiB, far below the BDP of long, fast paths (though 10 Gbit/s × 50 µs inside a datacenter is only 62.5 KB); negotiating Window Scale during the handshake (see [TCP States 1.6](/ref/tcp-states/#handshake-options)) left-shifts the field by up to 14 bits (up to 1 GiB).
 - **Linux auto-tuning caveat**: Linux automatically scales receive buffers using `net.ipv4.tcp_rmem`; manually calling `setsockopt(SO_RCVBUF)` disables auto-tuning for that socket. If you must set it, do so before `connect` / `listen` so it can affect the negotiated window scale; the value is capped by `net.core.rmem_max`, then doubled by the kernel for bookkeeping.
 
 ## 4. TCP Congestion Control: `cwnd` and Rate Algorithms
