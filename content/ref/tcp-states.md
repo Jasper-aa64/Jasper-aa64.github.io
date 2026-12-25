@@ -292,7 +292,7 @@ Flags [S], seq 1928374650, win 64240, options [mss 1460,sackOK,TS val 3011 ecr 0
 
 1. **CLOSE_WAIT is waiting for your program to act**
    - **This state has no timeout of its own**: the kernel does not know whether the program still wants to write. Until the program calls `close`, the connection stays there, unless an RST arrives, keepalive decides the peer is gone, or the process exits.
-   - **A pile of them almost always means a missing `close`**: some path does not close the fd, either when `read` returns 0 or on an error. When the leak uses up all fds, `accept` fails with `EMFILE` and no new connection gets in. An epoll server usually closes in the branch where `recv` returns 0; see `drain()` in [epoll](/zh/ref/epoll-internals/) (Chinese).
+   - **A pile of them almost always means a missing `close`**: some path does not close the fd, either when `read` returns 0 or on an error. When the leak uses up all fds, `accept` fails with `EMFILE` and no new connection gets in. An epoll server usually closes in the branch where `recv` returns 0; see `drain()` in [epoll](/ref/epoll-internals/#lt-et).
 
    ```cpp
    ssize_t r = recv(fd, buf, sizeof buf, 0);

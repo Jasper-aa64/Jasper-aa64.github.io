@@ -1,54 +1,60 @@
 ---
 title: "epoll：红黑树、就绪链表和回调"
 date: 2026-11-02
+lastmod: 2026-12-25
 slug: "epoll-internals"
 description: "一个线程要同时等几千个连接，select 和 poll 每次调用都把全部 fd 交给内核挨个查一遍。epoll 把“登记”和“等待”拆开：登记的 fd 放进内核里的一棵红黑树，只有 epoll_ctl 会碰它；登记时在每个 socket 上挂一个回调，数据到了，回调顺着指针把这一项挂上就绪链表；epoll_wait 只看这条链表。再讲水平触发和边缘触发的差别、每一步进不进内核、epoll 为什么算同步 IO，以及想再省还有哪些办法。"
 summary: "epoll 在内核里有三样东西：红黑树记着关注哪些 fd，只给 epoll_ctl 用；就绪链表记着哪些 fd 现在有事，回调往里挂，epoll_wait 从里取；等待队列记着谁睡在 epoll_wait 里。事件来的时候不查树，靠的是登记时挂在 socket 上的那个指针。所以连接再多，每一圈事件循环的开销只看真正有事件的那几个；但每一次 epoll_wait、每一次 recv 仍然是一次系统调用。"
 toc: true
+math: false
 group: cpplinux
 topic: proc
 weight: 117
 aliases: ["/posts/epoll-internals/"]
 ---
 
-一个 Web 服务器或者聊天服务，同时连着几千个客户端。给每个连接开一个线程、阻塞在 `recv` 上，线程数一多，每个线程的栈、每次切换的开销都扛不住。所以服务端的常见写法是：一个线程同时等很多个连接，哪个有数据就处理哪个。这就要回答一个问题：怎么便宜地知道，几千个连接里此刻是哪几个有数据。这篇从 `select` 的问题讲起，再进内核看 epoll 是怎么做到只处理有事件的那几个的。
+一个 Web 或消息服务器常同时连着几千上万个客户端。如果每条连接开一个线程阻塞在 `recv` 上，线程栈和上下文切换很快会拖垮机器（[socket 编程 4.2 节](/zh/ref/socket-programming/#thread-per-conn)）。所以主流做法是**一个线程同时盯很多条连接，谁有数据就处理谁**。核心问题立刻变成：怎么花极小的代价，知道几千个连接里此刻究竟是哪几个有数据？
 
-## 1. 一个线程等很多个连接
+## 1. 一个线程等很多个连接 {#why-multiplex}
 
-### 1.1 IO 多路复用（I/O multiplexing）：一次问清哪些 fd 就绪了
+### 1.1 IO 多路复用：用一次系统调用问清全部 fd {#multiplexing}
 
-最笨的办法是把每个 socket 设成非阻塞，在循环里挨个 `recv`：没数据的返回 `EAGAIN`，有数据的就处理。可每个 `recv` 都是一次系统调用，几千个连接里通常只有几个有数据，绝大多数调用白跑一趟。
+1. **为什么不能自己循环非阻塞 `recv`**
+   - **绝大部分调用都在白跑**：把几千个 socket 设成非阻塞、挨个调 `recv`，空闲连接会返回 `EAGAIN`，但每一次 `recv` 都是一次系统调用；一万条连接里只有十条有数据时，99.9% 的系统调用全在空转。
+   - **多路复用的解法**：把“等哪几个 fd 有数据”交给内核一次性判断，只对内核挑出来的活跃连接调用 `recv`。`select`、`poll`、`epoll` 都是这套思路，区别只在**每次问内核要付多少代价**。
 
-所以要换个问法：用一次调用把一批 fd 交给内核，问它“这里面哪些可以读了”，内核答完再只对那几个 `recv`。这就是 IO 多路复用，`select`、`poll`、`epoll` 都是它的实现，差别在每次问的代价。
-
-### 1.2 select 和 poll：每次调用都把要关注的 fd 全交一遍
-
-`poll` 的典型写法：
+### 1.2 select 和 poll：为什么连接一多就慢 {#select-poll}
 
 ```cpp
 std::vector<pollfd> fds = /* 每个连接一项，events = POLLIN */;
 for (;;) {
     poll(fds.data(), fds.size(), -1);   // 整个数组拷进内核，内核逐个检查
-    for (auto& p : fds)                 // 回来以后自己再扫一遍
+    for (auto& p : fds)                 // 回来以后用户态再全扫一遍
         if (p.revents & POLLIN) handle(p.fd);
 }
 ```
 
-每调一次，内核要做这几件事：把整个数组从用户态拷进来；对每个 fd 调一次它的 `poll` 方法，问它就绪没有，顺便在它的等待队列上挂一个等待项，这样之后不管哪个 fd 来了数据，都能把睡着的这个线程叫醒；一个都没就绪就睡；被叫醒以后再逐个查一遍，把挂上的等待项一个个摘掉；最后把结果拷回去，用户还得再扫一遍数组才知道是哪几个。`select` 一样，只是用位图代替数组：内核从 0 扫到最大的那个 fd 号，只对位是 1 的 fd 调 `poll`，所以开销跟着最大的 fd 号走，而且 fd 号不能超过 1023（位图只有 `FD_SETSIZE` = 1024 位）。
+1. **每次调用都要重复做四遍 nOO(n) 的活**
+   - **拷贝全部列表**：每次进入 `poll`，都要把包含全部 nnn 个 fd 的数组从用户态拷进内核。
+   - **逐个检查并挂等待项**：内核遍历这 nnn 个 fd，逐个调用它的 `poll` 方法，同时往每个 socket 的等待队列上挂一个等待项（这样之后任一 socket 来数据都能唤醒当前线程）。
+   - **醒来后逐个摘除再拷回**：线程被唤醒后，内核再逐个复查并把刚挂上的 nnn 个等待项全部摘掉，最后把结果拷回用户态。
+   - **用户态再全扫一遍**：应用代码还得从头到尾遍历数组，才能找出是哪几个 fd 置了 `POLLIN`。
+   - **`select` 还有额外上限**：它用位图代替数组，扫描范围跟最大 fd 编号走，且默认受 `FD_SETSIZE = 1024` 限制。
 
-问题在于，这些步骤每一步都和关注的 fd 总数 n 成正比，和这次就绪的个数无关。连着一万个连接、此刻只有十个有数据，每次调用照样做一万份活。**select 和 poll 每次都在重新登记全部 fd，开销跟着连接数涨，而不是跟着事件数涨。**
+2. **性能根因**
+   - **开销跟总连接数 nnn 绑定，而不是跟活跃事件数 nkn 绑定**：连着 10,000 个连接、此刻只有 10 个有数据，每次调用照样做 10,000 份登记、摘除和扫描。
 
-### 1.3 epoll：登记一次，以后只问就绪的
+### 1.3 epoll：把“登记”和“等待”彻底拆开 {#epoll-api}
 
-既然关注哪些 fd 很少变，就没必要每次都交一遍。epoll 把这件事拆成三个调用：
+既然关注哪些连接很少变化，就没必要每次等待都重新报一遍全名单。epoll 把这件事拆成三个接口：
 
 ```cpp
-int ep = epoll_create1(EPOLL_CLOEXEC);      // 建一个 epoll 实例，它本身也是一个 fd
+int ep = epoll_create1(EPOLL_CLOEXEC);      // 建一个 epoll 实例（它本身也是 fd）
 
 epoll_event ev{};
 ev.events = EPOLLIN | EPOLLET;               // 关心可读，边缘触发（3.3）
-ev.data.fd = conn;                           // 事件回来时原样带回，用来认出是哪个连接
-epoll_ctl(ep, EPOLL_CTL_ADD, conn, &ev);     // 登记一次
+ev.data.fd = conn;                           // 事件回来时原样带回，认出是哪条连接
+epoll_ctl(ep, EPOLL_CTL_ADD, conn, &ev);     // 建连时登记一次
 
 epoll_event evs[64];
 for (;;) {
@@ -57,8 +63,6 @@ for (;;) {
         drain(evs[i].data.fd);               // 读到 EAGAIN 为止（3.3）
 }
 ```
-
-`epoll_ctl` 在连接建立、关闭时各调一次，`epoll_wait` 每一圈调一次，返回的数组里只有就绪的那几个。下面这张图对比两者每次调用要做的事：
 
 <svg viewBox="0 0 760 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="select 和 poll 每次调用都要拷贝、检查、摘除全部 n 个 fd；epoll_wait 每次只看就绪链表，处理就绪的 k 个" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
@@ -117,11 +121,11 @@ for (;;) {
   <text class="e0mut" x="24" y="218">n = 关注的连接数，k = 这一次就绪的个数。红框的活跟着 n 涨，绿框的活跟着 k 涨；连接多、活跃的少时，k 远小于 n。</text>
 </svg>
 
-能这样省，是因为内核替你记住了关注哪些 fd，并且在每个 fd 上留好了“有数据时通知谁”。下面进内核看这两样是怎么放的。
+- **核心分工**：`epoll_ctl` 只在连接建立和关闭时调用；`epoll_wait` 每圈只从内核取回真正就绪的那 nkn 个事件，连接数 nnn 再大也不再重复拷贝和遍历全量 fd。
 
-## 2. 内核里的三样东西
+## 2. 内核里的三样数据结构与分工 {#kernel-structs}
 
-一个 epoll 实例在内核里是一个 `struct eventpoll`，里面最重要的是三样：一棵红黑树、一条就绪链表、一个等待队列。被关注的 socket 那边，还挂着一个指回来的等待项。先看全图，后面三节一样一样讲：
+一个 epoll 实例在内核里对应一个 `struct eventpoll`，核心只有三样东西：**红黑树**（存全部关注 fd）、**就绪链表**（存此刻有数据的 fd）、**等待队列**（存睡在 `epoll_wait` 里的线程）；被关注的 socket 上还挂着一个指向对应节点的等待项。
 
 <svg viewBox="0 0 760 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="epoll 的内核结构：用户线程通过 epoll_ctl 改红黑树，通过 epoll_wait 取就绪链表；数据到达时软中断唤醒 socket 的等待队列，等待项上的回调顺着指针把 epitem 挂到就绪链表尾，再叫醒睡在 epoll 等待队列里的线程" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
@@ -225,133 +229,130 @@ for (;;) {
   <text class="e1num" x="483" y="112">④</text>
 </svg>
 
-红色箭头是一个包到达以后的路：① 软中断把数据放进 socket，唤醒它的等待队列；② 等待项上的回调顺着指针找到 fd 7 的 epitem，挂到就绪链表尾；③ 再叫醒睡在 `epoll_wait` 里的线程；④ 线程醒来，从就绪链表取走事件，回到用户态。灰色箭头是 `epoll_ctl`，它只改树。
+红色箭头是数据包到达后的完整链路：① 软中断把数据写入 socket 接收缓冲并唤醒其等待队列；② 等待项上的回调顺着指针找到 `epitem`，挂到就绪链表尾；③ 唤醒睡在 `epoll_wait` 的线程；④ 线程醒来从就绪链表取走事件返回用户态。灰色箭头是 `epoll_ctl`，只修改红黑树。
 
-### 2.1 eventpoll：一个 epoll 实例也是一个文件
+### 2.1 eventpoll：为什么树和链表用两把不同的锁 {#eventpoll}
 
-`epoll_create1` 返回的是一个 fd，背后是一个匿名文件，文件的私有数据就是 `eventpoll`：
+`epoll_create1` 返回的 fd 指向一个内核匿名文件，文件的私有数据就是 `eventpoll`：
 
 ```c
-struct eventpoll {                  // 内核里的结构，删减过
-    struct mutex          mtx;      // 改树时拿：会睡眠的锁
-    wait_queue_head_t     wq;       // 睡在 epoll_wait 里的线程
+struct eventpoll {                  // 内核核心字段示意
+    struct mutex          mtx;      // 保护红黑树：进程上下文用，允许睡眠
+    wait_queue_head_t     wq;       // 睡在 epoll_wait 里的线程等待队列
     struct list_head      rdllist;  // 就绪链表
-    rwlock_t              lock;     // 保护就绪链表：不睡眠的锁，软中断里也能拿
-    struct rb_root_cached rbr;      // 红黑树：关注的全部 fd
-    struct epitem        *ovflist;  // epoll_wait 正在拷贝时，新就绪的先临时挂这里（3.2）
+    rwlock_t              lock;     // 保护就绪链表：自旋类锁，软中断里也能拿
+    struct rb_root_cached rbr;      // 红黑树：全部关注的 fd
+    struct epitem        *ovflist;  // epoll_wait 拷贝期间的新就绪项暂存链表（3.2）
 };
 ```
 
-两把锁分开，是因为两种操作在完全不同的场合发生：改树发生在 `epoll_ctl` 里，是普通的进程上下文，可以睡眠，用互斥锁；往就绪链表上挂发生在软中断里，不能睡眠，只能用自旋式的锁。**树和就绪链表各用各的锁，软中断里的回调就不必等改树的人。**
+1. **两把锁按执行上下文分开，互不阻塞**
+   - **`mtx`（互斥锁）管红黑树**：只由 `epoll_ctl` 在普通进程上下文里调用，允许睡眠。
+   - **`lock`（自旋式读写锁）管就绪链表**：由网卡软中断里的回调操作，软中断**绝对不能睡眠**，只能用自旋锁。**拆成两把锁后，软中断挂就绪事件不必等 `epoll_ctl` 改树。**
+2. **epoll 实例本身也是文件**
+   - **支持嵌套与自动清理**：它既能被另一个 epoll 监控，也能用 `close` 关闭（关闭时内核自动拆掉整棵树和挂在各 socket 上的等待项）。
 
-因为 epoll 实例本身是文件，它也能被另一个 epoll 关注（嵌套），也能被 `close` 掉；关掉它，整棵树和上面的等待项都会被拆掉。
+### 2.2 epitem 与红黑树：只在 `epoll_ctl` 时才查 {#epitem-rbtree}
 
-### 2.2 epitem 和红黑树：只在 epoll_ctl 时用
-
-每关注一个 fd，内核就建一个 `epitem`，挂在红黑树上，按（`file` 指针，fd）排序：
+每关注一个 fd，内核创建一个 `epitem` 挂进红黑树，按 `(file 指针, fd)` 排序：
 
 ```c
-struct epitem {                     // 删减过
+struct epitem {                     // 核心字段示意
     struct rb_node      rbn;        // 挂在红黑树上
-    struct list_head    rdllink;    // 就绪时挂进就绪链表用的链节
-    struct epoll_filefd ffd;        // 关注的是哪个 file、哪个 fd：树按这个排序
-    struct eppoll_entry *pwqlist;   // 挂在被关注文件的等待队列上的等待项（2.3）
-    struct eventpoll   *ep;         // 属于哪个 epoll 实例
-    struct epoll_event  event;      // 关心哪些事件，和用户给的 data
+    struct list_head    rdllink;    // 就绪时挂进 rdllist 的链节（同一对象复用）
+    struct epoll_filefd ffd;        // (file, fd) 键，红黑树按此排序
+    struct eppoll_entry *pwqlist;   // 挂在目标 socket 等待队列上的等待项（2.3）
+    struct eventpoll   *ep;         // 反向指向所属的 eventpoll 实例
+    struct epoll_event  event;      // 关心的事件掩码和用户 data
 };
 ```
 
-树只在这些时候被碰：
-
-| 什么时候 | 在树上做什么 |
+| 操作 | 红黑树上的动作 |
 |---|---|
-| `epoll_ctl(ADD)` | 先按（file, fd）查一遍，已经有了就返回 `EEXIST`；没有就插入新节点 |
-| `epoll_ctl(MOD)` | 查到这一项，改它关心的事件 |
-| `epoll_ctl(DEL)` | 查到这一项，删掉 |
-| 被关注的文件彻底关闭 | 内核自动把它从树里删掉 |
+| `epoll_ctl(ADD)` | 按 `(file, fd)` 查重（已存在报 `EEXIST`），否则插入新节点 |
+| `epoll_ctl(MOD)` | 查到节点并修改关心的事件掩码 |
+| `epoll_ctl(DEL)` | 查到节点并移除 |
+| 底层打开文件彻底关闭 | 内核自动将其从树中删除 |
 
-最后一行有个细节：自动删除发生在这个打开的文件没有任何引用的时候。fd 被 `dup` 过、或者 `fork` 以后子进程还开着，`close` 掉你这一个 fd 并不会让它离开 epoll，它可能继续报事件，报回来的却是一个你已经关掉的 fd 号。所以稳妥的写法是先 `EPOLL_CTL_DEL`，再 `close`。
+1. **为什么用红黑树，以及一个容易踩的 `close` 坑**
+   - **红黑树只为 `epoll_ctl` 服务**：管理数万条连接时，增删改查需要 nOO(log n) 定位；**数据包到达时绝不查这棵树**。
+   - **被 `dup` / `fork` 共享的 fd 不会随单次 `close` 退出 epoll**：内核只在底层 `struct file` 引用计数归零时才自动清理 `epitem`。若子进程还持有该连接，父进程直接 `close(fd)` 后 epoll 仍会继续报出这个已关闭的 fd 号；**稳妥做法是先 `EPOLL_CTL_DEL`，再 `close`**。
 
-用红黑树，是因为 `epoll_ctl` 要按 fd 找到对应的那一项，而一个 epoll 实例可能管着几万个连接：查重、修改、删除都要 O(log n)，不能挨个扫。**红黑树解决的是“按 fd 找到这一项”，这件事只有 epoll_ctl 需要；事件到达时不查它。**
+### 2.3 登记时挂载的回调：把 nOO(n) 轮询变成 nOO(1) 指针通知 {#wait-callback}
 
-### 2.3 登记时挂的回调：socket 的等待队列
-
-事件来的时候不查树，那怎么知道是哪一项？答案在 `epoll_ctl(ADD)` 多做的一步。Linux 里每个能被等待的文件（socket、管道、eventfd……）都有一个等待队列：谁想在它有数据时被叫醒，就往这个队列上挂一个等待项，等待项里记着一个回调函数。ADD 时，epoll 调这个 socket 的 `poll` 方法，顺手往它的等待队列上挂了一项：
+事件到达时不查树，内核怎么知道该把哪个 `epitem` 放进就绪链表？秘密全在 `epoll_ctl(ADD)` 多做的那一步：
 
 ```c
-// epoll_ctl(ADD) 里做的事，示意
-epi = 新建一个 epitem;  插进红黑树;
-revents = 调这个文件的 poll 方法(file, &pt);
-//   socket 的 poll 方法里会调 poll_wait(file, socket 的等待队列, &pt)，
-//   epoll 借这个机会分配一个等待项：回调函数设成 ep_poll_callback，
-//   等待项和 epi 放在一起，从等待项能直接找回 epi；然后挂进 socket 的等待队列
-if (revents 里有关心的事件)            // 登记时就已经可读了
-    把 epi 挂上就绪链表，叫醒等待的线程;
+// epoll_ctl(ADD) 核心流程示意
+epi = 新建 epitem 并插入红黑树;
+revents = 调用该文件的 poll 方法(file, &pt);
+//   socket 的 poll 会调 poll_wait(file, socket->wq, &pt)，
+//   epoll 借此分配一个等待项：回调设为 ep_poll_callback，并与 epi 绑在一起，
+//   然后长期挂进该 socket 的等待队列
+if (revents 命中关心的事件)             // 登记瞬间缓冲区里就已经有数据
+    把 epi 挂上 rdllist，并唤醒 ep->wq;
 ```
 
-最后两行也是个细节：给一个已经有数据的 fd 做 ADD，不用等下一个包，下一次 `epoll_wait` 就会报它。
+1. **epoll 真正省掉的不是底层机制，而是重复挂摘的次数**
+   - **`select` / `poll` 走的是同一套等待队列**：但它们每次调用都要把 nnn 个等待项全挂一遍、返回前再全摘一遍。
+   - **epoll 只在 `ADD` 时挂一次**：等待项长期留在 socket 上直到 `DEL` 或关闭；另外，如果 `ADD` 时缓冲区里本来就有数据，不需要等下一个新包，下一次 `epoll_wait` 立刻就能拿到它。
 
-`select` 和 `poll` 其实也走同一套机制，只是它们每次调用都挂一遍、返回前再摘一遍（1.2 的红框）。epoll 把这个等待项长期留在 socket 上，直到 DEL 或文件关闭。**epoll 省下的，就是把“挂等待项”从每次调用挪到了登记那一次。**
+## 3. 一个包到达以后 {#packet-arrival}
 
-## 3. 一个包到达以后
+### 3.1 软中断里：回调顺着指针 O(1) 挂上就绪链表 {#softirq-callback}
 
-### 3.1 软中断里：回调顺着指针把 epitem 挂上就绪链表
-
-网卡收到包，发中断，内核在软中断里跑协议栈，把数据放进 socket 的接收缓冲区，然后唤醒这个 socket 的等待队列：队列上的每一个等待项，依次调它的回调。epoll 挂的那一项被调到时，执行的是这个函数：
+网卡收到包后经硬中断触发软中断跑协议栈，把数据放进 socket 接收缓冲区，随后依次执行该 socket 等待队列上的回调：
 
 ```c
 static int ep_poll_callback(wait_queue_entry_t *wait, unsigned mode, int sync, void *key) {
-    struct epitem *epi = ep_item_from_wait(wait);   // 等待项 → 它属于的 epitem：指针，O(1)
+    struct epitem *epi = ep_item_from_wait(wait);   // 等待项 → epitem：直接指针偏移 O(1)
     struct eventpoll *ep = epi->ep;
-    if (!(epi->event.events & key_to_poll(key)))    // 来的不是关心的事件，不管
+    if (!(epi->event.events & key_to_poll(key)))    // 非关注事件直接忽略
         return 0;
-    if (ep 正在被 epoll_wait 拷贝)                   // 3.2：先挂到临时的 ovflist
+    if (ep 正在被 epoll_wait 拷贝)                   // 3.2：先挂到临时 ovflist
         挂进 ep->ovflist;
-    else if (!ep_is_linked(epi))                    // 还没在就绪链表上，才挂上去
+    else if (!ep_is_linked(epi))                    // 避免重复挂入就绪链表
         list_add_tail(&epi->rdllink, &ep->rdllist);
-    wake_up(&ep->wq);                               // 叫醒一个睡在 epoll_wait 里的线程
+    wake_up(&ep->wq);                               // 唤醒睡在 epoll_wait 的线程
     return 1;
 }
 ```
 
-整个过程没有查树，也没有遍历任何东西：从 socket 到等待项、从等待项到 epitem、从 epitem 到 eventpoll，全是指针。这里也不能查树：回调跑在软中断里不能睡眠，而改树要拿的 `mtx` 是会睡眠的锁。**事件到达时，epoll 的开销是常数：几次指针跳转，加一次链表插入。**
+1. **为什么事件到达时的开销是常数 nOO(1)**
+   - **全程零查树、零遍历**：从 socket → 等待项 → `epitem` → `eventpoll` 全靠内存指针直跳，最后做一次双向链表尾插。
+   - **跑在处理网卡中断的 CPU 核上**：软中断、回调和唤醒都在中断核执行，被唤醒的应用线程可能调度在另一颗核上。
 
-这段代码跑在处理网卡中断的那个核上：中断交给哪个核，软中断、回调和唤醒就都从哪个核发起，被叫醒的线程可能在另一个核上。
-
-### 3.2 epoll_wait：只看就绪链表
-
-`epoll_wait` 进内核以后，也不碰树，只和就绪链表打交道：
+### 3.2 `epoll_wait`：只扫就绪链表，不碰红黑树 {#epoll-wait}
 
 ```c
-// epoll_wait 里取事件，示意
-if (rdllist 是空的) {
-    timeout == 0 ? 直接返回 0 : 挂进 ep->wq 睡觉，等回调叫醒或超时;
+// epoll_wait 取事件核心流程示意
+if (rdllist 为空) {
+    timeout == 0 ? 立刻返回 0 : 挂进 ep->wq 休眠，等回调唤醒或超时;
 }
-把 rdllist 整条摘下来，记作 txlist;      // 拷贝期间新就绪的，回调先挂到 ovflist
+将 rdllist 整条摘下记作 txlist;            // 拷贝期间的新就绪项先暂存 ovflist
 for (epi : txlist，最多 maxevents 个) {
-    revents = 再调一次这个文件的 poll 方法;   // 再问一次：现在真的就绪吗？
-    if (!revents) continue;              // 数据已经被别的线程读走了，这一项丢掉
-    拷一个 epoll_event 给用户;            // events + 当初登记的 data
-    if (EPOLLONESHOT)   停掉这一项，要 MOD 才重新打开;
-    else if (!EPOLLET)  放回 rdllist;      // 水平触发：下次还会再查一次（3.3）
+    revents = 再调一次该文件的 poll 方法;     // 复查：此刻缓冲区是否真的还有数据
+    if (!revents) continue;                // 已被其他线程读空则跳过
+    拷贝 epoll_event 到用户态数组;
+    if (EPOLLONESHOT)   禁用该项，等下次 MOD 重新激活;
+    else if (!EPOLLET)  重新放回 rdllist;    // 水平触发的核心就这一行（3.3）
 }
-把 ovflist 上的挂回 rdllist;
+把 ovflist 里的条目合并回 rdllist;
 ```
 
-整条摘下来再处理，是为了不在整个拷贝过程里一直占着链表的锁：拷事件到用户态可能缺页、可能慢，期间软中断里的回调照样能往 `ovflist` 上挂，互不耽误。
+1. **两个容易被忽略的设计细节**
+   - **先整条摘下再拷贝，避免长时间锁死软中断**：拷贝事件到用户态可能触发缺页而变慢；摘下 `txlist` 后释放链表锁，拷贝期间软中断里新到的事件先挂进 `ovflist`，两者互不卡死。
+   - **回报用户前再调一次 `poll` 复查**：从回调挂链到线程醒来之间存在时间差，数据可能已被其他线程读走；复查能避免上报已经读空的假事件。
+   - **复杂度只看本次就绪数 nkn**：无论红黑树里挂了 100 个还是 100,000 个连接，`epoll_wait` 都只处理链上的 nkn 项。
 
-拿到事件前再问一次，是因为从回调挂上链表到 `epoll_wait` 来取，中间可能已经过了一段时间：别的线程可能已经把数据读走了，这一项就不该再报。
+### 3.3 水平触发（LT）与边缘触发（ET）：差在那一行“放回链表” {#lt-et}
 
-**epoll_wait 的开销只和这一次就绪的个数有关，和关注了多少个 fd 无关。**这就是图一里绿框的意思。
+3.2 代码里 `else if (!EPOLLET) 重新放回 rdllist` 就是两种模式的全部源码差别：
 
-### 3.3 水平触发和边缘触发（LT / ET）：一项报完要不要放回去
+- **水平触发（LT，默认）**：报完放回就绪链表，下次 `epoll_wait` 再复查——只要缓冲区里还剩数据就继续报。
+- **边缘触发（ET，`EPOLLET`）**：报完不放回，除非后面有新数据到达重新触发 `ep_poll_callback`，否则再也不报。
 
-3.2 代码里那句“放回 rdllist”，就是两种触发方式的全部差别：
-
-- 水平触发（level-triggered，默认）：报完放回链表。下次 `epoll_wait` 再问一遍这个 socket，只要缓冲区里还有数据，就再报一次。
-- 边缘触发（edge-triggered，`EPOLLET`）：报完不放回。要等回调再挂一次，也就是有新数据到达，才会再报。
-
-差别在你没把数据读完的时候显出来。假设一个连接来了 4 KiB，你每次只读 1 KiB：
+假设连接一次性来了 4 KiB 数据，而你每次只读 1 KiB：
 
 <svg viewBox="0 0 760 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="来了 4 KiB、每次只读 1 KiB 时：水平触发每次 epoll_wait 都报；边缘触发报一次以后，剩下的 3 KiB 一直没人管，直到 2 KiB 新数据到达才再报" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
@@ -402,74 +403,92 @@ for (epi : txlist，最多 maxevents 个) {
   <text class="e2mut" x="20" y="226">实心点 = 这次 epoll_wait 报了这个 fd；空心点和红条 = 没报，线程一直睡到新数据到达。</text>
 </svg>
 
-边缘触发下，剩下的 3 KiB 卡在缓冲区里，直到对方再发数据才会被处理；对方如果在等你的回应，两边就一起干等。所以**用边缘触发，每次被通知都必须把数据读到 `EAGAIN` 为止**，socket 也必须设成非阻塞，否则最后那次 `recv` 会把整个线程卡住：
-
 ```cpp
-void drain(int fd) {                         // fd 已设成 O_NONBLOCK
+void drain(int fd) {                         // ET 下 fd 必须已设 O_NONBLOCK
     char buf[4096];
     for (;;) {
         ssize_t r = recv(fd, buf, sizeof buf, 0);
         if (r > 0) { on_data(fd, buf, r); continue; }
-        if (r == 0) { epoll_ctl(ep, EPOLL_CTL_DEL, fd, nullptr); close(fd); return; }  // 对端关了
-        if (errno == EAGAIN || errno == EWOULDBLOCK) return;  // 读干净了，等下一次通知
-        if (errno == EINTR) continue;                         // 被信号打断，再读
-        epoll_ctl(ep, EPOLL_CTL_DEL, fd, nullptr); close(fd); return;  // 真出错了
+        if (r == 0) { epoll_ctl(ep, EPOLL_CTL_DEL, fd, nullptr); close(fd); return; }  // 对端关闭
+        if (errno == EAGAIN || errno == EWOULDBLOCK) return;  // 彻底读空，等下次新数据
+        if (errno == EINTR) continue;                         // 被信号打断，重试
+        epoll_ctl(ep, EPOLL_CTL_DEL, fd, nullptr); close(fd); return;
     }
 }
 ```
 
-两种方式各有代价。水平触发写起来不容易错：没读完，下次还会报；代价是一个一直有数据、但你暂时不想读的 fd，会让每次 `epoll_wait` 都报它。边缘触发每有一批新数据只报一次，`epoll_wait` 返回得更少；代价是每个 fd 都要多一次只为看到 `EAGAIN` 的 `recv`，而且一处漏读，这个连接就会卡住。
+1. **工程取舍怎么选**
+   - **ET 必须配非阻塞 fd 并循环读到 `EAGAIN`**：漏读半截就会像上图红条那样永远无人理会，对端若在等回包两边一起死等；若用阻塞 fd，读空最后那次 `recv` 会把整个事件循环睡死。
+   - **LT 不容易写错，但可能反复唤醒**：没读完下次还会提醒；代价是对一个有数据但暂时不想消费的 fd（或写缓冲长期有空位却忘了摘掉 `EPOLLOUT`），每次 `epoll_wait` 都会反复报它导致空转。
+   - **ET 减少无效回报，但每个 fd 多一次探测系统调用**：每次都必须多调一次返回 `EAGAIN` 的 `recv` 才能确认读空。
 
-## 4. 代价：哪一步进内核，进去要花多少
+## 4. 代价：哪一步进内核、耗时大头在哪、同步还是异步 {#cost}
 
-### 4.1 系统调用不等于切换线程
+### 4.1 别把“系统调用”和“线程切换”混为一谈 {#syscall-vs-switch}
 
-`epoll_ctl`、`epoll_wait`、`recv` 每调一次，都是一次系统调用：同一个线程把特权级从用户态切到内核态，执行内核代码，再切回来。内核那一半本来就映射在每个进程的地址空间里（[进程地图](/zh/ref/cpp-linux/#segments)最上面那块），红黑树、就绪链表都在那里，所以不用换进程、不用换线程。一次来回约 100 ns 到几百 ns，CPU 漏洞的缓解措施开得越多越贵。
+很多人以为调一次 `epoll_wait` 或 `recv` 就会触发线程切换，其实两者代价差了一个数量级：
 
-受 Meltdown 影响的 Intel CPU 上开了 KPTI，用户态的页表里只留着进内核必需的一小块，每次进出内核都要换一次页表（CR3）。有 PCID 的话不用清空整个 TLB，但这一来一回仍然更贵。AMD 不受 Meltdown 影响，不开 KPTI。
+1. **系统调用本身很便宜（百 ns 级），不换线程也不换进程**
+   - **同一条线程原地切特权级**：调 `epoll_ctl`、`epoll_wait`、`recv` 时，只是当前线程从用户态切进内核态执行一段代码再切回来。因为内核地址空间本来就映射在每个进程虚拟地址的高端（见 [进程地图](/zh/ref/cpp-linux/#segments)），红黑树和就绪链表就在当前页表里，**不需要切进程，也不需要切线程**。
+   - **典型耗时约 100–300 ns**：具体取决于 CPU 与安全缓解措施。老款受 Meltdown 影响的 Intel CPU 开启 KPTI 后，每次进出内核都要切换页表基址（`CR3`），开 PCID 可避免清空整个 TLB，但仍比不开 KPTI 的 AMD 或已硬件免疫的新款 CPU 更贵。
 
-真正贵的是 `epoll_wait` 睡着了：线程被调度出去，等回调把它叫醒、再调度回来，要几 µs，回来时缓存也凉了。**epoll 每一步都要进内核，但进内核本身只要百 ns 级；贵的是睡下去再被叫醒。**
+2. **真正贵的是 `epoll_wait` 睡下去再被唤醒（微秒级 + 缓存变冷）**
+   - **触发真正的调度切换**：当就绪链表为空、`epoll_wait` 挂起休眠时，当前线程会被调度器切出 CPU；等软中断回调再把它唤醒并重新调度回核心，仅调度往返就要几微秒。
+   - **隐性代价是 L1/L2 缓存变冷**：休眠期间别的进程或内核任务运行在同一颗核上，把你的热缓存行挤出去了；线程醒来开始解包时，前面一大串访存全是 cache miss。
+   - **一句话结论**：**进内核本身只是百 ns 的固定税；真正拉高延迟和抖动的是休眠再唤醒。**
 
-### 4.2 一圈事件循环的账
+### 4.2 算清一圈事件循环的系统调用账 {#loop-budget}
 
-| 这一步 | 系统调用 | 内核里做的事 |
+| 这一圈里的动作 | 系统调用次数 | 内核里实际干了什么 |
 |---|---|---|
-| `epoll_wait` | 1 次 | 看就绪链表；空了就睡 |
-| 对每个就绪的 fd `recv` | 每次 1 次 | 从接收缓冲区拷数据到用户的 `buf` |
-| 边缘触发下读到 `EAGAIN` | 每个 fd 多 1 次 | 发现缓冲区空了，返回 `EAGAIN` |
-| `epoll_ctl` | 连接建立、关闭时各 1 次 | 改树 |
+| `epoll_wait` | 每圈 1 次 | 取就绪链表；空了就挂起休眠 |
+| 对每个就绪 fd 调 `recv` | 每个就绪 fd 至少 1 次 | 把数据从内核接收缓冲拷到用户 `buf` |
+| ET 模式下确认读空 | 每个就绪 fd 再多 1 次 | 发现缓冲区空，返回 `EAGAIN` |
+| `epoll_ctl` | 建连、关连各 1 次 | 修改红黑树与等待项（热循环里不调用） |
 
-一次 `epoll_wait` 可以带回很多个事件，分摊下来不贵；但后面每个 `recv` 仍然各要一次系统调用。连接多、每个连接上的消息小而密时，大部分时间花在 `recv` 的进出上，而不是 `epoll_wait`。
+1. **瓶颈往往不在 `epoll_wait`，而在后面的逐个 `recv`**
+   - **`epoll_wait` 可以一次带回一批事件**：把 1 次系统调用摊到 nkn 个连接上，单连接成本很低。
+   - **但搬数据仍要逐个进内核**：每个就绪 fd 至少还要调 1 次 `recv`（ET 下多 1 次探测 `EAGAIN`）。当连接多、消息小而密时，大部分系统调用时间其实花在 `recv` 上，而不是 `epoll_wait` 上。
 
-### 4.3 同步还是异步：epoll 只通知“可以读了”
+### 4.3 同步还是异步：先把两把尺子拆开看 {#sync-vs-async}
 
-这里常把两组概念混在一起。阻塞和非阻塞问的是：数据还没好的时候，这次调用等不等。`epoll_wait` 两种都行：`timeout = -1` 一直等，`0` 立刻返回，大于 0 最多等这么久。同步和异步问的是：把数据从内核搬到你的缓冲区这一步，是不是你的线程自己调用、自己等着它做完。
+“阻塞/非阻塞”和“同步/异步”经常被混成一团，其实它们问的是**完全不同的两个问题**：
 
-按后一个标准，epoll 是同步的：`epoll_wait` 只告诉你哪些 fd 现在去读不会卡住（就绪通知），搬数据还得你自己调 `recv`，你的线程等着内核把数据拷进 `buf` 才返回。这套模型叫 Reactor。异步 IO 是反过来：先把“读到这个 buf 里”整件事交给内核，内核做完再通知你“已经读好了，读了多少字节”（完成通知），这叫 Proactor，Linux 上是 io_uring：
+1. **第一把尺：阻塞 vs 非阻塞——问“没数据时调用卡不卡住”**
+   - **`epoll_wait` 两种都能干**：传 `timeout = -1` 没事件就一直睡（阻塞）；传 `timeout = 0` 立刻返回（非阻塞）；传正数则最多等这么久。
+
+2. **第二把尺：同步 vs 异步——问“把数据从内核拷到用户 `buf` 是谁做的”**
+   - **一次读网络包分两步**：步骤 A 等包到达内核接收缓冲，步骤 B 把字节从内核拷进你的用户态 `buf`。
+   - **`epoll` 是同步（Reactor，就绪通知）**：`epoll_wait` 只替你做步骤 A，通知你“这几个 fd 现在去读不会卡”；**步骤 B 仍要你的线程自己调 `recv`，原地等着内核拷完进 `buf` 才返回**。
+   - **`io_uring` / IOCP 是异步（Proactor，完成通知）**：你提前把 `buf` 交给内核，内核**把步骤 A 和步骤 B 全包了**，等数据已经躺在你的 `buf` 里才通知你直接用：
 
 ```cpp
-// io_uring：先把整件事交出去，内核做完再通知
+// io_uring：把“读进 buf”整件事交给内核，做好再通知
 io_uring_prep_recv(sqe, fd, buf, sizeof buf, 0);
-io_uring_submit(&ring);            // 提交完就走
-io_uring_wait_cqe(&ring, &cqe);    // 拿到的是“已经读完了，读了 cqe->res 字节”
+io_uring_submit(&ring);            // 提交完立刻返回
+io_uring_wait_cqe(&ring, &cqe);    // 拿到完成通知时，数据已经在 buf 里（共 cqe->res 字节）
 ```
 
-**epoll 是“同步 IO 多路复用”：它把等待集中到了一个调用上，搬数据仍然是同步的。**
+- **结论**：**epoll 是“同步 IO 多路复用”**——它把多条连接的“等待”合并到一次系统调用里，但真正搬运数据依然由用户线程同步调用 `recv` 完成。
 
-## 5. 多线程，以及还能怎么省
+## 5. 多线程协作，以及怎么再压低延迟 {#multithread-and-beyond}
 
-### 5.1 几个线程一起等
+### 5.1 多个线程一起等：两个并发坑与解法 {#multithread}
 
-几个线程在同一个 epoll 上 `epoll_wait`，一个事件只叫醒其中一个（它们在 `ep->wq` 上排的是独占等待）。但水平触发下，这个线程取走事件时会把这一项放回链表，于是可能又叫醒另一个线程，两个线程同时去读同一个连接。所以多线程共用一个 epoll 时，通常配 `EPOLLONESHOT`：一项报出去就停掉，处理它的线程读完再用 `EPOLL_CTL_MOD` 重新打开，保证一个连接同一时间只有一个线程在处理。
+1. **多线程共用同一个 `epoll` 实例：必须配 `EPOLLONESHOT`**
+   - **为什么会两个线程同时读同一条连接**：多个线程睡在同一个 `ep->wq` 上时，单次事件默认只唤醒一个线程（独占等待）；但水平触发（LT）下，该线程取走事件后会把条目放回 `rdllist`，若新包紧接着到达或缓冲未读空，可能立刻唤醒第二个线程，导致两个线程同时对同一条 TCP 流调 `recv` 把字节顺序读乱。
+   - **解法**：登记时加上 `EPOLLONESHOT`——报出一次后内核自动禁用该项，等当前线程彻底处理完，再显式用 `epoll_ctl(MOD)` 重新打开。
 
-另一种情况是好几个 epoll 实例都关注同一个监听 socket，来一个新连接会把它们全叫醒，最后只有一个 `accept` 得到，这叫惊群。办法是登记时加 `EPOLLEXCLUSIVE`（Linux 4.5 起），或者用 `SO_REUSEPORT` 给每个线程开一个自己的监听 socket，由内核按连接分给各个线程。
+2. **多个 `epoll` 实例共用同一个监听 socket：惊群与解法**
+   - **什么是惊群**：多个线程各自有 `epoll`，都关注同一个监听 `lfd`；来一条新连接时所有线程全部被唤醒，最后只有 1 个线程 `accept` 成功，其余全白跑一趟。
+   - **两种标准解法**：登记监听 fd 时加上 `EPOLLEXCLUSIVE`（Linux 4.5 起，一次只唤醒一个等待者）；或者用 `SO_REUSEPORT` 让每个线程各自建一个监听 socket 绑同一端口，由内核按连接哈希直接分流给各线程（更常见的主从 Reactor 分工见 [socket 编程 4.4 节](/zh/ref/socket-programming/#reactor)）。
 
 ### 5.2 想再省：busy poll、io_uring、内核旁路 {#kernel-bypass}
 
-epoll 解决的是“连接很多时，怎么高效地等”，可每个事件仍然要付几次系统调用的钱，等的时候还可能睡着。按省得越来越多排，有这几条路：
+epoll 解决的是“连接很多时怎么便宜地等”，但每次事件仍要过内核协议栈和系统调用，空闲时还会休眠。按绕开内核由浅入深，有三条进一步压低延迟的路：
 
 1. **busy poll（`SO_BUSY_POLL`，或 epoll 自己的 busy poll）**
-   - **省掉的是休眠唤醒**：等数据时不睡，在内核里轮询网卡队列几十微秒，省掉中断与线程唤醒那几 µs，但系统调用和内核协议栈本身还在。
+   - **省掉的是休眠唤醒**：等数据时不立刻睡，先在内核里轮询网卡队列几十微秒，省掉中断与线程唤醒那几 µs，但系统调用和内核协议栈本身还在。
 
 2. **io_uring**
    - **用共享环形队列批量提交**：提交请求和取结果都通过用户态与内核共享的环形队列完成；开启 `SQPOLL` 后由专门内核线程轮询提交队列，稳定运行时可做到零系统调用。
@@ -479,4 +498,4 @@ epoll 解决的是“连接很多时，怎么高效地等”，可每个事件�
    - **工程上最常见的冷热分工**：专门划一块网卡给 DPDK 跑热路径 UDP 行情，**另一块普通网卡留在 Linux 内核里跑标准 TCP socket**（处理缺口重传、管理与监控），不必在 DPDK 上手撸 TCP；也可借助网卡硬件分流（Flow Bifurcation，如 Mellanox `mlx5`），只把行情五元组分给 DPDK，控制面与 TCP 留在内核。
    - **需要超低延迟 TCP 时用用户态协议栈**：最常见的是网卡厂商自带的 **OpenOnload**（Solarflare）或 **ExaSOCK**（Exablaze），通过 `LD_PRELOAD` 拦截标准 `socket` / `epoll` / `read` / `write` 并在用户态跑完整协议栈，业务代码几乎不用改；或者基于 DPDK 引入开源用户态协议栈（如 **F-Stack**、Seastar、mTCP）。内核旁路的四根支柱、路线横评与项目实战展开见 [内核旁路与 DPDK](/zh/ref/kernel-bypass-dpdk/)。
 
-回头看，epoll 的设计就是一句话：**把每次都要做的登记挪到一次，把每次都要做的查找换成一个指针。**树、链表、回调各管一件事，所以连接数再多，事件循环的每一圈也只为真正有事件的连接付钱。
+回头看，epoll 的设计可以压成一句话：**把每次等待都要重做的 nOO(n) 登记挪到建连那一次，把事件到达时的查找换成一个 nOO(1) 指针回调。** 红黑树管增删改、就绪链表管取事件、等待队列管休眠唤醒，连接数再多，每一圈也只为真正活跃的那几个连接付钱。

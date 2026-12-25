@@ -513,7 +513,7 @@ Sockets are **blocking** by default: calling `read` on an empty buffer puts the 
      - **Concrete example — A/B dual-feed market data**: A single channel carries two redundant multicast streams (A and B, 2 non-blocking UDP fds). One dedicated pinned core loops tightly between them — poll A, get `EAGAIN`, immediately poll B, get `EAGAIN`, and loop straight back to A; whichever arrives first is deduplicated and applied to the order book inline on the same lock-free thread without ever sleeping.
      - **Trade-off**: With only one or two fds, direct polling skips `epoll_wait` itself and — more importantly — trades 100% of one core to eliminate the multi-microsecond sleep/wakeup latency and L1/L2 cache cooling.
 
-[epoll](/zh/ref/epoll-internals/) (Chinese) covers how epoll inspects only ready fds, how level- and edge-triggered modes differ, and where `epoll_wait` sleep/wakeup costs come from.
+[epoll](/ref/epoll-internals/) covers how epoll inspects only ready fds, how level- and edge-triggered modes differ, and where `epoll_wait` sleep/wakeup costs come from.
 
 ### 4.4 Reactor: One Thread Waits for Events and Dispatches Them to Handlers {#reactor}
 
