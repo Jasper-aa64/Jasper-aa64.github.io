@@ -477,6 +477,6 @@ epoll 解决的是“连接很多时，怎么高效地等”，可每个事件�
 3. **内核旁路（kernel bypass：DPDK、ef_vi、OpenOnload）**
    - **DPDK 只搬原始以太网帧，不含 TCP/IP 协议栈**：网卡被 DPDK 接管后，Linux 内核不再插手，连 **TCP 握手/重传、ARP、IGMP** 都没有了。收行情 UDP 之所以简单，是因为 UDP 无状态，用户态只需手动剥掉 `14 B Ethernet + 20 B IPv4 + 8 B UDP` 三层定长头即可拿到业务载荷（ARP/IGMP 则靠机房交换机静态配好，或用户态自拼报文）。
    - **工程上最常见的冷热分工**：专门划一块网卡给 DPDK 跑热路径 UDP 行情，**另一块普通网卡留在 Linux 内核里跑标准 TCP socket**（处理缺口重传、管理与监控），不必在 DPDK 上手撸 TCP；也可借助网卡硬件分流（Flow Bifurcation，如 Mellanox `mlx5`），只把行情五元组分给 DPDK，控制面与 TCP 留在内核。
-   - **需要超低延迟 TCP 时用用户态协议栈**：最常见的是网卡厂商自带的 **OpenOnload**（Solarflare）或 **ExaSOCK**（Exablaze），通过 `LD_PRELOAD` 拦截标准 `socket` / `epoll` / `read` / `write` 并在用户态跑完整协议栈，业务代码几乎不用改；或者基于 DPDK 引入开源用户态协议栈（如 **F-Stack**、Seastar、mTCP）。
+   - **需要超低延迟 TCP 时用用户态协议栈**：最常见的是网卡厂商自带的 **OpenOnload**（Solarflare）或 **ExaSOCK**（Exablaze），通过 `LD_PRELOAD` 拦截标准 `socket` / `epoll` / `read` / `write` 并在用户态跑完整协议栈，业务代码几乎不用改；或者基于 DPDK 引入开源用户态协议栈（如 **F-Stack**、Seastar、mTCP）。内核旁路的四根支柱、路线横评与项目实战展开见 [内核旁路与 DPDK](/zh/ref/kernel-bypass-dpdk/)。
 
 回头看，epoll 的设计就是一句话：**把每次都要做的登记挪到一次，把每次都要做的查找换成一个指针。**树、链表、回调各管一件事，所以连接数再多，事件循环的每一圈也只为真正有事件的连接付钱。
