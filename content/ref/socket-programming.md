@@ -701,7 +701,7 @@ DNS queries, audio/video, games, and QUIC all run over UDP: they either do not n
 
 ### 5.2 UDP Multicast and Batch Receive {#udp-multicast}
 
-With multicast, a sender transmits one copy to a group address (224.0.0.0–239.255.255.255) and the network replicates it to every host that joined the group. Most exchange market data is distributed this way. The receiver is still an ordinary UDP socket; what is new is joining the group and receiving fast enough.
+Multicast is still ordinary UDP at the transport layer; only the IP delivery changes from one-to-one to one-to-many subscription. The sender transmits one copy to a group address (`224.0.0.0–239.255.255.255`), and switches replicate it per IGMP membership only to hosts that joined (the standard way exchanges distribute market data). A receiver essentially solves three things: **subscribe and isolate the group, prevent receive-buffer drops, and amortize syscall cost**.
 
 <svg viewBox="0 0 760 356" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="UDP multicast flow: sender transmits one copy to a group address; receivers set SO_REUSEADDR, IP_MULTICAST_ALL=0, bind, and send an IGMP join via IP_ADD_MEMBERSHIP; switches replicate only to joined hosts" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
@@ -785,118 +785,65 @@ With multicast, a sender transmits one copy to a group address (224.0.0.0–239.
   <text class="s4nt" x="405" y="255" text-anchor="middle">replicated copies</text>
 </svg>
 
-1. **Joining a multicast group**
-   - **`SO_REUSEADDR`**: When several processes or sockets on one host receive on the same port, each must set it before `bind`, or the second `bind` fails with `EADDRINUSE`. Every matching socket gets its own copy of a multicast datagram; a unicast datagram goes to only one of them.
-   - **`bind` to the port**: Use `INADDR_ANY`, or on Linux the group address itself. Do not use the NIC's own unicast address: the kernel compares it with the datagram's destination (the group address), finds no match, and delivers no multicast at all.
-   - **`IP_ADD_MEMBERSHIP`**: `imr_multiaddr` is the group, and `imr_interface` selects the receiving NIC by its local IP. The kernel sends an IGMP report so that switches forward the group. `INADDR_ANY` lets the routing table choose, which often picks the wrong NIC on a multi-homed host.
-   - **Leaving**: Use `IP_DROP_MEMBERSHIP`, or close the socket and the kernel does it. A socket can join 20 groups by default (`net.ipv4.igmp_max_memberships`); beyond that the call fails with `ENOBUFS`.
+1. **Subscribe to the group without cross-talk**
+   - **Four-step setup order**: Set `SO_REUSEADDR` (lets multiple local processes share a port and each receive a full copy, unlike unicast) and `IP_MULTICAST_ALL = 0` (must come before `bind`); `bind` to `INADDR_ANY` or the group address (**never** the NIC's unicast IP, or destination matching drops every multicast packet); finally call `IP_ADD_MEMBERSHIP` with the group and interface IP so the kernel sends an IGMP join to the switch (leave via `IP_DROP_MEMBERSHIP` or `close`).
+   - **Same-port cross-talk pitfall (`IP_MULTICAST_ALL = 1` by default)**: `IP_ADD_MEMBERSHIP` only controls what the host receives; Linux defaults to delivering every joined group on that port to any socket bound to `INADDR_ANY`, mixing A/B feeds that share a port. Setting `IP_MULTICAST_ALL = 0` before `bind` isolates by group and NIC; binding the group address also blocks same-port unicast (though it does not separate the same group across two NICs), and both can be combined.
+   - **Joined but receiving nothing**: Use `tcpdump` to split the search—if packets reach the NIC but not the socket, suspect reverse-path filtering (`rp_filter`, check `nstat -az TcpExtIPReversePathFilter`); if they never reach the NIC, check `imr_interface` and switch IGMP settings.
 
-2. **Pitfall: other groups on the same port leak in**
-   - **Symptom**: Feeds A and B use different groups on the same port. Two sockets bind `INADDR_ANY` and join one group each, yet each socket receives both feeds.
-   - **Cause**: Joining controls what the host receives, not which socket gets it. Linux's `IP_MULTICAST_ALL` defaults to 1, so a socket bound to `INADDR_ANY` receives every group on that port that any process on the host has joined.
-   - **Two fixes**, which can be combined:
+2. **Prevent kernel receive-buffer drops**
+   - **`SO_RCVBUF` is silently capped**: Values above `net.core.rmem_max` fail silently and clamp to the limit; raise `rmem_max` first and verify with `getsockopt` (which returns the doubled value including kernel bookkeeping).
+   - **Charged per `sk_buff`, not payload bytes**: A 60 B market-data packet consumes several hundred bytes of kernel memory with metadata, so real packet capacity is far below the nominal buffer size (see [TCP and UDP, section 1.2](/ref/tcp-reliability/#udp) for overflow diagnosis).
 
-| Approach | Only this group's datagrams | Separates the same group arriving on two NICs | Blocks unicast sent to this port |
-|---|---|---|---|
-| Set `IP_MULTICAST_ALL = 0` | Yes | Yes, only the NIC named in the join | No |
-| `bind` to the group address | Yes | No | Yes |
+3. **Amortize receive overhead: `recvmmsg` and waiting**
+   - **`recvmmsg` drains a batch per syscall**: Fetches up to N datagrams at once, spreading kernel entry/exit cost across the batch (protocol-stack and copy cost per packet remain, so there is no gain when only one packet is queued). When you need per-packet drop counts (`SO_RXQ_OVFL`) or hardware timestamps (`SO_TIMESTAMPING`), use `recvmsg` ancillary data (`cmsg`) and reset `msg_controllen` before every call.
+   - **The `recvmmsg` `timeout` bug**: The kernel checks `timeout` only **after each datagram arrives**—if fewer than N arrive and traffic stops, it blocks forever. Pass `MSG_DONTWAIT` with `timeout = nullptr` (busy-poll or after `poll`), or `MSG_WAITFORONE` paired with `SO_RCVTIMEO`.
+   - **Never alternate blocking reads across feeds on one thread**: One silent feed stalls the other; use `poll` or non-blocking polling on both (section 4.3). To cut interrupt latency further inside the kernel, use `SO_BUSY_POLL`; to bypass the kernel stack completely, use DPDK (see [epoll, section 5.2](/zh/ref/epoll-internals/), Chinese).
 
-3. **Receive buffer**
-   - **`SO_RCVBUF` is silently capped**: Values above `net.core.rmem_max` raise no error and are cut to the limit. Raise `rmem_max` first, then confirm with `getsockopt`, which returns the doubled value because the kernel includes bookkeeping overhead. `SO_RCVBUFFORCE` bypasses the limit with `CAP_NET_ADMIN`.
-   - **It holds less than its nominal size**: Each datagram is charged for the kernel memory it occupies, metadata included, so small datagrams are especially expensive. See [TCP and UDP, section 1.2](/ref/tcp-reliability/#udp) for diagnosing overflow.
-
-4. **How to wait when there is no data**
-   - **Blocking with a timeout**: When `SO_RCVTIMEO` expires, the call returns -1 with `EAGAIN`, giving the main loop a chance to handle retransmission and shutdown. It has no effect on non-blocking sockets, `poll`, or `epoll_wait`.
-   - **Non-blocking**: `SOCK_NONBLOCK` applies to the whole socket, `MSG_DONTWAIT` to a single call. If one thread reads two feeds, do not alternate blocking reads, since a silent feed delays the other; use `poll`, or spin over both without blocking.
-
-5. **`recvmsg`: one datagram per call, with more information**
-   - **Scatter read**: An `iovec` array can place the header and body directly in two buffers.
-   - **Ancillary data (cmsg)**: `SO_RXQ_OVFL` reports how many datagrams this socket has dropped in total; it rides on a later datagram and is absent if nothing was dropped. `SO_TIMESTAMPING` attaches hardware timestamps; the NIC must support them and they must first be enabled with `SIOCSHWTSTAMP`.
-   - **Reset `msg_controllen` before every call**: The kernel overwrites it with the length it wrote, so without a reset the next call may have no room for ancillary data. The same goes for `msg_namelen`.
-
-6. **`recvmmsg`: one system call, one batch**
-   - **What it saves**: It takes up to N datagrams per call and spreads the kernel entry and exit cost over the batch. Each datagram still pays for the protocol stack and the copy, and there is no gain when the queue usually holds a single datagram.
-   - **The `timeout` argument cannot bound the wait**: The kernel checks it only after each datagram arrives. If a few arrive, fewer than N, and then nothing more, the call blocks indefinitely; the man page documents this under BUGS.
-   - **Correct use**: Pass `MSG_DONTWAIT` with a `nullptr` timeout to take whatever is there and return at once; with `MSG_DONTWAIT` the timeout has no purpose anyway. To sleep while waiting, call `poll` first, or use `MSG_WAITFORONE`, which waits only for the first datagram, with `SO_RCVTIMEO` bounding that wait.
-
-Putting it together, following `udp_receiver.h` in the [order book project](/zh/projects/orderbook-structure/) (Chinese):
+Putting those three steps into a minimal skeleton (matching `udp_receiver.h` in the [order book project](/zh/projects/orderbook-structure/), Chinese; consume or copy each `span` before the next round overwrites the buffers):
 
 ```cpp
-// mcast_recv.cpp: join one multicast group and receive in non-blocking batches (C++20)
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <array>
-#include <cerrno>
-#include <cstdint>
-#include <cstdio>
-#include <cstdlib>
-#include <span>
-
-static void die(const char* what) { std::perror(what); std::exit(1); }
-
-static void set_int(int fd, int level, int name, int value, const char* what) {
-    if (setsockopt(fd, level, name, &value, sizeof value) < 0) die(what);
-}
-
+// mcast_recv.cpp: join + isolate + non-blocking recvmmsg batch receive (error exits omitted)
 int open_mcast(const char* group, std::uint16_t port, const char* iface_ip) {
     int fd = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK, 0);
-    if (fd < 0) die("socket");
-    set_int(fd, SOL_SOCKET, SO_REUSEADDR, 1, "SO_REUSEADDR");        // let several sockets bind this port
-
-    constexpr int kRcvBuf = 8 << 20;                                 // 8 MiB
-    set_int(fd, SOL_SOCKET, SO_RCVBUF, kRcvBuf, "SO_RCVBUF");
-    int actual = 0;
-    socklen_t len = sizeof actual;
-    getsockopt(fd, SOL_SOCKET, SO_RCVBUF, &actual, &len);            // reads back the doubled value
-    if (actual / 2 < kRcvBuf) std::fprintf(stderr, "SO_RCVBUF capped at %d, raise net.core.rmem_max\n", actual / 2);
-
-    set_int(fd, IPPROTO_IP, IP_MULTICAST_ALL, 0, "IP_MULTICAST_ALL");  // before bind: packets may arrive as soon as we bind
+    int on = 1, off = 0, rcvbuf = 8 << 20;
+    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);          // let multiple local sockets share port
+    setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof rcvbuf);     // verify effective cap via getsockopt
+    setsockopt(fd, IPPROTO_IP, IP_MULTICAST_ALL, &off, sizeof off);    // before bind: block same-port leaks
 
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
     addr.sin_port = htons(port);
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);                        // or the group address itself
-    if (bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) < 0) die("bind");
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);                          // or the group address itself
+    bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr);
 
     ip_mreq mreq{};
-    if (inet_pton(AF_INET, group, &mreq.imr_multiaddr) != 1 ||       // which group to join
-        inet_pton(AF_INET, iface_ip, &mreq.imr_interface) != 1) {    // which NIC to receive on
-        std::fprintf(stderr, "bad group or interface address\n");
-        std::exit(1);
-    }
-    if (setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &mreq, sizeof mreq) < 0) die("IP_ADD_MEMBERSHIP");
+    inet_pton(AF_INET, group, &mreq.imr_multiaddr);                    // multicast group to join
+    inet_pton(AF_INET, iface_ip, &mreq.imr_interface);                 // receiving NIC; triggers IGMP join
+    setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &mreq, sizeof mreq);
     return fd;
 }
 
 template <class OnPacket>
 void recv_loop(int fd, OnPacket&& on_packet) {
-    constexpr std::size_t kBatch = 32, kMaxDatagram = 2048;
-    static std::array<std::array<std::uint8_t, kMaxDatagram>, kBatch> bufs;
+    constexpr std::size_t kBatch = 32, kMax = 2048;
+    static std::array<std::array<std::uint8_t, kMax>, kBatch> bufs;
     std::array<iovec, kBatch> iov{};
     std::array<mmsghdr, kBatch> msgs{};
-    for (std::size_t i = 0; i < kBatch; ++i) {                       // wire up once, reuse every round
+    for (std::size_t i = 0; i < kBatch; ++i) {                         // wire up once, reuse every round
         iov[i] = {bufs[i].data(), bufs[i].size()};
         msgs[i].msg_hdr.msg_iov = &iov[i];
         msgs[i].msg_hdr.msg_iovlen = 1;
     }
     for (;;) {
-        int n = recvmmsg(fd, msgs.data(), kBatch, MSG_DONTWAIT, nullptr);  // take what is there, never wait
-        if (n < 0) {
-            if (errno == EAGAIN || errno == EINTR) continue;         // empty: busy-poll, occupying one core
-            die("recvmmsg");
-        }
-        for (std::size_t i = 0; i < static_cast<std::size_t>(n); ++i) {
-            if (msgs[i].msg_hdr.msg_flags & MSG_TRUNC) continue;     // larger than the buffer: unusable
+        int n = recvmmsg(fd, msgs.data(), kBatch, MSG_DONTWAIT, nullptr);  // take whatever is ready, never sleep
+        if (n < 0) { if (errno == EAGAIN || errno == EINTR) continue; break; }
+        for (int i = 0; i < n; ++i) {
+            if (msgs[i].msg_hdr.msg_flags & MSG_TRUNC) continue;       // discard truncated datagrams
             on_packet(std::span<const std::uint8_t>(bufs[i].data(), msgs[i].msg_len));
         }
     }
 }
 ```
-
-- **Consume or copy inside the callback**: The next round overwrites the buffers the `span`s point to.
-- **Joined successfully but nothing arrives**: Check with `tcpdump` whether packets reach the NIC. If they do but the program sees none, suspect reverse-path filtering (`rp_filter`): the routing table expects the feed's source address on another NIC, so the kernel drops the packets, counted by `nstat -az TcpExtIPReversePathFilter`. If they do not, check `imr_interface` and the switch's IGMP configuration.
-- **`SO_BUSY_POLL`: poll the NIC inside the kernel**: When a blocking receive finds no data, the kernel polls the NIC queue for a set number of microseconds before sleeping, avoiding interrupt and wakeup latency. The NIC driver must support it, and raising the value requires `CAP_NET_ADMIN`. The busy-polling in the code above is different: it repeatedly checks the socket queue from user space, while softirqs still deliver the packets. Section 5.2 of [epoll](/zh/ref/epoll-internals/) (Chinese) continues with io_uring and kernel bypass.
 
 ### 5.3 Unix Domain Sockets: The Same Calls, With a File Path as the Address {#unix-socket}
 

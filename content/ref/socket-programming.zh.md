@@ -700,7 +700,7 @@ DNS 查询、音视频、游戏、QUIC 都跑在 UDP 上，可靠性要么不需
 
 ### 5.2 UDP 组播与批量收包 {#udp-multicast}
 
-组播（multicast）是发送方往一个组地址（224.0.0.0–239.255.255.255）发一份，网络复制给所有加入这个组的机器，交易所行情多半这么发。收包端仍是一个普通的 UDP socket，多出来的是“加入组”和“高速收”两件事。
+组播（multicast）在传输层依然是普通 UDP，差别只在 IP 层从“一对一”换成“一对多按需订阅”：发送方只向组地址（`224.0.0.0–239.255.255.255`）发一份，沿途交换机按 IGMP 订阅表在分叉处复制，只转给加入该组的机器（交易所行情多半这么发）。接收端本质上只解决三件事：**把流量引来并隔离、防止接收队列溢出、摊薄高速收包的系统调用开销**。
 
 <svg viewBox="0 0 760 356" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="UDP 组播收发流程：发送端只向组播地址发一份，接收端设置 SO_REUSEADDR、IP_MULTICAST_ALL=0、bind 并通过 IP_ADD_MEMBERSHIP 触发 IGMP 加组，交换机按 IGMP 表复制转发给所有已加组接收端" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
@@ -784,118 +784,65 @@ DNS 查询、音视频、游戏、QUIC 都跑在 UDP 上，可靠性要么不需
   <text class="s4nt" x="405" y="255" text-anchor="middle">复制转发（多份）</text>
 </svg>
 
-1. **加入组播组的四步**
-   - **`SO_REUSEADDR`**：同一台机器上几个进程或几个 socket 收同一个端口时，每个都要在 `bind` 之前设上，否则第二个 `bind` 报 `EADDRINUSE`。每个匹配的 socket 都会各收到一份组播报文；单播报文则只给其中一个。
-   - **`bind` 端口**：IP 填 `INADDR_ANY`，或者在 Linux 上直接填组播地址。不要填网卡自己的单播地址，内核拿报文的目的地址（组播地址）去比，对不上，一个组播包都收不到。
-   - **`IP_ADD_MEMBERSHIP`**：`imr_multiaddr` 填组地址，`imr_interface` 填要从哪块网卡收，用该网卡的本机 IP 表示。内核据此发 IGMP 报文，交换机才会把这个组转发过来。填 `INADDR_ANY` 则由路由表挑网卡，多网卡机器上很容易挑错。
-   - **退出**：`IP_DROP_MEMBERSHIP`，或者关掉 socket 由内核代劳。一个 socket 默认最多加入 20 个组（`net.ipv4.igmp_max_memberships`），超过报 `ENOBUFS`。
+1. **把组播流引过来，并且不串流**
+   - **四步配置顺序**：先设 `SO_REUSEADDR`（允许同机多个进程共绑同一端口且**各收一份完整副本**，不同于单播只给一个）与 `IP_MULTICAST_ALL = 0`（必须在 `bind` 前）；再 `bind` 到 `INADDR_ANY` 或组播地址（**绝不能绑网卡单播 IP**，否则目的地址不匹配，一包都收不到）；最后 `IP_ADD_MEMBERSHIP` 指定组地址与接收网卡 IP，由内核发 IGMP 报文让交换机转发（退出用 `IP_DROP_MEMBERSHIP` 或直接 `close`）。
+   - **同端口串流陷阱（Linux 默认 `IP_MULTICAST_ALL = 1`）**：`IP_ADD_MEMBERSHIP` 只管“机器收不收这个组”；包进内核后默认按端口分发，于是绑 `INADDR_ANY` 的 A、B 两路同端口组播 socket 会互相串流。在 `bind` 前设 `IP_MULTICAST_ALL = 0` 可按组和网卡精准隔离；直接 `bind` 组播地址还能挡住同端口单播包（但不区分同组不同网卡），两者可同时开。
+   - **加组成功却收不到包的排法**：先用 `tcpdump` 看网卡——网卡上有包而程序收不到，多半被反向路径过滤（`rp_filter`，查 `nstat -az TcpExtIPReversePathFilter`）静默丢弃；网卡上也没有，查 `imr_interface` 和交换机 IGMP 配置。
 
-2. **陷阱：同端口的其他组播组会串流进来**
-   - **现象**：A、B 两路行情用不同的组播地址、相同的端口号，两个 socket 都绑 `INADDR_ANY` 并各自只加入一路，结果每个 socket 却同时收到两路的包。
-   - **原因**：`IP_ADD_MEMBERSHIP` 只告诉网卡和内核“这台机器要收这个组”；包进内核后按什么分发给 socket，Linux 默认是看端口不看组（`IP_MULTICAST_ALL = 1`），于是绑了 `INADDR_ANY` 的 socket 会把同端口下本机所有进程加入过的组全部收下来。
-   - **两种隔离解法**（可以同时开启）：
+2. **别让内核接收缓冲溢出丢包**
+   - **`SO_RCVBUF` 会被静默截断**：超过 `net.core.rmem_max` 不报错，直接按上限截断；必须先调大 `rmem_max`，再用 `getsockopt` 读回核对（返回值是含内核记账开销的翻倍值）。
+   - **按 `sk_buff` 计费而非业务载荷**：60 B 的小行情包连同内核元数据会占掉几百字节，实际能存的包数远少于标称大小，突发流量必须多留余量（溢出排查见 [TCP 与 UDP 1.2 节](/zh/ref/tcp-reliability/#udp)）。
 
-| 做法 | 只收本组的包 | 同一个组从两块网卡进来时能分开 | 挡住发到这个端口的单播包 |
-|---|---|---|---|
-| 设 `IP_MULTICAST_ALL = 0` | 是 | 是，只认加入时指定的网卡 | 否 |
-| `bind` 到组播地址 | 是 | 否 | 是 |
+3. **摊薄高速收包开销：`recvmmsg` 与等包方式**
+   - **`recvmmsg` 一次系统调用收一批**：一次最多取 N 个报文，把进出内核的切换成本摊到整批上（每个包走协议栈和拷贝的开销仍在，平时队列只有 1 个包时无收益）；若要单包顺带拿丢包计数（`SO_RXQ_OVFL`）或网卡硬件时间戳（`SO_TIMESTAMPING`），则用 `recvmsg` 读辅助数据 `cmsg`（每次调用前重设 `msg_controllen`）。
+   - **`recvmmsg` 的 `timeout` 坑**：内核只在**每收到一个包后**才检查超时——若先收了几个没凑满 N、随后断流，会永久阻塞。正确做法是忙轮询或先 `poll` 再传 `MSG_DONTWAIT` + `timeout = nullptr`；要休眠等首包则传 `MSG_WAITFORONE` 配合 `SO_RCVTIMEO`。
+   - **单线程收多路别阻塞读**：一路断流会卡死另一路，要么 `poll` 等可读，要么两路都非阻塞轮询（4.3 节）。再往下压中断延迟是 `SO_BUSY_POLL`（内核态短轮询网卡），彻底绕开协议栈则是 DPDK（见 [epoll 5.2 节](/zh/ref/epoll-internals/)）。
 
-3. **接收缓冲区**
-   - **`SO_RCVBUF` 会被静默截断**：超过 `net.core.rmem_max` 时不报错，只按上限设。要先调大 `rmem_max`，再用 `getsockopt` 读回来确认；读到的是翻倍后的值，因为内核把记账开销也算在里面。有 `CAP_NET_ADMIN` 权限可以用 `SO_RCVBUFFORCE` 绕过上限。
-   - **实际可存包数小于标称大小**：缓冲区按内核结构 `sk_buff` 加对齐后的真实内存占用来计费，而不只算业务载荷；60 B 的小行情包在内核里可能占掉几百字节，因此要多留余量。溢出排查见 [TCP 与 UDP 1.2 节](/zh/ref/tcp-reliability/#udp)。
-
-4. **没有数据时怎么等**
-   - **阻塞加超时**：`SO_RCVTIMEO` 到时间返回 -1，`errno` 是 `EAGAIN`，主循环借这个机会处理重传和退出。它对非阻塞 socket、`poll`、`epoll_wait` 都不起作用。
-   - **非阻塞**：`SOCK_NONBLOCK` 对整个 socket 生效，`MSG_DONTWAIT` 只管这一次调用。一个线程收两路时不要轮流阻塞读，一路断流会拖住另一路，要用 `poll`，或者两路都非阻塞轮询。
-
-5. **`recvmsg`：一次一个报文，但能多拿信息**
-   - **分散读**：`iovec` 数组可以把包头和正文直接收进两块缓冲区。
-   - **辅助数据（cmsg）**：`SO_RXQ_OVFL` 附上这个 socket 累计丢了多少包，它搭在之后收到的报文上，没丢过就没有；`SO_TIMESTAMPING` 附上硬件时间戳，需要网卡支持，并先用 `SIOCSHWTSTAMP` 打开。
-   - **每次调用前重设 `msg_controllen`**：内核会把它改成实际写入的长度，不重设，下一次辅助数据就放不下了。`msg_namelen` 同理。
-
-6. **`recvmmsg`：一次系统调用收一批**
-   - **省的是什么**：一次最多取 N 个报文，把进出内核的开销摊到整批上。每个报文走协议栈和拷贝的开销还在，队列里平时只有一个包时也没有收益。
-   - **`timeout` 参数有个坑，不能用来限时**：内核只在**每收到一个包之后**才检查 `timeout`；如果先收到几个包没凑满 N，后面彻底断流了，它会一直阻塞下去（man page 的 BUGS 节专门点出了这点）。
-   - **正确用法**：忙轮询直接传 `MSG_DONTWAIT` 且 `timeout = nullptr`，有多少拿多少立刻返回；需要休眠等待时，先用 `poll` 等可读再调非阻塞 `recvmmsg`，或者传 `MSG_WAITFORONE`（等到第 1 个包就立刻把已就绪的一起带回）配合 `SO_RCVTIMEO` 限制等第 1 个包的时间。
-
-下面把上述步骤拼成一个完整模板，和 [订单簿项目](/zh/projects/orderbook-structure/) 的 `udp_receiver.h` 思路一致（这里把 `IP_MULTICAST_ALL = 0` 提前到 `bind` 之前，避免刚绑定就漏进串流包）：
+下面把三步拼成最小可用骨架（与 [订单簿项目](/zh/projects/orderbook-structure/) 的 `udp_receiver.h` 思路一致；回调里须尽快消费或拷贝 `span`，下一轮会覆写缓冲区）：
 
 ```cpp
-// mcast_recv.cpp：加入一个组播组，非阻塞批量收包（C++20）
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <array>
-#include <cerrno>
-#include <cstdint>
-#include <cstdio>
-#include <cstdlib>
-#include <span>
-
-static void die(const char* what) { std::perror(what); std::exit(1); }
-
-static void set_int(int fd, int level, int name, int value, const char* what) {
-    if (setsockopt(fd, level, name, &value, sizeof value) < 0) die(what);
-}
-
+// mcast_recv.cpp：加组 + 防串流 + 非阻塞 recvmmsg 批量收包（省略错误退出处理）
 int open_mcast(const char* group, std::uint16_t port, const char* iface_ip) {
     int fd = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK, 0);
-    if (fd < 0) die("socket");
-    set_int(fd, SOL_SOCKET, SO_REUSEADDR, 1, "SO_REUSEADDR");        // 允许多个 socket 绑同一个端口
-
-    constexpr int kRcvBuf = 8 << 20;                                 // 8 MiB
-    set_int(fd, SOL_SOCKET, SO_RCVBUF, kRcvBuf, "SO_RCVBUF");
-    int actual = 0;
-    socklen_t len = sizeof actual;
-    getsockopt(fd, SOL_SOCKET, SO_RCVBUF, &actual, &len);            // 读回来的是翻倍后的值
-    if (actual / 2 < kRcvBuf) std::fprintf(stderr, "SO_RCVBUF capped at %d, raise net.core.rmem_max\n", actual / 2);
-
-    set_int(fd, IPPROTO_IP, IP_MULTICAST_ALL, 0, "IP_MULTICAST_ALL");  // 赶在 bind 前：一绑上就可能开始进包
+    int on = 1, off = 0, rcvbuf = 8 << 20;
+    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);          // 允许同端口多进程各收副本
+    setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof rcvbuf);     // 之后需 getsockopt 核对上限
+    setsockopt(fd, IPPROTO_IP, IP_MULTICAST_ALL, &off, sizeof off);    // bind 前防同端口其他组串流
 
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
     addr.sin_port = htons(port);
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);                        // 或者直接填组播地址
-    if (bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) < 0) die("bind");
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);                          // 或直接填组播地址
+    bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr);
 
     ip_mreq mreq{};
-    if (inet_pton(AF_INET, group, &mreq.imr_multiaddr) != 1 ||       // 加入哪个组
-        inet_pton(AF_INET, iface_ip, &mreq.imr_interface) != 1) {    // 从哪块网卡收
-        std::fprintf(stderr, "bad group or interface address\n");
-        std::exit(1);
-    }
-    if (setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &mreq, sizeof mreq) < 0) die("IP_ADD_MEMBERSHIP");
+    inet_pton(AF_INET, group, &mreq.imr_multiaddr);                    // 订阅的组播地址
+    inet_pton(AF_INET, iface_ip, &mreq.imr_interface);                 // 指定接收网卡，触发 IGMP
+    setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &mreq, sizeof mreq);
     return fd;
 }
 
 template <class OnPacket>
 void recv_loop(int fd, OnPacket&& on_packet) {
-    constexpr std::size_t kBatch = 32, kMaxDatagram = 2048;
-    static std::array<std::array<std::uint8_t, kMaxDatagram>, kBatch> bufs;
+    constexpr std::size_t kBatch = 32, kMax = 2048;
+    static std::array<std::array<std::uint8_t, kMax>, kBatch> bufs;
     std::array<iovec, kBatch> iov{};
     std::array<mmsghdr, kBatch> msgs{};
-    for (std::size_t i = 0; i < kBatch; ++i) {                       // 只绑一次，之后每轮复用
+    for (std::size_t i = 0; i < kBatch; ++i) {                         // 预绑定一次，每轮复用
         iov[i] = {bufs[i].data(), bufs[i].size()};
         msgs[i].msg_hdr.msg_iov = &iov[i];
         msgs[i].msg_hdr.msg_iovlen = 1;
     }
     for (;;) {
         int n = recvmmsg(fd, msgs.data(), kBatch, MSG_DONTWAIT, nullptr);  // 有多少拿多少，不等
-        if (n < 0) {
-            if (errno == EAGAIN || errno == EINTR) continue;         // 没有包：忙轮询，独占一个核
-            die("recvmmsg");
-        }
-        for (std::size_t i = 0; i < static_cast<std::size_t>(n); ++i) {
-            if (msgs[i].msg_hdr.msg_flags & MSG_TRUNC) continue;     // 报文比缓冲区大，残缺的不能用
+        if (n < 0) { if (errno == EAGAIN || errno == EINTR) continue; break; }
+        for (int i = 0; i < n; ++i) {
+            if (msgs[i].msg_hdr.msg_flags & MSG_TRUNC) continue;       // 截断残包丢弃
             on_packet(std::span<const std::uint8_t>(bufs[i].data(), msgs[i].msg_len));
         }
     }
 }
 ```
-
-- **回调里要尽快用完或拷走**：`span` 指向的缓冲区下一轮就被覆盖。
-- **加入成功却收不到包**：先用 `tcpdump` 看网卡上有没有。网卡上有、程序收不到，多半是反向路径过滤（`rp_filter`）：行情源的地址按路由表该走另一块网卡，内核就把包丢了，`nstat -az TcpExtIPReversePathFilter` 能看到计数。网卡上也没有，查 `imr_interface` 和交换机的 IGMP 配置。
-- **`SO_BUSY_POLL` 与用户态忙轮询的区别**：`SO_BUSY_POLL` 是让**内核**在阻塞休眠前先轮询网卡队列几十微秒（省掉硬件中断唤醒延迟，需网卡驱动支持且调大需 `CAP_NET_ADMIN`）；上面代码里的非阻塞 `recvmmsg` 死循环则是在**用户态**反复读 socket 接收队列，收包本身仍走软中断。再往下的 `io_uring` 与内核旁路（DPDK）见 [epoll 5.2 节](/zh/ref/epoll-internals/)。
 
 ### 5.3 Unix 域套接字：同一套函数，地址换成一个文件路径 {#unix-socket}
 
