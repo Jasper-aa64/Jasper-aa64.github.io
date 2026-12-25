@@ -464,12 +464,19 @@ io_uring_wait_cqe(&ring, &cqe);    // 拿到的是“已经读完了，读了 cq
 
 另一种情况是好几个 epoll 实例都关注同一个监听 socket，来一个新连接会把它们全叫醒，最后只有一个 `accept` 得到，这叫惊群。办法是登记时加 `EPOLLEXCLUSIVE`（Linux 4.5 起），或者用 `SO_REUSEPORT` 给每个线程开一个自己的监听 socket，由内核按连接分给各个线程。
 
-### 5.2 想再省：busy poll、io_uring、内核旁路
+### 5.2 想再省：busy poll、io_uring、内核旁路 {#kernel-bypass}
 
 epoll 解决的是“连接很多时，怎么高效地等”，可每个事件仍然要付几次系统调用的钱，等的时候还可能睡着。按省得越来越多排，有这几条路：
 
-1. busy poll（`SO_BUSY_POLL`，或者 epoll 自己的 busy poll）：等数据时不睡，在内核里轮询网卡队列，省掉睡眠和唤醒那几 µs；系统调用本身还在。
-2. io_uring：提交请求和取结果都通过用户态和内核共享的环形队列。开了 SQPOLL，由一个内核线程专门盯着提交队列，稳定运行时可以做到零系统调用。
-3. 内核旁路（kernel bypass：DPDK、ef_vi、Onload）：网卡的收包队列直接映射进用户态，程序自己轮询，整条路不进内核，也就用不着 epoll。Onload 稍有不同：它在用户态重新实现了 socket 和 epoll 这套接口，程序不用改。
+1. **busy poll（`SO_BUSY_POLL`，或 epoll 自己的 busy poll）**
+   - **省掉的是休眠唤醒**：等数据时不睡，在内核里轮询网卡队列几十微秒，省掉中断与线程唤醒那几 µs，但系统调用和内核协议栈本身还在。
+
+2. **io_uring**
+   - **用共享环形队列批量提交**：提交请求和取结果都通过用户态与内核共享的环形队列完成；开启 `SQPOLL` 后由专门内核线程轮询提交队列，稳定运行时可做到零系统调用。
+
+3. **内核旁路（kernel bypass：DPDK、ef_vi、OpenOnload）**
+   - **DPDK 只搬原始以太网帧，不含 TCP/IP 协议栈**：网卡被 DPDK 接管后，Linux 内核不再插手，连 **TCP 握手/重传、ARP、IGMP** 都没有了。收行情 UDP 之所以简单，是因为 UDP 无状态，用户态只需手动剥掉 `14 B Ethernet + 20 B IPv4 + 8 B UDP` 三层定长头即可拿到业务载荷（ARP/IGMP 则靠机房交换机静态配好，或用户态自拼报文）。
+   - **工程上最常见的冷热分工**：专门划一块网卡给 DPDK 跑热路径 UDP 行情，**另一块普通网卡留在 Linux 内核里跑标准 TCP socket**（处理缺口重传、管理与监控），不必在 DPDK 上手撸 TCP；也可借助网卡硬件分流（Flow Bifurcation，如 Mellanox `mlx5`），只把行情五元组分给 DPDK，控制面与 TCP 留在内核。
+   - **需要超低延迟 TCP 时用用户态协议栈**：最常见的是网卡厂商自带的 **OpenOnload**（Solarflare）或 **ExaSOCK**（Exablaze），通过 `LD_PRELOAD` 拦截标准 `socket` / `epoll` / `read` / `write` 并在用户态跑完整协议栈，业务代码几乎不用改；或者基于 DPDK 引入开源用户态协议栈（如 **F-Stack**、Seastar、mTCP）。
 
 回头看，epoll 的设计就是一句话：**把每次都要做的登记挪到一次，把每次都要做的查找换成一个指针。**树、链表、回调各管一件事，所以连接数再多，事件循环的每一圈也只为真正有事件的连接付钱。

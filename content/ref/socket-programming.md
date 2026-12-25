@@ -125,7 +125,7 @@ A socket is not a specific protocol; it is **a kernel communication object holdi
 
 3. **Reads and writes only copy between user memory and kernel buffers**
    - **`write` returns once data enters the local send buffer**: Segmentation, transmission, and retransmission happen asynchronously in the kernel; **a successful `write` means the data reached the local kernel, not the peer**, and later link failures surface on subsequent calls.
-   - **`read` only drains the local receive buffer**: User code never touches the NIC directly. **DPDK (kernel bypass)** removes this entire kernel socket and protocol stack so user space reads and writes the NIC hardware rings directly.
+   - **`read` only drains the local receive buffer**: User code never touches the NIC directly. **DPDK (kernel bypass)** removes this entire kernel socket and protocol stack so user space reads and writes the NIC hardware rings directly (see [epoll, section 5.2](/zh/ref/epoll-internals/#kernel-bypass), Chinese, for how TCP/ARP/IGMP are handled without the kernel).
 
 ### 1.2 Server: socket → bind → listen → accept {#server-calls}
 
@@ -895,7 +895,7 @@ Multicast is still ordinary UDP at the transport layer; only the IP delivery cha
 3. **Amortize receive overhead: `recvmmsg` and waiting**
    - **`recvmmsg` drains a batch per syscall**: Fetches up to N datagrams at once, spreading kernel entry/exit cost across the batch (protocol-stack and copy cost per packet remain, so there is no gain when only one packet is queued). When you need per-packet drop counts (`SO_RXQ_OVFL`) or hardware timestamps (`SO_TIMESTAMPING`), use `recvmsg` ancillary data (`cmsg`) and reset `msg_controllen` before every call.
    - **The `recvmmsg` `timeout` bug**: The kernel checks `timeout` only **after each datagram arrives**—if fewer than N arrive and traffic stops, it blocks forever. Pass `MSG_DONTWAIT` with `timeout = nullptr` (busy-poll or after `poll`), or `MSG_WAITFORONE` paired with `SO_RCVTIMEO`.
-   - **Never alternate blocking reads across feeds on one thread**: One silent feed stalls the other; use `poll` or non-blocking polling on both (section 4.3). To cut interrupt latency further inside the kernel, use `SO_BUSY_POLL`; to bypass the kernel stack completely, use DPDK (see [epoll, section 5.2](/zh/ref/epoll-internals/), Chinese).
+   - **Never alternate blocking reads across feeds on one thread**: One silent feed stalls the other; use `poll` or non-blocking polling on both (section 4.3). To cut interrupt latency further inside the kernel, use `SO_BUSY_POLL`; to bypass the kernel stack completely, use DPDK (see [epoll, section 5.2](/zh/ref/epoll-internals/#kernel-bypass), Chinese).
 
 Putting those three steps into a minimal skeleton (matching `udp_receiver.h` in the [order book project](/zh/projects/orderbook-structure/), Chinese; consume or copy each `span` before the next round overwrites the buffers):
 

@@ -125,7 +125,7 @@ socket 不是某一种具体协议，而是**内核里一块“带收发缓冲�
 
 3. **读写只是在用户态和内核缓冲区之间拷贝**
    - **`write` 只负责拷进本机发送缓冲区**：拷完就返回，什么时候切段、发包、重传全由内核异步完成；**`write` 返回只说明数据进了本机内核，不说明对方已收到**，之后暴露的链路断开要等后续读写才报错。
-   - **`read` 只从本机接收缓冲区往外拷**：不会直接操作网卡。所谓 **DPDK（内核旁路）**，就是把中间整个“内核 socket 对象 + 内核协议栈”彻底拿掉，让用户态程序直接读写网卡的硬件队列。
+   - **`read` 只从本机接收缓冲区往外拷**：不会直接操作网卡。所谓 **DPDK（内核旁路）**，就是把中间整个“内核 socket 对象 + 内核协议栈”彻底拿掉，让用户态程序直接读写网卡的硬件队列（绕过内核后 TCP/ARP/IGMP 怎么处理，见 [epoll 5.2 节](/zh/ref/epoll-internals/#kernel-bypass)）。
 
 ### 1.2 服务端：socket → bind → listen → accept {#server-calls}
 
@@ -895,7 +895,7 @@ DNS 查询、音视频、游戏、QUIC 都跑在 UDP 上，可靠性要么不需
 3. **摊薄高速收包开销：`recvmmsg` 与等包方式**
    - **`recvmmsg` 一次系统调用收一批**：一次最多取 N 个报文，把进出内核的切换成本摊到整批上（每个包走协议栈和拷贝的开销仍在，平时队列只有 1 个包时无收益）；若要单包顺带拿丢包计数（`SO_RXQ_OVFL`）或网卡硬件时间戳（`SO_TIMESTAMPING`），则用 `recvmsg` 读辅助数据 `cmsg`（每次调用前重设 `msg_controllen`）。
    - **`recvmmsg` 的 `timeout` 坑**：内核只在**每收到一个包后**才检查超时——若先收了几个没凑满 N、随后断流，会永久阻塞。正确做法是忙轮询或先 `poll` 再传 `MSG_DONTWAIT` + `timeout = nullptr`；要休眠等首包则传 `MSG_WAITFORONE` 配合 `SO_RCVTIMEO`。
-   - **单线程收多路别阻塞读**：一路断流会卡死另一路，要么 `poll` 等可读，要么两路都非阻塞轮询（4.3 节）。再往下压中断延迟是 `SO_BUSY_POLL`（内核态短轮询网卡），彻底绕开协议栈则是 DPDK（见 [epoll 5.2 节](/zh/ref/epoll-internals/)）。
+   - **单线程收多路别阻塞读**：一路断流会卡死另一路，要么 `poll` 等可读，要么两路都非阻塞轮询（4.3 节）。再往下压中断延迟是 `SO_BUSY_POLL`（内核态短轮询网卡），彻底绕开协议栈则是 DPDK（见 [epoll 5.2 节](/zh/ref/epoll-internals/#kernel-bypass)）。
 
 下面把三步拼成最小可用骨架（与 [订单簿项目](/zh/projects/orderbook-structure/) 的 `udp_receiver.h` 思路一致；回调里须尽快消费或拷贝 `span`，下一轮会覆写缓冲区）：
 
