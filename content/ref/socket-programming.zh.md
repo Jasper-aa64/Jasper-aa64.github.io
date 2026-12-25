@@ -883,19 +883,21 @@ DNS 查询、音视频、游戏、QUIC 都跑在 UDP 上，可靠性要么不需
   <text class="s4nt" x="405" y="255" text-anchor="middle">复制转发（多份）</text>
 </svg>
 
-1. **把组播流引过来，并且不串流**
-   - **四步配置顺序**：先设 `SO_REUSEADDR`（允许同机多个进程共绑同一端口且**各收一份完整副本**，不同于单播只给一个）与 `IP_MULTICAST_ALL = 0`（必须在 `bind` 前）；再 `bind` 到 `INADDR_ANY` 或组播地址（**绝不能绑网卡单播 IP**，否则目的地址不匹配，一包都收不到）；最后 `IP_ADD_MEMBERSHIP` 指定组地址与接收网卡 IP，由内核发 IGMP 报文让交换机转发（退出用 `IP_DROP_MEMBERSHIP` 或直接 `close`）。
-   - **同端口串流陷阱（Linux 默认 `IP_MULTICAST_ALL = 1`）**：`IP_ADD_MEMBERSHIP` 只管“机器收不收这个组”；包进内核后默认按端口分发，于是绑 `INADDR_ANY` 的 A、B 两路同端口组播 socket 会互相串流。在 `bind` 前设 `IP_MULTICAST_ALL = 0` 可按组和网卡精准隔离；直接 `bind` 组播地址还能挡住同端口单播包（但不区分同组不同网卡），两者可同时开。
-   - **加组成功却收不到包的排法**：先用 `tcpdump` 看网卡——网卡上有包而程序收不到，多半被反向路径过滤（`rp_filter`，查 `nstat -az TcpExtIPReversePathFilter`）静默丢弃；网卡上也没有，查 `imr_interface` 和交换机 IGMP 配置。
+1. **怎么把组播流收到本机（四步，顺序别反）**
+   - **① 设 `SO_REUSEADDR`**：允许本机多个进程绑同一个端口，而且组播包会**每个进程各收一份**（普通单播只会给其中一个）。
+   - **② 设 `IP_MULTICAST_ALL = 0`（赶在 `bind` 前）**：防止同端口串流。比如 A、B 两路行情用**同一个端口、不同的组播地址**，Linux 默认会把本机加入的所有同端口组播包全灌给绑了 `INADDR_ANY` 的 socket；关掉它，socket 才只收自己加的那个组。
+   - **③ `bind` 端口**：IP 填 `INADDR_ANY`（或直接填组播地址）。**不要填网卡自己的单播 IP**——组播包的目的地址是 `239.x.x.x`，和单播 IP 对不上，一包都收不到。
+   - **④ `IP_ADD_MEMBERSHIP` 加组**：填好组播地址和接收网卡 IP。内核据此向交换机发一条 IGMP 加组报文，交换机才开始把这个组的流转发过来（关掉 socket 时内核自动退组）。
 
-2. **别让内核接收缓冲溢出丢包**
-   - **`SO_RCVBUF` 会被静默截断**：超过 `net.core.rmem_max` 不报错，直接按上限截断；必须先调大 `rmem_max`，再用 `getsockopt` 读回核对（返回值是含内核记账开销的翻倍值）。
-   - **按 `sk_buff` 计费而非业务载荷**：60 B 的小行情包连同内核元数据会占掉几百字节，实际能存的包数远少于标称大小，突发流量必须多留余量（溢出排查见 [TCP 与 UDP 1.2 节](/zh/ref/tcp-reliability/#udp)）。
+2. **怎么防止内核接收缓冲丢包（以及收不到包怎么查）**
+   - **`SO_RCVBUF` 会被系统上限静默截断**：代码里设 8 MiB，如果超过系统参数 `net.core.rmem_max`，内核**不报错，直接按上限砍掉**。要先调大 `rmem_max`，再用 `getsockopt` 读回确认（内核返回值是翻倍的，含内部开销）。
+   - **小包要多留缓冲余量**：内核为每个包都要挂一份元数据（`sk_buff`），一条 60 B 的小行情包在内核里可能占掉几百字节，实际能存的包数远少于标称大小（溢出排查见 [TCP 与 UDP 1.2 节](/zh/ref/tcp-reliability/#udp)）。
+   - **加组成功却收不到包，先用 `tcpdump` 一刀切开**：网卡上有包、程序收不到，多半是被路由反向检查（`rp_filter`）丢了；网卡上也没有，查网卡 IP 是否填错或交换机有没有转发这个组。
 
-3. **摊薄高速收包开销：`recvmmsg` 与等包方式**
-   - **`recvmmsg` 一次系统调用收一批**：一次最多取 N 个报文，把进出内核的切换成本摊到整批上（每个包走协议栈和拷贝的开销仍在，平时队列只有 1 个包时无收益）；若要单包顺带拿丢包计数（`SO_RXQ_OVFL`）或网卡硬件时间戳（`SO_TIMESTAMPING`），则用 `recvmsg` 读辅助数据 `cmsg`（每次调用前重设 `msg_controllen`）。
-   - **`recvmmsg` 的 `timeout` 坑**：内核只在**每收到一个包后**才检查超时——若先收了几个没凑满 N、随后断流，会永久阻塞。正确做法是忙轮询或先 `poll` 再传 `MSG_DONTWAIT` + `timeout = nullptr`；要休眠等首包则传 `MSG_WAITFORONE` 配合 `SO_RCVTIMEO`。
-   - **单线程收多路别阻塞读**：一路断流会卡死另一路，要么 `poll` 等可读，要么两路都非阻塞轮询（4.3 节）。再往下压中断延迟是 `SO_BUSY_POLL`（内核态短轮询网卡），彻底绕开协议栈则是 [内核旁路与 DPDK](/zh/ref/kernel-bypass-dpdk/)。
+3. **怎么批量收包（`recvmmsg` 的用法和一个坑）**
+   - **为什么用 `recvmmsg`**：`recvfrom` 一次系统调用只拿 1 个包；`recvmmsg` 一次最多拿一批（如 32 个），行情突发时能把进出内核的切换开销摊薄。如果队列里平时只有 1 个包，两者没有差别。
+   - **不要依赖 `recvmmsg` 的 `timeout` 参数**：内核只在**每收到一个包后**才检查超时——先收了几个没凑满一批、后面断流了，就会一直卡死。正确用法是传 `MSG_DONTWAIT` 加 `timeout = nullptr`（有多少拿多少，立刻返回）。
+   - **单线程收两路流别用阻塞读**：一路断流会拖死另一路，要么先 `poll` 等有数据再读，要么两路都设非阻塞轮询（4.3 节）。要拿单包硬件时间戳或丢包计数可用 `recvmsg` 辅助数据；想彻底绕开内核协议栈则见 [内核旁路与 DPDK](/zh/ref/kernel-bypass-dpdk/)。
 
 下面把三步拼成最小可用骨架（与 [订单簿项目](/zh/projects/orderbook-structure/) 的 `udp_receiver.h` 思路一致；回调里须尽快消费或拷贝 `span`，下一轮会覆写缓冲区）：
 

@@ -883,19 +883,21 @@ Multicast is still ordinary UDP at the transport layer; only the IP delivery cha
   <text class="s4nt" x="405" y="255" text-anchor="middle">replicated copies</text>
 </svg>
 
-1. **Subscribe to the group without cross-talk**
-   - **Four-step setup order**: Set `SO_REUSEADDR` (lets multiple local processes share a port and each receive a full copy, unlike unicast) and `IP_MULTICAST_ALL = 0` (must come before `bind`); `bind` to `INADDR_ANY` or the group address (**never** the NIC's unicast IP, or destination matching drops every multicast packet); finally call `IP_ADD_MEMBERSHIP` with the group and interface IP so the kernel sends an IGMP join to the switch (leave via `IP_DROP_MEMBERSHIP` or `close`).
-   - **Same-port cross-talk pitfall (`IP_MULTICAST_ALL = 1` by default)**: `IP_ADD_MEMBERSHIP` only controls what the host receives; Linux defaults to delivering every joined group on that port to any socket bound to `INADDR_ANY`, mixing A/B feeds that share a port. Setting `IP_MULTICAST_ALL = 0` before `bind` isolates by group and NIC; binding the group address also blocks same-port unicast (though it does not separate the same group across two NICs), and both can be combined.
-   - **Joined but receiving nothing**: Use `tcpdump` to split the search—if packets reach the NIC but not the socket, suspect reverse-path filtering (`rp_filter`, check `nstat -az TcpExtIPReversePathFilter`); if they never reach the NIC, check `imr_interface` and switch IGMP settings.
+1. **How to subscribe to a multicast stream (four steps, in order)**
+   - **Step 1 — `SO_REUSEADDR`**: Lets multiple local processes bind the same port, and **each gets its own copy** of every multicast packet (unicast goes to only one).
+   - **Step 2 — `IP_MULTICAST_ALL = 0` (before `bind`)**: Stops same-port leaks. When feeds A and B share one port with different group addresses, Linux by default delivers every joined group on that port to any `INADDR_ANY` socket; turning this off restricts the socket to the group it joined.
+   - **Step 3 — `bind` the port**: Use `INADDR_ANY` (or the group address itself). **Do not bind the NIC's unicast IP**—a multicast packet's destination is `239.x.x.x`, so it will never match and nothing will arrive.
+   - **Step 4 — `IP_ADD_MEMBERSHIP`**: Pass the group address and the receiving NIC's IP. The kernel sends an IGMP join to the switch so it starts forwarding the stream (closing the socket leaves automatically).
 
-2. **Prevent kernel receive-buffer drops**
-   - **`SO_RCVBUF` is silently capped**: Values above `net.core.rmem_max` fail silently and clamp to the limit; raise `rmem_max` first and verify with `getsockopt` (which returns the doubled value including kernel bookkeeping).
-   - **Charged per `sk_buff`, not payload bytes**: A 60 B market-data packet consumes several hundred bytes of kernel memory with metadata, so real packet capacity is far below the nominal buffer size (see [TCP and UDP, section 1.2](/ref/tcp-reliability/#udp) for overflow diagnosis).
+2. **How to avoid receive-buffer drops (and debug silence)**
+   - **`SO_RCVBUF` is silently capped**: Requesting 8 MiB when `net.core.rmem_max` is smaller raises **no error**—Linux quietly clamps it. Raise `rmem_max` first, then check the effective size with `getsockopt` (the kernel returns double to account for overhead).
+   - **Leave headroom for small packets**: Every packet carries kernel metadata (`sk_buff`), so a 60 B market-data packet can consume several hundred bytes of buffer space (see [TCP and UDP, section 1.2](/ref/tcp-reliability/#udp) for overflow checks).
+   - **Joined but receiving nothing**: Run `tcpdump` on the NIC to split the search—if packets reach the NIC but not the app, suspect reverse-path filtering (`rp_filter`); if nothing hits the NIC, check the interface IP and switch IGMP forwarding.
 
-3. **Amortize receive overhead: `recvmmsg` and waiting**
-   - **`recvmmsg` drains a batch per syscall**: Fetches up to N datagrams at once, spreading kernel entry/exit cost across the batch (protocol-stack and copy cost per packet remain, so there is no gain when only one packet is queued). When you need per-packet drop counts (`SO_RXQ_OVFL`) or hardware timestamps (`SO_TIMESTAMPING`), use `recvmsg` ancillary data (`cmsg`) and reset `msg_controllen` before every call.
-   - **The `recvmmsg` `timeout` bug**: The kernel checks `timeout` only **after each datagram arrives**—if fewer than N arrive and traffic stops, it blocks forever. Pass `MSG_DONTWAIT` with `timeout = nullptr` (busy-poll or after `poll`), or `MSG_WAITFORONE` paired with `SO_RCVTIMEO`.
-   - **Never alternate blocking reads across feeds on one thread**: One silent feed stalls the other; use `poll` or non-blocking polling on both (section 4.3). To cut interrupt latency further inside the kernel, use `SO_BUSY_POLL`; to bypass the kernel stack completely, see [Kernel Bypass and DPDK](/ref/kernel-bypass-dpdk/).
+3. **How to drain batches with `recvmmsg` (and one classic pitfall)**
+   - **Why `recvmmsg`**: `recvfrom` takes one packet per syscall; `recvmmsg` drains a batch (e.g. 32) in one syscall, amortizing kernel entry/exit during bursts. When only one packet is queued, both cost the same.
+   - **Do not rely on `recvmmsg`'s `timeout` parameter**: The kernel checks it only **after each packet arrives**—if a few arrive and traffic stops before the batch fills, it blocks forever. Pass `MSG_DONTWAIT` with `timeout = nullptr` to take whatever is ready and return immediately.
+   - **Never alternate blocking reads across two feeds on one thread**: One silent feed stalls the other; use `poll` first or non-blocking polling on both (section 4.3). Use `recvmsg` ancillary data if you need drop counts or hardware timestamps; to bypass the kernel stack completely, see [Kernel Bypass and DPDK](/ref/kernel-bypass-dpdk/).
 
 Putting those three steps into a minimal skeleton (matching `udp_receiver.h` in the [order book project](/zh/projects/orderbook-structure/), Chinese; consume or copy each `span` before the next round overwrites the buffers):
 
