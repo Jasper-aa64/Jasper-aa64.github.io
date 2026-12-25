@@ -119,9 +119,9 @@ A socket is not a specific protocol; it is **a kernel communication object holdi
    - **Because it is an `fd`, generic file APIs work directly**: `read`, `write`, `close`, and `epoll` all apply.
 
 2. **Three orthogonal dimensions on the same socket**
-   - **Transport engine (how bytes move)**: Chosen at creation—`AF_INET` + `SOCK_STREAM` is TCP (connections, retransmission, byte stream); `AF_INET` + `SOCK_DGRAM` is UDP (connectionless datagrams; multicast is the same UDP socket plus `IP_ADD_MEMBERSHIP` to route a group into `rx buf`); `AF_UNIX` copies directly between local processes.
-   - **Blocking mode (whether empty/full sleeps)**: `O_NONBLOCK` is just a flag on the `fd`, **completely independent of TCP or UDP**—blocking sleeps when a buffer is empty or full, whereas non-blocking returns `EAGAIN` immediately (section 4.3). Both TCP and UDP can be non-blocking.
-   - **Wait strategy (how reads/writes are driven)**: One connection can block directly on `read`; thousands of connections use non-blocking fds with `epoll` (section 4.4); one or two latency-critical fds (such as A/B multicast market data) use pinned non-blocking busy-polling.
+   1. **Transport engine (how bytes move)**: Chosen at creation—`AF_INET` + `SOCK_STREAM` is TCP (connections, retransmission, byte stream); `AF_INET` + `SOCK_DGRAM` is UDP (connectionless datagrams; multicast is the same UDP socket plus `IP_ADD_MEMBERSHIP` to route a group into `rx buf`); `AF_UNIX` copies directly between local processes.
+   2. **Blocking mode (whether empty/full sleeps)**: `O_NONBLOCK` is just a flag on the `fd`, **completely independent of TCP or UDP**—blocking sleeps when a buffer is empty or full, whereas non-blocking returns `EAGAIN` immediately (section 4.3). Both TCP and UDP can be non-blocking.
+   3. **Wait strategy (how reads/writes are driven)**: One connection can block directly on `read`; thousands of connections use non-blocking fds with `epoll` (section 4.4); one or two latency-critical fds (such as A/B multicast market data) use pinned non-blocking busy-polling.
 
 3. **Reads and writes only copy between user memory and kernel buffers**
    - **`write` returns once data enters the local send buffer**: Segmentation, transmission, and retransmission happen asynchronously in the kernel; **a successful `write` means the data reached the local kernel, not the peer**, and later link failures surface on subsequent calls.
