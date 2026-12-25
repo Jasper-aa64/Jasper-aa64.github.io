@@ -883,56 +883,41 @@ Multicast is still ordinary UDP at the transport layer; only the IP delivery cha
   <text class="s4nt" x="405" y="255" text-anchor="middle">replicated copies</text>
 </svg>
 
-Walk through the three stages with a concrete setup: suppose a host has two NICs (management `192.168.1.10`, market data `10.0.1.10`) and receives Feed A on `239.1.1.1:20001` and Feed B on `239.1.1.2:20001` (**same port, different multicast groups**).
+Multicast setup looks counter-intuitive at first only when "subscribing to a group" and "tuning high-rate UDP receive" are mixed together. Split them in two and everything clicks.
 
-#### 5.2.1 Getting the Multicast Stream to the Right Socket (Four Steps in Order)
+#### 5.2.1 Subscribing to Multicast: Two Mental Pictures
 
-1. **Set `SO_REUSEADDR` first (let multiple local processes share the port)**
-   - A trading engine and a packet recorder on the same host often both listen on port `20001`.
-   - Without it, the second `bind(20001)` fails with `EADDRINUSE`; with it, the kernel delivers **a full copy of every multicast packet to each matching socket** (whereas unicast goes to only one).
+Suppose a host has a management NIC (`192.168.1.10`) and a market-data NIC (`10.0.1.10`), and receives Feed A on `239.1.1.1:20001` and Feed B on `239.1.1.2:20001` (same port, different group addresses).
 
-2. **Set `IP_MULTICAST_ALL = 0` before `bind` (stop A/B cross-talk)**
-   - Both `socket_A` and `socket_B` bind `0.0.0.0:20001`, then join `239.1.1.1` and `239.1.1.2` respectively.
-   - `IP_ADD_MEMBERSHIP` only controls which groups the host accepts; inside the kernel, Linux defaults to `IP_MULTICAST_ALL = 1`, delivering every joined group on port `20001` to every `0.0.0.0:20001` socket and mixing Feed B into `socket_A`.
-   - Turning it off restricts each socket to the group it joined; setting it before `bind` avoids leaking packets in the gap right after `bind`.
+1. **Picture 1: A multicast packet's destination IP is a channel number, not your NIC's IP**
+   - A unicast packet carries your NIC's own address (`10.0.1.10`) as destination IP; a multicast packet carries the group channel (`239.1.1.1`).
+   - `bind(IP, port)` tells the kernel "deliver packets whose destination IP matches this." Binding `10.0.1.10` never matches `239.1.1.1`, so zero packets arrive.
+   - Therefore **`bind` must use `INADDR_ANY` (`0.0.0.0`, wildcard) or the group address `239.1.1.1` directly**.
 
-3. **`bind` the port (never bind the NIC's unicast IP)**
-   - On arrival, the kernel compares the **packet's destination IP** (`239.1.1.1`) against the socket's bound address—not the NIC's unicast address (`10.0.1.10`).
-   - Binding `10.0.1.10` matches nothing and receives zero multicast packets; bind `INADDR_ANY`, or on Linux bind `239.1.1.1` directly.
+2. **Picture 2: A multicast packet passes two gates—outside the host and inside the kernel**
+   - **Gate 1 (Switch → Host kernel: should this machine receive the channel?)**: By default the switch forwards no multicast to your cable. Calling `IP_ADD_MEMBERSHIP` with group `239.1.1.1` and NIC `10.0.1.10` makes the kernel send an **IGMP join** out of the market-data NIC (passing `0.0.0.0` risks sending IGMP out the management NIC via the default route). This gate is **host-wide**: once both Feed A and Feed B are joined, both streams enter the kernel.
+   - **Gate 2 (Kernel → Specific socket: which socket gets which stream?)**: Exchanges often use one port per channel and distinguish A/B by group IP, so `socket_A` and `socket_B` both bind `0.0.0.0:20001`. Under Linux's default (`IP_MULTICAST_ALL = 1`), any `0.0.0.0:20001` socket receives **every** joined group on port `20001`, leaking Feed B into `socket_A`. Setting **`IP_MULTICAST_ALL = 0` before `bind`** limits each socket to the group it joined itself.
 
-4. **Join with `IP_ADD_MEMBERSHIP` (tell the switch to forward the group)**
-   - The first three steps only configure the local kernel; the switch still does not know you subscribed.
-   - Passing group `239.1.1.1` and market-data NIC `10.0.1.10` makes the kernel send an **IGMP join** out of the market-data NIC so the switch starts forwarding the stream (passing `0.0.0.0` lets the default route send IGMP out the management NIC by mistake; closing the socket leaves automatically).
+3. **Sharing one port across sockets and performance limits**
+   - Set `SO_REUSEADDR` before binding the same port from multiple sockets; multicast delivers **a full copy to every matching socket** (unicast delivers to only one).
+   - With just two A/B sockets on one port, the extra address check in the kernel's UDP hash bucket is negligible. If dozens of groups share one port, binding each socket directly to its group address is faster than wildcard `0.0.0.0` + `IP_MULTICAST_ALL = 0`.
+   - Having two local processes receive the **same** multicast group (e.g. trader + recorder) clones `sk_buff`s and contends for CPU and cache; low-latency setups put recording on a separate box behind a switch mirror/TAP.
 
-#### 5.2.2 Preventing Receive-Buffer Drops and Debugging Silence
+#### 5.2.2 High-Rate UDP Tuning and Debugging (Independent of Multicast)
 
-1. **Always verify `SO_RCVBUF` with `getsockopt`**
-   - Linux caps `SO_RCVBUF` at `net.core.rmem_max` (often ~200 KiB by default); requesting `8 MiB` raises **no error** and is silently clamped.
-   - Raise `rmem_max` first, then read back the effective size with `getsockopt` (Linux returns double to reflect internal bookkeeping).
+These three points apply to any high-rate UDP receiver, multicast or not:
 
-2. **A 60 B packet costs several hundred bytes in the buffer**
-   - The receive queue does not pack payloads tightly; **each packet allocates an `sk_buff` metadata structure** plus alignment and header headroom (easily 512 B–1 KiB per packet).
-   - An 8 MiB buffer therefore holds thousands to tens of thousands of small packets, not hundreds of thousands (see [TCP and UDP, section 1.2](/ref/tcp-reliability/#udp) for overflow diagnosis).
+1. **Raise `SO_RCVBUF` and read it back to verify**
+   - Requesting `8 MiB` above `net.core.rmem_max` (often ~200 KiB by default) raises **no error** and is silently clamped; raise `rmem_max` first and check with `getsockopt` (Linux returns double to reflect bookkeeping overhead).
+   - Every packet carries an `sk_buff` metadata allocation, so a 60 B packet occupies roughly 512 B–1 KiB in the buffer; size by packet bursts, not raw payload bytes (see [TCP and UDP, section 1.2](/ref/tcp-reliability/#udp)).
 
-3. **Joined successfully but nothing arrives: split the problem with `tcpdump`**
-   - `tcpdump` captures right as frames enter the NIC, before kernel routing filters run:
-   - **Nothing in `tcpdump`**: Packets never reached the NIC—check `imr_interface` and switch IGMP forwarding.
-   - **Visible in `tcpdump`, missing in the app**: The kernel dropped them en route, most commonly due to **`rp_filter` (reverse-path filtering)**—the kernel checks whether a reply to the source IP would leave through the same NIC and silently drops mismatches (verify with `nstat -az TcpExtIPReversePathFilter`).
+2. **Drain bursts with `recvmmsg`, but never rely on its `timeout`**
+   - When 20 packets sit queued in a burst, `recvfrom` crosses into the kernel 20 times while `recvmmsg` drains all 20 in one syscall (with 1 queued packet, both cost the same).
+   - **Avoid `recvmmsg`'s `timeout`**: Linux checks it only **after each packet arrives**—if 3 packets arrive and traffic stops before the batch fills, it hangs forever. Pass `MSG_DONTWAIT` with `timeout = nullptr` to take whatever is ready and return `EAGAIN` immediately.
+   - Never alternate blocking reads across Feed A and Feed B on one thread (a silent feed hangs the other); use `poll` or poll both non-blocking (section 4.3). To bypass the kernel stack completely, see [Kernel Bypass and DPDK](/ref/kernel-bypass-dpdk/).
 
-#### 5.2.3 Batch Receive with `recvmmsg` and Two Practical Pitfalls
-
-1. **What `recvmmsg` actually saves**
-   - Every syscall pays a fixed user/kernel switch cost. If 20 packets queue up during an open burst, `recvfrom` enters the kernel 20 times whereas `recvmmsg` drains all 20 in one call.
-   - During quiet periods with only one queued packet, both cost the same. Use `recvmsg` ancillary data when you need drop counts or hardware timestamps.
-
-2. **Why `recvmmsg`'s `timeout` parameter can hang forever**
-   - Linux checks `timeout` only **after each packet arrives**, not on an independent timer.
-   - If you ask for 32 packets with a 10 ms timeout, 3 arrive in the first millisecond, and then the sender goes silent, no 4th packet ever triggers the check and the call **blocks indefinitely**.
-   - Always pass `MSG_DONTWAIT` with `timeout = nullptr` to take whatever is ready and return `EAGAIN` immediately when empty.
-
-3. **Never alternate blocking reads across Feed A and Feed B on one thread**
-   - Blocking on `recv(A)` then `recv(B)` means a silent Feed A hangs the thread forever even while Feed B delivers every packet, defeating A/B redundancy.
-   - Watch both with `poll`, or poll both non-blocking (section 4.3); to bypass the kernel stack completely, see [Kernel Bypass and DPDK](/ref/kernel-bypass-dpdk/).
+3. **Joined successfully but receiving nothing: bisect with `tcpdump`**
+   - `tcpdump` taps packets before kernel routing filters: **absent in `tcpdump`** means packets never hit the NIC (check NIC IP and switch IGMP); **present in `tcpdump` but missing in the app** usually means **`rp_filter`** dropped them because the reverse route for the source IP points to a different NIC (check `nstat -az TcpExtIPReversePathFilter`).
 
 Putting those three steps into a minimal skeleton (matching `udp_receiver.h` in the [order book project](/zh/projects/orderbook-structure/), Chinese; consume or copy each `span` before the next round overwrites the buffers):
 
