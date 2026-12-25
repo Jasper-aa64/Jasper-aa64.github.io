@@ -16,17 +16,116 @@ weight: 120
 
 ## 1. 一条 TCP 连接，两端各调哪几个函数
 
-### 1.1 socket 是一个 fd：背后是内核里的两块缓冲区和一份协议状态 {#socket-fd}
+### 1.1 socket 的本质：内核通信对象与三个正交维度 {#socket-fd}
 
-1. **`socket(AF_INET, SOCK_STREAM, 0)` 在内核里建了什么**
-   - **三样内核资源**：一块发送缓冲区、一块接收缓冲区、一份 TCP 协议状态（序号、窗口、定时器），再分配一个 fd 指向它。刚建好的 socket 还没有地址和连接，后续的 `bind`/`connect` 就是在给它补齐这两项。
-   - **三个参数的含义**：第一个是地址族（`AF_INET` 为 IPv4、`AF_INET6` 为 IPv6、`AF_UNIX` 为本机）；第二个决定传输语义（`SOCK_STREAM` 字节流 / `SOCK_DGRAM` 数据报）；第三个填 0 让内核按前两个挑默认协议（字节流即 TCP，数据报即 UDP）。
-   - **因为它是 fd，通用文件接口都能直接用**：`read`、`write`、`close`、`epoll` 都照常适用。
+socket 不是某一种具体协议，而是**内核里一块“带收发缓冲区的通信对象”**；用户态拿到的 `fd` 只是操作它的整数编号。TCP、UDP、组播、非阻塞和 `epoll` 并不是各不相干的几套东西，而是**这同一个内核对象上的三个正交维度**。
 
-2. **读写本质上是在用户态与内核缓冲区之间拷贝**
-   - **`write` 只负责拷进本机发送缓冲区**：拷完就返回，什么时候切段、发包、重传全由内核异步完成；只有发送缓冲区满时，阻塞 socket 才会睡到腾出空位。
-   - **`read` 从本机接收缓冲区往外拷**：缓冲区空着就睡，有数据就立刻拿走。
-   - **关键结论**：**`write` 返回只说明数据进了本机内核，不说明对方已收到**；之后才暴露的链路断开，要等后续读写才会报错。
+<svg viewBox="0 0 760 344" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="socket 统一结构图：用户态进程通过 fd 与内核 socket 对象的接收/发送缓冲区拷贝数据，底层由 TCP/UDP/Unix 引擎与 O_NONBLOCK 标志共同决定行为，下方对照引擎、阻塞模式与等待方式三个正交维度" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+  <style>
+    .s0bg  { fill: #fbfaf7; }
+    .s0sv  { fill: #e3ecf6; stroke: #7d98b8; stroke-width: 1.3; }
+    .s0q   { fill: #f6ddd6; stroke: #b4553e; stroke-width: 1.2; stroke-dasharray: 4 2; }
+    .s0cl  { fill: #f3e6cf; stroke: #b99254; stroke-width: 1.3; }
+    .s0io  { fill: #dcecc6; stroke: #6f8f3f; stroke-width: 1.3; }
+    .s0no  { fill: #f4f2ec; stroke: #a8a296; stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .s0ink { fill: #1c1b18; font-size: 12.2px; }
+    .s0sm  { fill: #1c1b18; font-size: 11.4px; }
+    .s0mut { fill: #6b6558; font-size: 11.5px; }
+    .s0ttl { fill: #1c1b18; font-size: 14px; font-weight: 700; }
+    .s0ln  { stroke: #6b6558; stroke-width: 1.4; fill: none; }
+    .s0net { stroke: #b4553e; stroke-width: 1.5; fill: none; }
+    .s0ig  { stroke: #5a7fa6; stroke-width: 1.5; stroke-dasharray: 4 3; fill: none; }
+    .s0nt  { fill: #b4553e; font-size: 11.8px; }
+    .s0igt { fill: #4a6f96; font-size: 11.5px; }
+    .s0hd  { fill: #6b6558; }
+    .s0hr  { fill: #b4553e; }
+    .s0hb  { fill: #5a7fa6; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0bg { fill: #17161b; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0sv { fill: #23303f; stroke: #5d7898; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0q  { fill: #4a2f2c; stroke: #e08a70; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0cl { fill: #3d3222; stroke: #a4824a; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0io { fill: #33421f; stroke: #8fb257; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0no { fill: #1f1e24; stroke: #6e6a7a; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0ink, :root:is([data-theme="dark"], [data-theme="black"]) .s0sm, :root:is([data-theme="dark"], [data-theme="black"]) .s0ttl { fill: #e9e7ef; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0mut { fill: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0ln { stroke: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0hd { fill: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0net { stroke: #e08a70; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0nt, :root:is([data-theme="dark"], [data-theme="black"]) .s0hr { fill: #e08a70; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0ig { stroke: #7fa6d1; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0igt, :root:is([data-theme="dark"], [data-theme="black"]) .s0hb { fill: #7fa6d1; }
+  </style>
+  <defs>
+    <marker id="s0a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="s0hd"/></marker>
+    <marker id="s0r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="s0hr"/></marker>
+  </defs>
+  <rect class="s0bg" x="0" y="0" width="760" height="344" rx="10"/>
+  <rect class="s0no" x="20" y="18" width="176" height="176" rx="8"/>
+  <text class="s0ttl" x="108" y="42" text-anchor="middle">用户态进程</text>
+  <rect class="s0io" x="34" y="56" width="148" height="30" rx="6"/>
+  <text class="s0sm" x="108" y="75" text-anchor="middle">read / recvmmsg</text>
+  <rect class="s0io" x="34" y="96" width="148" height="30" rx="6"/>
+  <text class="s0sm" x="108" y="115" text-anchor="middle">write / sendto</text>
+  <rect class="s0cl" x="34" y="138" width="148" height="44" rx="6"/>
+  <text class="s0sm" x="108" y="157" text-anchor="middle">int fd（句柄编号）</text>
+  <text class="s0mut" x="108" y="174" text-anchor="middle">setsockopt / epoll</text>
+  <rect class="s0sv" x="252" y="18" width="308" height="176" rx="8"/>
+  <text class="s0ttl" x="406" y="42" text-anchor="middle">内核 socket 对象（fd 指向它）</text>
+  <rect class="s0io" x="268" y="56" width="276" height="30" rx="6"/>
+  <text class="s0sm" x="406" y="75" text-anchor="middle">接收缓冲区 (rx buf)　协议栈填、read 取</text>
+  <rect class="s0io" x="268" y="96" width="276" height="30" rx="6"/>
+  <text class="s0sm" x="406" y="115" text-anchor="middle">发送缓冲区 (tx buf)　write 填、异步发</text>
+  <rect class="s0q" x="268" y="138" width="144" height="44" rx="6"/>
+  <text class="s0sm" x="340" y="157" text-anchor="middle">底层引擎（怎么传）</text>
+  <text class="s0nt" x="340" y="174" text-anchor="middle">TCP / UDP / Unix 域</text>
+  <rect class="s0cl" x="422" y="138" width="122" height="44" rx="6"/>
+  <text class="s0sm" x="483" y="157" text-anchor="middle">O_NONBLOCK</text>
+  <text class="s0mut" x="483" y="174" text-anchor="middle">阻塞 / 非阻塞</text>
+  <rect class="s0no" x="614" y="18" width="126" height="176" rx="8"/>
+  <text class="s0ttl" x="677" y="42" text-anchor="middle">协议栈 / 网卡</text>
+  <rect class="s0cl" x="626" y="58" width="102" height="40" rx="6"/>
+  <text class="s0sm" x="677" y="82" text-anchor="middle">TCP / UDP / IP</text>
+  <path class="s0ln" d="M677,98 L677,132" marker-end="url(#s0a)"/>
+  <rect class="s0sv" x="626" y="136" width="102" height="46" rx="6"/>
+  <text class="s0sm" x="677" y="156" text-anchor="middle">网卡 (NIC)</text>
+  <text class="s0mut" x="677" y="173" text-anchor="middle">硬件收发队列</text>
+  <path class="s0net" d="M252,71 L199,71" marker-end="url(#s0r)"/>
+  <text class="s0nt" x="224" y="64" text-anchor="middle">拷贝</text>
+  <path class="s0net" d="M196,111 L249,111" marker-end="url(#s0r)"/>
+  <text class="s0nt" x="224" y="104" text-anchor="middle">拷贝</text>
+  <path class="s0net" d="M614,71 L563,71" marker-end="url(#s0r)"/>
+  <text class="s0nt" x="587" y="64" text-anchor="middle">入队</text>
+  <path class="s0net" d="M560,111 L611,111" marker-end="url(#s0r)"/>
+  <text class="s0nt" x="587" y="104" text-anchor="middle">异步发</text>
+  <rect class="s0no" x="20" y="212" width="232" height="114" rx="8"/>
+  <text class="s0ink" x="34" y="236" font-weight="700">1. 底层引擎（怎么传）</text>
+  <text class="s0mut" x="34" y="262">· TCP：建连、重传、字节流</text>
+  <text class="s0mut" x="34" y="286">· UDP：无连接、数据报（含组播）</text>
+  <text class="s0mut" x="34" y="310">· Unix 域：本机内存直拷</text>
+  <rect class="s0no" x="264" y="212" width="232" height="114" rx="8"/>
+  <text class="s0ink" x="278" y="236" font-weight="700">2. 阻塞标志（空/满睡不睡）</text>
+  <text class="s0mut" x="278" y="262">· 默认阻塞：无数据或满就休眠</text>
+  <text class="s0mut" x="278" y="286">· O_NONBLOCK：立刻返 EAGAIN</text>
+  <text class="s0mut" x="278" y="310">· 与协议无关：TCP/UDP 皆可设</text>
+  <rect class="s0no" x="508" y="212" width="232" height="114" rx="8"/>
+  <text class="s0ink" x="522" y="236" font-weight="700">3. 等待方式（怎么驱动）</text>
+  <text class="s0mut" x="522" y="262">· 单连接：阻塞 read 直接等</text>
+  <text class="s0mut" x="522" y="286">· 万级连接：非阻塞 + epoll</text>
+  <text class="s0mut" x="522" y="310">· 1–2 低延迟 fd：绑核忙轮询</text>
+</svg>
+
+1. **`socket(domain, type, protocol)` 在内核里建了什么**
+   - **三样核心资源**：一块接收缓冲区（rx buf）、一块发送缓冲区（tx buf）以及一份协议状态与配置，再分配一个 `fd` 指向它；刚建好的 socket 还没有地址和连接，后续 `bind` / `connect` / `setsockopt` 都是在补全这个对象的状态。
+   - **因为它是 `fd`，通用文件接口都能直接用**：`read`、`write`、`close`、`epoll` 都照常适用。
+
+2. **围绕同一个 socket 对象的三个正交维度**
+   - **底层引擎（决定数据怎么传）**：由创建参数挑定——`AF_INET` + `SOCK_STREAM` 是 TCP（建连、重传、无边界字节流），`AF_INET` + `SOCK_DGRAM` 是 UDP（无连接、保留数据报边界，组播只是加了 `IP_ADD_MEMBERSHIP` 把组流量引流进同一块 rx buf），`AF_UNIX` 是本机内存直拷。
+   - **阻塞与非阻塞（决定缓冲区空或满时线程睡不睡）**：`O_NONBLOCK` 只是 `fd` 上的一个标志位，**与 TCP 或 UDP 完全无关**——默认阻塞模式在缓冲空/满时挂起线程，非阻塞模式则立刻返回 `EAGAIN`（4.3 节）。因此 TCP 和 UDP 都可以设成非阻塞。
+   - **等待驱动方式（决定怎么知道缓冲区有数据）**：单连接直接阻塞读；几千上万连接全设非阻塞交给 `epoll` 统一盯（4.4 节）；只有 1–2 个对延迟极敏感的 fd（如行情 A/B 组播）则设非阻塞绑核忙轮询。
+
+3. **读写只是在用户态和内核缓冲区之间拷贝**
+   - **`write` 只负责拷进本机发送缓冲区**：拷完就返回，什么时候切段、发包、重传全由内核异步完成；**`write` 返回只说明数据进了本机内核，不说明对方已收到**，之后暴露的链路断开要等后续读写才报错。
+   - **`read` 只从本机接收缓冲区往外拷**：不会直接操作网卡。所谓 **DPDK（内核旁路）**，就是把中间整个“内核 socket 对象 + 内核协议栈”彻底拿掉，让用户态程序直接读写网卡的硬件队列。
 
 ### 1.2 服务端：socket → bind → listen → accept {#server-calls}
 

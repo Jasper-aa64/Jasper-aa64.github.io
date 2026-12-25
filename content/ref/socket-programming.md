@@ -16,18 +16,116 @@ Two processes talking over a network each need an endpoint, and that endpoint is
 
 ## 1. One TCP Connection: The Calls on Each Side
 
-### 1.1 A Socket Is an fd: Two Kernel Buffers Plus Protocol State {#socket-fd}
+### 1.1 What a Socket Really Is: A Kernel Object With Three Orthogonal Dimensions {#socket-fd}
 
-1. **What `socket(AF_INET, SOCK_STREAM, 0)` creates**
-   - **Kernel object**: A send buffer, a receive buffer, and TCP state (sequence numbers, windows, timers), with an fd that refers to them. A new socket has no address and no connection; the calls below fill those in.
-   - **Three arguments**: The first is the address family (`AF_INET` for IPv4, `AF_INET6` for IPv6, `AF_UNIX` for local). The second selects a byte stream or datagrams. Passing 0 for the third picks the default protocol for the first two: TCP for a stream, UDP for datagrams.
+A socket is not a specific protocol; it is **a kernel communication object holding a send buffer, a receive buffer, and protocol state**, and the `fd` in user space is just an integer handle to it. TCP, UDP, multicast, non-blocking I/O, and `epoll` are not separate worlds—they are **three orthogonal choices on that same kernel object**.
 
-2. **Reads and writes copy between user and kernel buffers**
-   - **`write`**: Returns once the data is copied into the send buffer; segmentation, transmission, and waiting for ACKs are the kernel's job. If the send buffer is full, a blocking socket sleeps until space frees up.
-   - **`read`**: Copies out of the receive buffer and sleeps if it is empty.
-   - **A successful `write` means the data reached the local kernel, not the peer**. A network error that happens later is reported by the next read or write.
+<svg viewBox="0 0 760 344" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Unified socket architecture: user process copies to and from rx/tx buffers of a kernel socket object via an fd, combining a transport engine (TCP/UDP/Unix) and O_NONBLOCK flag, with three orthogonal dimensions below" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+  <style>
+    .s0bg  { fill: #fbfaf7; }
+    .s0sv  { fill: #e3ecf6; stroke: #7d98b8; stroke-width: 1.3; }
+    .s0q   { fill: #f6ddd6; stroke: #b4553e; stroke-width: 1.2; stroke-dasharray: 4 2; }
+    .s0cl  { fill: #f3e6cf; stroke: #b99254; stroke-width: 1.3; }
+    .s0io  { fill: #dcecc6; stroke: #6f8f3f; stroke-width: 1.3; }
+    .s0no  { fill: #f4f2ec; stroke: #a8a296; stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .s0ink { fill: #1c1b18; font-size: 12.2px; }
+    .s0sm  { fill: #1c1b18; font-size: 11.4px; }
+    .s0mut { fill: #6b6558; font-size: 11.5px; }
+    .s0ttl { fill: #1c1b18; font-size: 14px; font-weight: 700; }
+    .s0ln  { stroke: #6b6558; stroke-width: 1.4; fill: none; }
+    .s0net { stroke: #b4553e; stroke-width: 1.5; fill: none; }
+    .s0ig  { stroke: #5a7fa6; stroke-width: 1.5; stroke-dasharray: 4 3; fill: none; }
+    .s0nt  { fill: #b4553e; font-size: 11.8px; }
+    .s0igt { fill: #4a6f96; font-size: 11.5px; }
+    .s0hd  { fill: #6b6558; }
+    .s0hr  { fill: #b4553e; }
+    .s0hb  { fill: #5a7fa6; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0bg { fill: #17161b; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0sv { fill: #23303f; stroke: #5d7898; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0q  { fill: #4a2f2c; stroke: #e08a70; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0cl { fill: #3d3222; stroke: #a4824a; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0io { fill: #33421f; stroke: #8fb257; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0no { fill: #1f1e24; stroke: #6e6a7a; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0ink, :root:is([data-theme="dark"], [data-theme="black"]) .s0sm, :root:is([data-theme="dark"], [data-theme="black"]) .s0ttl { fill: #e9e7ef; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0mut { fill: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0ln { stroke: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0hd { fill: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0net { stroke: #e08a70; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0nt, :root:is([data-theme="dark"], [data-theme="black"]) .s0hr { fill: #e08a70; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0ig { stroke: #7fa6d1; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s0igt, :root:is([data-theme="dark"], [data-theme="black"]) .s0hb { fill: #7fa6d1; }
+  </style>
+  <defs>
+    <marker id="s0a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="s0hd"/></marker>
+    <marker id="s0r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="s0hr"/></marker>
+  </defs>
+  <rect class="s0bg" x="0" y="0" width="760" height="344" rx="10"/>
+  <rect class="s0no" x="20" y="18" width="176" height="176" rx="8"/>
+  <text class="s0ttl" x="108" y="42" text-anchor="middle">User Process</text>
+  <rect class="s0io" x="34" y="56" width="148" height="30" rx="6"/>
+  <text class="s0sm" x="108" y="75" text-anchor="middle">read / recvmmsg</text>
+  <rect class="s0io" x="34" y="96" width="148" height="30" rx="6"/>
+  <text class="s0sm" x="108" y="115" text-anchor="middle">write / sendto</text>
+  <rect class="s0cl" x="34" y="138" width="148" height="44" rx="6"/>
+  <text class="s0sm" x="108" y="157" text-anchor="middle">int fd (handle)</text>
+  <text class="s0mut" x="108" y="174" text-anchor="middle">setsockopt / epoll</text>
+  <rect class="s0sv" x="252" y="18" width="308" height="176" rx="8"/>
+  <text class="s0ttl" x="406" y="42" text-anchor="middle">Kernel socket object (via fd)</text>
+  <rect class="s0io" x="268" y="56" width="276" height="30" rx="6"/>
+  <text class="s0sm" x="406" y="75" text-anchor="middle">Receive buffer (rx buf) — read pulls</text>
+  <rect class="s0io" x="268" y="96" width="276" height="30" rx="6"/>
+  <text class="s0sm" x="406" y="115" text-anchor="middle">Send buffer (tx buf) — write pushes</text>
+  <rect class="s0q" x="268" y="138" width="144" height="44" rx="6"/>
+  <text class="s0sm" x="340" y="157" text-anchor="middle">Transport engine</text>
+  <text class="s0nt" x="340" y="174" text-anchor="middle">TCP / UDP / Unix</text>
+  <rect class="s0cl" x="422" y="138" width="122" height="44" rx="6"/>
+  <text class="s0sm" x="483" y="157" text-anchor="middle">O_NONBLOCK</text>
+  <text class="s0mut" x="483" y="174" text-anchor="middle">block / non-block</text>
+  <rect class="s0no" x="614" y="18" width="126" height="176" rx="8"/>
+  <text class="s0ttl" x="677" y="42" text-anchor="middle">Stack / NIC</text>
+  <rect class="s0cl" x="626" y="58" width="102" height="40" rx="6"/>
+  <text class="s0sm" x="677" y="82" text-anchor="middle">TCP / UDP / IP</text>
+  <path class="s0ln" d="M677,98 L677,132" marker-end="url(#s0a)"/>
+  <rect class="s0sv" x="626" y="136" width="102" height="46" rx="6"/>
+  <text class="s0sm" x="677" y="156" text-anchor="middle">NIC</text>
+  <text class="s0mut" x="677" y="173" text-anchor="middle">HW RX/TX ring</text>
+  <path class="s0net" d="M252,71 L199,71" marker-end="url(#s0r)"/>
+  <text class="s0nt" x="224" y="64" text-anchor="middle">copy</text>
+  <path class="s0net" d="M196,111 L249,111" marker-end="url(#s0r)"/>
+  <text class="s0nt" x="224" y="104" text-anchor="middle">copy</text>
+  <path class="s0net" d="M614,71 L563,71" marker-end="url(#s0r)"/>
+  <text class="s0nt" x="587" y="64" text-anchor="middle">enq</text>
+  <path class="s0net" d="M560,111 L611,111" marker-end="url(#s0r)"/>
+  <text class="s0nt" x="587" y="104" text-anchor="middle">async</text>
+  <rect class="s0no" x="20" y="212" width="232" height="114" rx="8"/>
+  <text class="s0ink" x="34" y="236" font-weight="700">1. Engine (how bytes move)</text>
+  <text class="s0mut" x="34" y="262">· TCP: conn, retransmit, stream</text>
+  <text class="s0mut" x="34" y="286">· UDP: datagrams (incl. mcast)</text>
+  <text class="s0mut" x="34" y="310">· Unix: local kernel-to-kernel</text>
+  <rect class="s0no" x="264" y="212" width="232" height="114" rx="8"/>
+  <text class="s0ink" x="278" y="236" font-weight="700">2. Mode (sleep or EAGAIN)</text>
+  <text class="s0mut" x="278" y="262">· Blocking: sleep when empty/full</text>
+  <text class="s0mut" x="278" y="286">· O_NONBLOCK: instant EAGAIN</text>
+  <text class="s0mut" x="278" y="310">· Orthogonal to TCP / UDP</text>
+  <rect class="s0no" x="508" y="212" width="232" height="114" rx="8"/>
+  <text class="s0ink" x="522" y="236" font-weight="700">3. Wait strategy (driver)</text>
+  <text class="s0mut" x="522" y="262">· Few fds: blocking read</text>
+  <text class="s0mut" x="522" y="286">· Many fds: non-block + epoll</text>
+  <text class="s0mut" x="522" y="310">· 1–2 hot fds: pinned busy-poll</text>
+</svg>
 
-Because a socket is an fd, the generic file interfaces (`read`, `write`, `close`, `epoll`) all work on it.
+1. **What `socket(domain, type, protocol)` allocates in the kernel**
+   - **Core resources**: A receive buffer (`rx buf`), a send buffer (`tx buf`), and protocol state/options, referenced by a new `fd`. A freshly created socket has no address or connection yet; `bind`, `connect`, and `setsockopt` fill those in.
+   - **Because it is an `fd`, generic file APIs work directly**: `read`, `write`, `close`, and `epoll` all apply.
+
+2. **Three orthogonal dimensions on the same socket**
+   - **Transport engine (how bytes move)**: Chosen at creation—`AF_INET` + `SOCK_STREAM` is TCP (connections, retransmission, byte stream); `AF_INET` + `SOCK_DGRAM` is UDP (connectionless datagrams; multicast is the same UDP socket plus `IP_ADD_MEMBERSHIP` to route a group into `rx buf`); `AF_UNIX` copies directly between local processes.
+   - **Blocking mode (whether empty/full sleeps)**: `O_NONBLOCK` is just a flag on the `fd`, **completely independent of TCP or UDP**—blocking sleeps when a buffer is empty or full, whereas non-blocking returns `EAGAIN` immediately (section 4.3). Both TCP and UDP can be non-blocking.
+   - **Wait strategy (how reads/writes are driven)**: One connection can block directly on `read`; thousands of connections use non-blocking fds with `epoll` (section 4.4); one or two latency-critical fds (such as A/B multicast market data) use pinned non-blocking busy-polling.
+
+3. **Reads and writes only copy between user memory and kernel buffers**
+   - **`write` returns once data enters the local send buffer**: Segmentation, transmission, and retransmission happen asynchronously in the kernel; **a successful `write` means the data reached the local kernel, not the peer**, and later link failures surface on subsequent calls.
+   - **`read` only drains the local receive buffer**: User code never touches the NIC directly. **DPDK (kernel bypass)** removes this entire kernel socket and protocol stack so user space reads and writes the NIC hardware rings directly.
 
 ### 1.2 Server: socket → bind → listen → accept {#server-calls}
 
