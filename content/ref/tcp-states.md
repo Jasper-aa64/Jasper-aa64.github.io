@@ -1,9 +1,9 @@
 ---
 title: "TCP: The Three-Way Handshake, the Four-Way Close, and TIME_WAIT"
 date: 2026-11-02
-lastmod: 2026-12-24
+lastmod: 2026-12-25
 slug: "tcp-states"
-description: "A TCP connection moves through 11 states from setup to close. Why the handshake takes 3 segments, which step listen, connect, and accept each map to, what happens when the SYN queue or accept queue fills, SYN cookies and handshake options, who retransmits when each of the 3 segments is lost, and what TCP Fast Open saves; why closing usually takes 4 segments, why CLOSE_WAIT almost always means a missing close, why TIME_WAIT lasts 60 s and what to do about too many, when RST appears, and how to see these states with ss and tcpdump."
+description: "TCP defines 11 states, and any connection moves through a subset of them from setup to close. Why the handshake takes 3 segments, which step listen, connect, and accept each map to, what happens when the SYN queue or accept queue fills, SYN cookies and handshake options, who retransmits when each of the 3 segments is lost, and what TCP Fast Open saves; why closing usually takes 4 segments, why CLOSE_WAIT almost always means a missing close, why TIME_WAIT lasts 60 s and what to do about too many, when RST appears, and how to see these states with ss and tcpdump."
 summary: "The handshake synchronizes one sequence number per direction, and the third segment lets the initiator reject a late, stale SYN; accept takes no part in it and only picks up finished connections. On close, the kernel sends the ACK but the FIN waits for the program to call close, so there are usually 4 segments. A pile of CLOSE_WAIT usually means the program forgot to close; TIME_WAIT is the side that closed first cleaning up, fixed at 60 s on Linux, and the first fix for too many is reusing connections."
 toc: true
 math: true
@@ -22,12 +22,15 @@ TCP numbers every byte and uses the numbers to order, deduplicate, and acknowled
 
 1. **The handshake synchronizes two independent starting points**
    - **Each direction has its own numbering**: bytes from the client count up from the client's initial sequence number (ISN), and bytes from the server count up from the server's ISN.
+   - **ISNs must be unpredictable rather than starting at 0**: otherwise delayed segments from an earlier connection on the same 4-tuple, or forged off-path packets, could land inside the new receive window (Section 1.6).
 
 2. **Four steps fit into three segments**
    - **Each starting point must be announced and then acknowledged**: that is 4 steps for two directions. The server can acknowledge the client's number and announce its own in one SYN+ACK, which leaves 3 segments.
    - **SYN and FIN each use one sequence number**: they must be acknowledged even without data, so a SYN with `seq = x` is answered with `ack = x + 1`.
 
 ### 1.2 Why Two Segments Are Not Enough: Stale SYNs in the Network {#why-three}
+
+**Two segments fail because the server alone cannot tell a fresh SYN from a delayed duplicate left over in the network.**
 
 1. **With only two segments, a stale SYN would create an empty connection**
    - **An old SYN can arrive very late**: the client times out and resends its SYN, the connection opens, does its work, and may even close before the first SYN reaches the server.
@@ -134,7 +137,7 @@ This is the full timeline of one connection, with each side's state and the call
   <text class="tc0mut" x="522" y="402">kernel ACKs; read() returns 0</text>
   <path class="tc0f" d="M510,390 L252,424" marker-end="url(#tc0mf)"/>
   <text class="tc0lab" transform="translate(380,407) rotate(-7.45)" y="-6" text-anchor="middle">ACK  ack = u+1</text>
-  <text class="tc0mut" x="522" y="426">can still send data in this state</text>
+  <text class="tc0mut" x="522" y="426">can still send if peer only half-closed</text>
   <text class="tc0st" x="238" y="428" text-anchor="end">FIN_WAIT_2</text>
   <text class="tc0mut" x="238" y="446" text-anchor="end">only waiting for the peer's FIN</text>
   <text class="tc0st" x="522" y="466">LAST_ACK</text>
@@ -172,8 +175,10 @@ This is the full timeline of one connection, with each side's state and the call
 
 ### 1.5 SYN Floods: Filling the SYN Queue with Fake SYNs {#syn-flood}
 
+**SYN cookies work by storing no half-open state: the server encodes verification data into its own ISN and validates it when a real client echoes it back in the third ACK.**
+
 1. **The attacker sends only SYNs and never the third segment**
-   - **Each fake SYN holds one queue entry**: the server resends SYN+ACK 5 times by default and gives up after about 63 s. Attackers spoof addresses that will not answer, because a real host would reply with RST and free the entry.
+   - **Each fake SYN holds one queue entry**: the server resends SYN+ACK up to 5 times by default and gives up after up to about 63 s (Linux reduces retries when the queue is over half full). Attackers spoof addresses that will not answer, because a real host would reply with RST and free the entry.
    - **Once the queue is full, real users cannot connect**: without another defense, new SYNs can only be dropped.
 
 2. **SYN cookies encode the state in the sequence number and let the client carry it back**
@@ -213,9 +218,11 @@ Flags [S], seq 1928374650, win 64240, options [mss 1460,sackOK,TS val 3011 ecr 0
 
 ### 1.7 When a Segment Is Lost: Who Notices and Who Resends {#handshake-loss}
 
+One rule predicts every handshake loss: **the side waiting for a reply holds the retransmission timer.**
+
 1. **If the SYN is lost, only the client can notice**
    - **"Nobody is listening" and "no answer" are different**: if nothing listens on the port, the host replies with RST and `connect` fails at once with `ECONNREFUSED`. If a firewall silently drops the segment, the client can only wait for the timeout and gets `ETIMEDOUT`.
-   - **The default wait is about 2 minutes**: the timeout starts at 1 s and doubles. `net.ipv4.tcp_syn_retries` defaults to 6 retries, 127 s in total (worked out below); since kernel 6.5, 4 extra retries 1 s apart come first, 131 s in total. To give up sooner, use a non-blocking `connect` with your own timer.
+   - **The default wait is about 2 minutes**: the timeout starts at 1 s and doubles. `net.ipv4.tcp_syn_retries` defaults to 6 retries, 127 s in total (worked out below); since kernel 6.5, 4 extra retries 1 s apart come first, 131 s in total. To give up sooner, use a non-blocking `connect` with your own timer (see [Socket Programming, Section 4.3](/ref/socket-programming/#nonblocking)).
 
    $$
    1 + 2 + 4 + 8 + 16 + 32 + 64 = 127\ \text{s}
@@ -251,9 +258,11 @@ Flags [S], seq 1928374650, win 64240, options [mss 1460,sackOK,TS val 3011 ecr 0
 
 ### 2.1 FIN: It Only Means "I Am Done Sending" {#fin}
 
+**TCP carries two independent byte streams; on close the kernel sends the ACK on its own without waiting for the application, while the peer's own FIN waits for `close`, so closing usually takes 4 segments instead of 3.**
+
 1. **The two directions close separately**
    - **`close` sends the remaining data, then the FIN**: FIN means "my direction is finished". Once the peer's program has read the remaining data, its `read` returns 0 (EOF).
-   - **The other direction is still open**: the peer can keep sending until it also calls `close`. One FIN and one ACK per direction makes the four-way close.
+   - **The reverse direction stays open at the protocol level**: if the peer only half-closed with `shutdown(SHUT_WR)`, you can keep sending until you also call `close`; if the peer already called `close`, no program is left reading and any new data you send triggers an RST right away (Section 3.2). One FIN and one ACK per direction makes the four-way close.
 
 2. **The kernel sends the ACK and the program triggers the FIN, so they usually stay separate**
    - **The FIN waits for the program to call `close`**: that may take microseconds or minutes, and the kernel will not hold the ACK that long. In the handshake, the kernel decides both SYN and ACK, so they can share a segment.
@@ -303,10 +312,12 @@ Flags [S], seq 1928374650, win 64240, options [mss 1460,sackOK,TS val 3011 ecr 0
    ```
 
 2. **Meanwhile the peer sits in FIN_WAIT_2, waiting for your FIN**
-   - **If the peer used `close`, it waits only for a while**: no program will read that connection again, so the kernel frees it after `net.ipv4.tcp_fin_timeout` (60 s by default). Data you send after that gets an RST.
+   - **If the peer used `close`, it waits only for a while**: no program will read that connection again, so the kernel frees it after `net.ipv4.tcp_fin_timeout` (60 s by default). Any data you send, before or after that timeout, gets an RST.
    - **If the peer used `shutdown(SHUT_WR)`, it waits indefinitely**: its program still holds the fd and may read, so this timeout does not apply.
 
 ### 2.4 TIME_WAIT: the Side That Closes First Waits 60 s at the End {#time-wait}
+
+**TIME_WAIT is cleanup by the active closer: it lets the last ACK be resent if lost, and keeps delayed packets from the old connection out of a new one on the same 4-tuple.**
 
 1. **The wait cleans up after the closed connection**
    - **The last ACK may be lost**: the peer then resends its FIN, and only a side still in TIME_WAIT can answer with another ACK. If the state were gone, it could only reply with RST.
@@ -472,7 +483,8 @@ RST means "this connection does not exist or has failed; discard it now". Once t
 | The peer lost the connection without sending FIN (such as a power loss and reboot), and you still write | The peer's kernel, after your data arrives | The first write usually succeeds. After the RST arrives, the next read or write gets `ECONNRESET`; only writes after that get `EPIPE` and `SIGPIPE` |
 | `close` after setting `SO_LINGER {1, 0}` | Your kernel | The peer gets `ECONNRESET`; your side skips TIME_WAIT |
 
-1. **After the peer closes, reads and writes behave differently**
+1. **Why the first `write` after a peer close often succeeds and the second triggers `SIGPIPE`**
+   - **`write` returns once bytes enter the local send buffer**: the error is not known until the segment hits the closed peer and an RST returns; the **next** write then fails with `EPIPE` and raises `SIGPIPE` (which kills the process by default).
    - **Once the FIN has arrived, `read` returns 0**: on Linux a later RST does not change this, and the next write reports the error as `EPIPE`. Other systems may switch `read` to `ECONNRESET`, so portable code must handle both.
    - **Servers must not let `SIGPIPE` kill them**: call `signal(SIGPIPE, SIG_IGN)` at startup, or pass `MSG_NOSIGNAL` to every `send`, and you only get `EPIPE`.
 
