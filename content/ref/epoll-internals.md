@@ -36,7 +36,7 @@ for (;;) {
 
 1. **Four O(n) passes repeated on every single call**
    - **Copy the full list in**: Every `poll` call copies the entire n-element array from user space to the kernel.
-   - **Check every fd and attach wait entries**: The kernel loops over all n fds, calls each file's `poll` method, and attaches a wait-queue entry to every socket so any arrival can wake this thread.
+   - **Check every fd and attach wait entries**: The kernel loops over all n fds, calling each file's `poll` method and attaching wait entries while no ready fd has been found and sleeping may be needed (`timeout != 0`).
    - **Recheck, detach, and copy back**: On wakeup, the kernel scans all n entries again to detach every wait entry and copies results back to user space.
    - **User-space linear scan**: Application code still loops over all n entries to find which ones set `POLLIN`.
    - **Extra `select` limits**: `select` uses a bitmap, scans up to the highest fd number, and caps fds at `FD_SETSIZE = 1024` by default.
@@ -237,18 +237,18 @@ Red arrows show packet arrival: (1) softirq places data in the socket receive bu
 
 ```c
 struct eventpoll {                  // simplified kernel struct
-    struct mutex          mtx;      // protects RB-tree: process context, may sleep
+    struct mutex          mtx;      // serializes epoll_ctl, event delivery recheck, and teardown (may sleep)
     wait_queue_head_t     wq;       // threads sleeping in epoll_wait
     struct list_head      rdllist;  // ready list
-    rwlock_t              lock;     // protects rdllist: non-sleeping lock usable in softirq
+    rwlock_t              lock;     // guards rdllist: non-sleeping lock usable in softirq (rwlock_t in 5.1+, spinlock_t in some versions)
     struct rb_root_cached rbr;      // red-black tree of all watched fds
     struct epitem        *ovflist;  // staging list for arrivals while epoll_wait copies (3.2)
 };
 ```
 
-1. **Two locks match two execution contexts**
-   - **`mtx` (mutex) guards the red-black tree**: Only `epoll_ctl` touches the tree, always in normal process context where sleeping is allowed.
-   - **`lock` (spin-style rwlock) guards `rdllist`**: Socket callbacks run inside softirq context, which **must never sleep**. **Splitting the locks lets softirq callbacks enqueue ready items without waiting on `epoll_ctl`.**
+1. **Two locks separate process context from softirq callbacks**
+   - **`mtx` (mutex) serializes `epoll_ctl`, event delivery, and teardown**: Both `epoll_ctl` and `epoll_wait` (while rechecking items and copying events out) acquire `mtx` in process context, so those operations serialize against each other.
+   - **`lock` (non-sleeping lock) guards `rdllist`**: Socket callbacks run in softirq context, which **must never sleep** (Linux 5.1+ uses `rwlock_t`, while some newer 6.x trees moved back to `spinlock_t`). **Splitting the locks ensures softirq callbacks never wait on `mtx`.**
 2. **An epoll instance is itself a file**
    - **Nestable and self-cleaning**: It can be watched by another epoll instance and closed with `close()`, which tears down the tree and detaches every socket wait entry.
 
@@ -320,7 +320,7 @@ static int ep_poll_callback(wait_queue_entry_t *wait, unsigned mode, int sync, v
 
 1. **Constant-time O(1) arrival path**
    - **No tree lookup, no loops**: socket -> wait entry -> `epitem` -> `eventpoll` are all direct pointers, ending in one doubly-linked list append.
-   - **Runs on the NIC IRQ core**: Softirq, callback, and wakeup execute on the core handling the NIC interrupt; the awakened application thread may run on another core.
+   - **Typically runs on the NIC IRQ core**: Softirq, callback, and wakeup normally execute on the IRQ core (RPS or threaded NAPI can shift this work to another core), while the awakened application thread may run elsewhere.
 
 ### 3.2 `epoll_wait`: Drain Only the Ready List {#epoll-wait}
 
@@ -340,7 +340,7 @@ for (epi in txlist, up to maxevents) {
 merge ovflist back into rdllist;
 ```
 
-1. **Two subtle design details**
+1. **Three subtle design details**
    - **Splicing avoids holding the list lock while copying to user space**: User-space copies can page-fault and stall; moving `rdllist` to `txlist` frees the lock so softirq callbacks can keep appending to `ovflist` concurrently.
    - **Rechecking `poll` prevents stale wakeups**: Time passes between callback and wakeup; if another thread already read the socket, the stale item is skipped.
    - **Work scales purely with ready count k**: Whether the tree holds 100 or 100,000 connections, `epoll_wait` only touches the k ready items.
@@ -420,7 +420,7 @@ void drain(int fd) {                         // fd must be O_NONBLOCK for ET
 1. **Practical trade-offs**
    - **ET requires non-blocking fds and draining until `EAGAIN`**: Leaving bytes unread stalls that connection until new traffic arrives (deadlocking request/reply peers); a blocking fd would sleep forever on the final `recv`.
    - **LT is safer to write but can spin on unread data**: Unread bytes are reported again on the next call, but an fd you temporarily do not want to read (or a forgotten `EPOLLOUT`) fires on every loop.
-   - **ET cuts redundant notifications at the cost of one extra `EAGAIN` `recv` per ready fd**.
+   - **ET cuts redundant notifications, usually at the cost of one extra `EAGAIN` `recv` per ready fd** (for stream sockets, a short read smaller than the buffer size can also signal drained per `epoll(7)`).
 
 ## 4. Cost Breakdown: Syscalls, Wakeups, and Sync vs. Async {#cost}
 
@@ -429,8 +429,8 @@ void drain(int fd) {                         // fd must be O_NONBLOCK for ET
 Calling `epoll_wait` or `recv` is often confused with a thread context switch, yet their costs differ by an order of magnitude:
 
 1. **A syscall itself is cheap (~100–300 ns) and does not switch threads or processes**
-   - **Same thread switches privilege rings in place**: Calling `epoll_ctl`, `epoll_wait`, or `recv` traps the current thread into kernel mode, executes kernel code, and returns. Because the kernel is already mapped into the upper half of every process address space ([Process Map](/zh/ref/cpp-linux/#segments), Chinese), the red-black tree and ready list live in the active page tables—**no process switch and no thread switch**.
-   - **Mitigations affect the exact cost**: On older Meltdown-affected Intel CPUs with KPTI enabled, every kernel entry/exit switches the page-table base (`CR3`); PCID avoids a full TLB flush, but KPTI still adds overhead compared with AMD or hardware-mitigated CPUs.
+   - **Same thread switches privilege rings in place**: Calling `epoll_ctl`, `epoll_wait`, or `recv` traps the current thread into kernel mode, executes kernel code, and returns. Once in kernel mode, the kernel mapping sits in the upper half of every process address space ([Process Map](/zh/ref/cpp-linux/#segments), Chinese), so the red-black tree and ready list are directly accessible—**no process switch and no thread switch**.
+   - **Mitigations affect the exact cost**: On older Meltdown-affected Intel CPUs with KPTI enabled, user-mode page tables keep only a minimal trampoline, so every entry/exit switches the page-table base (`CR3`); PCID avoids a full TLB flush, but KPTI still adds overhead compared with AMD or hardware-mitigated CPUs.
 
 2. **What is truly expensive is sleeping in `epoll_wait` and waking back up (microseconds + cold cache)**
    - **Real scheduler context switch**: When `rdllist` is empty, `epoll_wait` puts the thread to sleep and the scheduler runs something else. Later, a softirq callback wakes the thread and reschedules it onto a core, costing several microseconds.
@@ -443,24 +443,31 @@ Calling `epoll_wait` or `recv` is often confused with a thread context switch, y
 |---|---|---|
 | `epoll_wait` | 1 per turn | Drain `rdllist`; sleep if empty |
 | `recv` per ready fd | >= 1 per ready fd | Copy bytes from socket rx buffer into user `buf` |
-| ET drain-to-empty check | +1 per ready fd | Confirm buffer is empty and return `EAGAIN` |
+| ET drain-to-empty check | usually +1 per ready fd | Confirm buffer is empty and return `EAGAIN` (skippable on short stream reads) |
 | `epoll_ctl` | 1 on connect, 1 on close | Mutate RB-tree and wait entries (off the hot loop) |
 
 1. **The bottleneck is usually the per-fd `recv` calls, not `epoll_wait`**
    - **`epoll_wait` amortizes across a batch**: One call returns k ready fds, making its per-connection cost tiny.
-   - **Data copying still crosses the kernel per fd**: Every ready connection needs at least one `recv` (plus one extra `EAGAIN` probe under ET). With many connections sending small, frequent messages, most syscall time goes to `recv`, not `epoll_wait`.
+   - **Data copying still crosses the kernel per fd**: Every ready connection needs at least one `recv` (usually plus one `EAGAIN` probe under ET). With many connections sending small, frequent messages, most syscall time goes to `recv`, not `epoll_wait`.
 
 ### 4.3 Synchronous or Asynchronous: Separate the Two Axes {#sync-vs-async}
 
 "Blocking vs. non-blocking" and "synchronous vs. asynchronous" answer **two different questions**:
 
 1. **Axis 1 — Blocking vs. non-blocking: does the call wait when nothing is ready?**
-   - **`epoll_wait` supports both**: `timeout = -1` blocks until an event arrives; `timeout = 0` returns immediately (non-blocking); a positive value bounds the wait.
+   - **For the I/O call itself (e.g. `recv`)**: Blocking `recv` sleeps when the buffer is empty; non-blocking `recv` (`O_NONBLOCK`) returns `EAGAIN` immediately.
+   - **For `epoll_wait` itself**: `timeout = -1` blocks until an event arrives; `timeout = 0` returns immediately (non-blocking); a positive value bounds the wait.
 
 2. **Axis 2 — Synchronous vs. asynchronous: who copies bytes from the kernel into your `buf`?**
    - **Every network read has two phases**: Phase A waits for bytes to reach the kernel receive buffer; Phase B copies them into your user-space `buf`.
    - **`epoll` is synchronous (Reactor — readiness notification)**: `epoll_wait` handles only Phase A and tells you which fds will not block; **your thread still calls `recv` synchronously and waits for Phase B to finish**.
    - **`io_uring` / IOCP is asynchronous (Proactor — completion notification)**: You hand `buf` to the kernel up front; the kernel performs **both Phase A and Phase B** and notifies you once the data is already sitting in `buf`:
+
+| Model | Does `recv`/submit block when empty? | Who copies bytes into `buf`? | Category |
+|---|---|---|---|
+| Blocking `recv` | Yes (thread sleeps) | App thread synchronously in `recv` | Synchronous blocking I/O |
+| Non-blocking `recv` + `epoll` | `recv` does not; waiting sits in `epoll_wait` | App thread synchronously in `recv` | **Synchronous I/O multiplexing (Reactor)** |
+| `io_uring` / IOCP | Submission returns immediately | Kernel copies in background, then notifies | **Asynchronous I/O (Proactor)** |
 
 ```cpp
 // io_uring: submit the whole read and receive a completion notice
@@ -475,13 +482,13 @@ io_uring_wait_cqe(&ring, &cqe);    // data is already copied into buf (cqe->res 
 
 ### 5.1 Multiple Threads Waiting Together: Two Pitfalls {#multithread}
 
-1. **Multiple threads sharing one `epoll` instance: use `EPOLLONESHOT`**
-   - **How two threads end up reading one socket concurrently**: Waiting on `ep->wq` uses exclusive wakeups, so one event wakes one thread. Under level-triggered (LT) mode, however, `epoll_wait` puts the item back on `rdllist`, allowing a second thread to wake up and call `recv` on the same TCP stream concurrently—corrupting byte order.
-   - **Fix**: Register with `EPOLLONESHOT` so the kernel disables the fd after reporting it once; the worker re-arms it with `epoll_ctl(MOD)` only after finishing.
+1. **Multiple threads sharing one `epoll` instance: use `EPOLLONESHOT` or per-fd ownership**
+   - **How two threads end up reading one socket concurrently**: Waiting on `ep->wq` uses exclusive wakeups, so one event wakes one thread. However, both under LT (item re-inserted on `rdllist`) and under ET (new data arriving while the first thread is still handling the fd), a second thread can wake up and call `recv` on the same TCP stream concurrently—corrupting byte order.
+   - **Fix**: Register with `EPOLLONESHOT` so the kernel disables the fd after reporting it once; the worker re-arms it with `epoll_ctl(MOD)` only after finishing (or assign each fd permanently to one I/O thread).
 
 2. **Multiple `epoll` instances watching one listening socket: thundering herd**
    - **Symptom**: Every thread wakes on a single incoming connection, only one `accept` succeeds, and the rest waste CPU.
-   - **Two standard fixes**: Add `EPOLLEXCLUSIVE` when registering the listener (Linux 4.5+, wakes one waiter), or use `SO_REUSEPORT` so each thread binds its own listening socket and the kernel hashes incoming connections across them (see also the main/sub-Reactor split in [Socket Programming, section 4.4](/ref/socket-programming/#reactor)).
+   - **Two standard fixes**: Add `EPOLLEXCLUSIVE` when registering the listener (Linux 4.5+, guarantees waking at least one waiter rather than all of them), or use `SO_REUSEPORT` so each thread binds its own listening socket and the kernel hashes incoming connections across them (see also the main/sub-Reactor split in [Socket Programming, section 4.4](/ref/socket-programming/#reactor)).
 
 ### 5.2 Going Even Lower: Busy Poll, `io_uring`, and Kernel Bypass {#kernel-bypass}
 

@@ -101,7 +101,7 @@ socket 不是某一种具体协议，而是**内核里一块“带收发缓冲�
   <text class="s0ink" x="34" y="236" font-weight="700">1. 底层引擎（怎么传）</text>
   <text class="s0mut" x="34" y="262">· TCP：建连、重传、字节流</text>
   <text class="s0mut" x="34" y="286">· UDP：无连接、数据报（含组播）</text>
-  <text class="s0mut" x="34" y="310">· Unix 域：本机内存直拷</text>
+  <text class="s0mut" x="34" y="310">· Unix 域：本机内核缓冲拷贝</text>
   <rect class="s0no" x="264" y="212" width="232" height="114" rx="8"/>
   <text class="s0ink" x="278" y="236" font-weight="700">2. 阻塞标志（空/满睡不睡）</text>
   <text class="s0mut" x="278" y="262">· 默认阻塞：无数据或满就休眠</text>
@@ -119,7 +119,7 @@ socket 不是某一种具体协议，而是**内核里一块“带收发缓冲�
    - **因为它是 `fd`，通用文件接口都能直接用**：`read`、`write`、`close`、`epoll` 都照常适用。
 
 2. **围绕同一个 socket 对象的三个正交维度**
-   1. **底层引擎（决定数据怎么传）**：由创建参数挑定——`AF_INET` + `SOCK_STREAM` 是 TCP（建连、重传、无边界字节流），`AF_INET` + `SOCK_DGRAM` 是 UDP（无连接、保留数据报边界，组播只是加了 `IP_ADD_MEMBERSHIP` 把组流量引流进同一块 rx buf），`AF_UNIX` 是本机内存直拷。
+   1. **底层引擎（决定数据怎么传）**：由创建参数挑定——`AF_INET` + `SOCK_STREAM` 是 TCP（建连、重传、无边界字节流），`AF_INET` + `SOCK_DGRAM` 是 UDP（无连接、保留数据报边界，组播只是加了 `IP_ADD_MEMBERSHIP` 把组流量引流进同一块 rx buf），`AF_UNIX` 省掉网络协议栈，经本机内核缓冲在进程间拷贝。
    2. **阻塞与非阻塞（决定缓冲区空或满时线程睡不睡）**：`O_NONBLOCK` 只是 `fd` 上的一个标志位，**与 TCP 或 UDP 完全无关**——默认阻塞模式在缓冲空/满时挂起线程，非阻塞模式则立刻返回 `EAGAIN`（4.3 节）。因此 TCP 和 UDP 都可以设成非阻塞。
    3. **等待驱动方式（决定怎么知道缓冲区有数据）**：单连接直接阻塞读；几千上万连接全设非阻塞交给 `epoll` 统一盯（4.4 节）；只有 1–2 个对延迟极敏感的 fd（如行情 A/B 组播）则设非阻塞绑核忙轮询。
 
@@ -799,7 +799,7 @@ DNS 查询、音视频、游戏、QUIC 都跑在 UDP 上，可靠性要么不需
 
 ### 5.2 UDP 组播与批量收包 {#udp-multicast}
 
-组播（multicast）在传输层依然是普通 UDP，差别只在 IP 层从“一对一”换成“一对多按需订阅”：发送方只向组地址（`224.0.0.0–239.255.255.255`）发一份，沿途交换机按 IGMP 订阅表在分叉处复制，只转给加入该组的机器（交易所行情多半这么发）。接收端本质上只解决三件事：**把流量引来并隔离、防止接收队列溢出、摊薄高速收包的系统调用开销**。
+组播（multicast）在传输层依然是普通 UDP，差别只在 IP 层从“一对一”换成“一对多按需订阅”：发送方只向组地址（`224.0.0.0–239.255.255.255`）发一份，开启 IGMP Snooping 的沿途交换机按订阅表在分叉处复制，只转给加入该组的机器（交易所行情多半这么发）。下面把“**组播订阅本身**”和“**高速 UDP 收包优化**”拆成两块讲，最后拼出完整代码骨架。
 
 <svg viewBox="0 0 760 356" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="UDP 组播收发流程：发送端只向组播地址发一份，接收端设置 SO_REUSEADDR、IP_MULTICAST_ALL=0、bind 并通过 IP_ADD_MEMBERSHIP 触发 IGMP 加组，交换机按 IGMP 表复制转发给所有已加组接收端" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
@@ -853,7 +853,7 @@ DNS 查询、音视频、游戏、QUIC 都跑在 UDP 上，可靠性要么不需
   <text class="s4mut" x="112" y="182" text-anchor="middle">只发 1 份到组播地址</text>
   <rect class="s4no" x="24" y="262" width="176" height="48" rx="6"/>
   <text class="s4sm" x="112" y="282" text-anchor="middle">未加组的主机</text>
-  <text class="s4mut" x="112" y="300" text-anchor="middle">交换机不转发，不耗 CPU</text>
+  <text class="s4mut" x="112" y="300" text-anchor="middle">IGMP 监听下不转发</text>
   <path class="s4net" d="M200,167 L241,167" marker-end="url(#s4r)"/>
   <text class="s4nt" x="221" y="159" text-anchor="middle">1 份</text>
   <rect class="s4cl" x="244" y="142" width="164" height="80" rx="8"/>
@@ -883,9 +883,7 @@ DNS 查询、音视频、游戏、QUIC 都跑在 UDP 上，可靠性要么不需
   <text class="s4nt" x="405" y="255" text-anchor="middle">复制转发（多份）</text>
 </svg>
 
-组播写法初看容易觉得反直觉，把“**组播订阅本身**”和“**高速 UDP 收包优化**”拆成两块看，立刻就清楚了。
-
-#### 5.2.1 组播订阅本身：记住两张画面就够了
+#### 5.2.1 组播订阅本身：记住两张画面就够了 {#mcast-subscribe}
 
 假设本机有管理口 `192.168.1.10`、行情口 `10.0.1.10`，要同时收 A 路 `239.1.1.1:20001` 和 B 路 `239.1.1.2:20001`（同端口、不同组播地址）。
 
@@ -895,7 +893,7 @@ DNS 查询、音视频、游戏、QUIC 都跑在 UDP 上，可靠性要么不需
    - 所以 **`bind` 只能填 `INADDR_ANY`（`0.0.0.0`，不限目的 IP）或直接填频道号 `239.1.1.1`**。
 
 2. **画面 2：一个组播包要过“机器外”和“机器内”两道门**
-   - **第一道门（交换机 → 本机内核）：这台机器要不要收这个频道？** 默认交换机不往你的网线发任何组播包；调 `IP_ADD_MEMBERSHIP`（填入组播地址 `239.1.1.1` + 行情网卡 `10.0.1.10`）后，内核才会从行情口发 **IGMP 加组报文**让交换机开始转发（不指定网卡而填 `0.0.0.0` 容易按默认路由从管理口发错）。这道门是**整台机器共享的**：A、B 两路订阅后，两路包都会一起流进本机内核。
+   - **第一道门（交换机 → 本机内核）：这台机器要不要收这个频道？** 开启 IGMP Snooping 的机房交换机默认不往未订阅端口转发组播包（未开启则会泛洪到所有端口）；调 `IP_ADD_MEMBERSHIP`（填入组播地址 `239.1.1.1` + 行情网卡 `10.0.1.10`）后，内核才会从行情口发 **IGMP 加组报文**让交换机开始转发（不指定网卡而填 `0.0.0.0` 容易按默认路由从管理口发错）。这道门是**整台机器共享的**：A、B 两路订阅后，两路包都会一起流进本机内核。
    - **第二道门（内核 → 具体的 socket）：进来的包塞给哪个 socket？** 很多上游行情源按端口分频道、按 IP 段分 A/B 路，于是 `socket_A` 和 `socket_B` 都绑了 `0.0.0.0:20001`。Linux 默认规则（`IP_MULTICAST_ALL = 1`）会把内核里所有 `20001` 端口的组播包**一锅端全塞给两个 socket**，造成串流；赶在 `bind` 前设 **`IP_MULTICAST_ALL = 0`**，内核才按“这个 socket 自己加过哪个组”精准隔离。
 
 3. **多进程共绑同端口与性能边界**
@@ -903,7 +901,7 @@ DNS 查询、音视频、游戏、QUIC 都跑在 UDP 上，可靠性要么不需
    - A、B 只有 2 个不同组的 socket 共用端口时，内核过滤多比一次地址开销可忽略；若几十个组共用同端口，直接 `bind(组播地址)` 比 `bind(0.0.0.0) + IP_MULTICAST_ALL = 0` 查表更快。
    - 若多进程同机共收**同一路**组播（如交易程序 + 录盘程序），内核需要克隆 `sk_buff` 并争抢 CPU 与缓存，实盘通常把录盘拆到交换机镜像口后的独立机器。
 
-#### 5.2.2 高速 UDP 收包优化与排查（与组播本身无关）
+#### 5.2.2 高速 UDP 收包优化与排查（与组播本身无关） {#mcast-tuning}
 
 下面三点对普通高速 UDP 同样适用，和上面的组播订阅相互独立：
 
@@ -916,10 +914,12 @@ DNS 查询、音视频、游戏、QUIC 都跑在 UDP 上，可靠性要么不需
    - **别用 `recvmmsg` 的 `timeout` 参数**：Linux 只在**每收到 1 个包之后**才检查超时——先到了 3 个包还没凑满一批、随后上游断流，就会永久卡死。正确用法是传 `MSG_DONTWAIT` 加 `timeout = nullptr`（有多少拿多少，没包立刻返 `EAGAIN`）。
    - 单线程收 A、B 两路不要轮流阻塞读（一路断流会把另一路堵死），改用 `poll` 或两路非阻塞轮询（4.3 节）；要彻底绕开内核协议栈见 [内核旁路与 DPDK](/zh/ref/kernel-bypass-dpdk/)。
 
-3. **加组成功却一包没收到，用 `tcpdump` 一刀切开**
-   - `tcpdump` 抓包点在内核路由过滤之前：**抓不到**说明包没到网卡，查网卡 IP 是否填错或交换机 IGMP 转发；**抓得到但程序收不到**说明被内核半路丢了，最常见是 `rp_filter`（反向路径过滤：给源 IP 回包的路由出口与收包网卡不一致时被内核静默丢弃，可用 `nstat -az TcpExtIPReversePathFilter` 核实）。
+3. **加组成功却一包没收到，用 `tcpdump -p` 一刀切开**
+   - `tcpdump` 抓包点在内核路由过滤之前（加 `-p` 关掉混杂模式，避免掩盖网卡 MAC 过滤问题）：**抓不到**说明包没到网卡，查网卡 IP 是否填错或交换机 IGMP 转发；**抓得到但程序收不到**说明被内核半路丢了，最常见是 `rp_filter`（反向路径过滤：给源 IP 回包的路由出口与收包网卡不一致时被内核静默丢弃，可用 `nstat -az TcpExtIPReversePathFilter` 核实）。
 
-下面把三步拼成最小可用骨架（与 [订单簿项目](/zh/projects/orderbook-structure/) 的 `udp_receiver.h` 思路一致；回调里须尽快消费或拷贝 `span`，下一轮会覆写缓冲区）：
+#### 5.2.3 完整代码骨架 {#mcast-skeleton}
+
+下面把上面的组播订阅与 `recvmmsg` 批收拼成最小可用骨架（与 [订单簿项目](/zh/projects/orderbook-structure/) `udp_receiver.h` 思路一致，但这里采用了更严谨的顺序：把 `IP_MULTICAST_ALL = 0` 提前到 `bind` 前，并显式标出了 `getsockopt` 核对上限与 `MSG_TRUNC` 丢弃；回调里须尽快消费或拷贝 `span`，下一轮会覆写缓冲区）：
 
 ```cpp
 // mcast_recv.cpp：加组 + 防串流 + 非阻塞 recvmmsg 批量收包（省略错误退出处理）

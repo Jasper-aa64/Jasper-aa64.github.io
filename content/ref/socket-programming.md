@@ -101,7 +101,7 @@ A socket is not a specific protocol; it is **a kernel communication object holdi
   <text class="s0ink" x="34" y="236" font-weight="700">1. Engine (how bytes move)</text>
   <text class="s0mut" x="34" y="262">· TCP: conn, retransmit, stream</text>
   <text class="s0mut" x="34" y="286">· UDP: datagrams (incl. mcast)</text>
-  <text class="s0mut" x="34" y="310">· Unix: local kernel-to-kernel</text>
+  <text class="s0mut" x="34" y="310">· Unix: local kernel buffer</text>
   <rect class="s0no" x="264" y="212" width="232" height="114" rx="8"/>
   <text class="s0ink" x="278" y="236" font-weight="700">2. Mode (sleep or EAGAIN)</text>
   <text class="s0mut" x="278" y="262">· Blocking: sleep when empty/full</text>
@@ -119,7 +119,7 @@ A socket is not a specific protocol; it is **a kernel communication object holdi
    - **Because it is an `fd`, generic file APIs work directly**: `read`, `write`, `close`, and `epoll` all apply.
 
 2. **Three orthogonal dimensions on the same socket**
-   1. **Transport engine (how bytes move)**: Chosen at creation—`AF_INET` + `SOCK_STREAM` is TCP (connections, retransmission, byte stream); `AF_INET` + `SOCK_DGRAM` is UDP (connectionless datagrams; multicast is the same UDP socket plus `IP_ADD_MEMBERSHIP` to route a group into `rx buf`); `AF_UNIX` copies directly between local processes.
+   1. **Transport engine (how bytes move)**: Chosen at creation—`AF_INET` + `SOCK_STREAM` is TCP (connections, retransmission, byte stream); `AF_INET` + `SOCK_DGRAM` is UDP (connectionless datagrams; multicast is the same UDP socket plus `IP_ADD_MEMBERSHIP` to route a group into `rx buf`); `AF_UNIX` skips the network stack and copies through local kernel buffers.
    2. **Blocking mode (whether empty/full sleeps)**: `O_NONBLOCK` is just a flag on the `fd`, **completely independent of TCP or UDP**—blocking sleeps when a buffer is empty or full, whereas non-blocking returns `EAGAIN` immediately (section 4.3). Both TCP and UDP can be non-blocking.
    3. **Wait strategy (how reads/writes are driven)**: One connection can block directly on `read`; thousands of connections use non-blocking fds with `epoll` (section 4.4); one or two latency-critical fds (such as A/B multicast market data) use pinned non-blocking busy-polling.
 
@@ -754,7 +754,7 @@ A UDP socket from `socket(AF_INET, SOCK_DGRAM, 0)` has no handshake, so there is
   <path class="s3net" d="M303,209 L457,209" marker-end="url(#s3r)"/>
   <text class="s3nt" x="380" y="191" text-anchor="middle">Independent datagrams</text>
   <text class="s3mut" x="380" y="227" text-anchor="middle">no ordering or retransmit</text>
-  <text class="s3mut" x="380" y="279" text-anchor="middle">No FIN handshake (local only)</text>
+  <text class="s3mut" x="380" y="279" text-anchor="middle">No FIN handshake</text>
 </svg>
 
 ```cpp
@@ -799,7 +799,7 @@ DNS queries, audio/video, games, and QUIC all run over UDP: they either do not n
 
 ### 5.2 UDP Multicast and Batch Receive {#udp-multicast}
 
-Multicast is still ordinary UDP at the transport layer; only the IP delivery changes from one-to-one to one-to-many subscription. The sender transmits one copy to a group address (`224.0.0.0–239.255.255.255`), and switches replicate it per IGMP membership only to hosts that joined (the standard way exchanges distribute market data). A receiver essentially solves three things: **subscribe and isolate the group, prevent receive-buffer drops, and amortize syscall cost**.
+Multicast is still ordinary UDP at the transport layer; only the IP delivery changes from one-to-one to one-to-many subscription. The sender transmits one copy to a group address (`224.0.0.0–239.255.255.255`), and switches with IGMP snooping replicate it only to hosts that joined (the standard way exchanges distribute market data). Split "subscribing to a group" from "high-rate UDP tuning" and the setup becomes straightforward, followed by a complete skeleton.
 
 <svg viewBox="0 0 760 356" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="UDP multicast flow: sender transmits one copy to a group address; receivers set SO_REUSEADDR, IP_MULTICAST_ALL=0, bind, and send an IGMP join via IP_ADD_MEMBERSHIP; switches replicate only to joined hosts" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
@@ -853,7 +853,7 @@ Multicast is still ordinary UDP at the transport layer; only the IP delivery cha
   <text class="s4mut" x="112" y="182" text-anchor="middle">1 copy to group addr</text>
   <rect class="s4no" x="24" y="262" width="176" height="48" rx="6"/>
   <text class="s4sm" x="112" y="282" text-anchor="middle">Unjoined hosts</text>
-  <text class="s4mut" x="112" y="300" text-anchor="middle">not forwarded, no CPU</text>
+  <text class="s4mut" x="112" y="300" text-anchor="middle">pruned via IGMP snooping</text>
   <path class="s4net" d="M200,167 L241,167" marker-end="url(#s4r)"/>
   <text class="s4nt" x="221" y="159" text-anchor="middle">1 copy</text>
   <rect class="s4cl" x="244" y="142" width="164" height="80" rx="8"/>
@@ -883,9 +883,7 @@ Multicast is still ordinary UDP at the transport layer; only the IP delivery cha
   <text class="s4nt" x="405" y="255" text-anchor="middle">replicated copies</text>
 </svg>
 
-Multicast setup looks counter-intuitive at first only when "subscribing to a group" and "tuning high-rate UDP receive" are mixed together. Split them in two and everything clicks.
-
-#### 5.2.1 Subscribing to Multicast: Two Mental Pictures
+#### 5.2.1 Subscribing to Multicast: Two Mental Pictures {#mcast-subscribe}
 
 Suppose a host has a management NIC (`192.168.1.10`) and a market-data NIC (`10.0.1.10`), and receives Feed A on `239.1.1.1:20001` and Feed B on `239.1.1.2:20001` (same port, different group addresses).
 
@@ -895,7 +893,7 @@ Suppose a host has a management NIC (`192.168.1.10`) and a market-data NIC (`10.
    - Therefore **`bind` must use `INADDR_ANY` (`0.0.0.0`, wildcard) or the group address `239.1.1.1` directly**.
 
 2. **Picture 2: A multicast packet passes two gates—outside the host and inside the kernel**
-   - **Gate 1 (Switch → Host kernel: should this machine receive the channel?)**: By default the switch forwards no multicast to your cable. Calling `IP_ADD_MEMBERSHIP` with group `239.1.1.1` and NIC `10.0.1.10` makes the kernel send an **IGMP join** out of the market-data NIC (passing `0.0.0.0` risks sending IGMP out the management NIC via the default route). This gate is **host-wide**: once both Feed A and Feed B are joined, both streams enter the kernel.
+   - **Gate 1 (Switch → Host kernel: should this machine receive the channel?)**: Switches with IGMP snooping enabled do not forward multicast to unjoined ports by default (without snooping, switches flood all ports). Calling `IP_ADD_MEMBERSHIP` with group `239.1.1.1` and NIC `10.0.1.10` makes the kernel send an **IGMP join** out of the market-data NIC (passing `0.0.0.0` risks sending IGMP out the management NIC via the default route). This gate is **host-wide**: once both Feed A and Feed B are joined, both streams enter the kernel.
    - **Gate 2 (Kernel → Specific socket: which socket gets which stream?)**: Exchanges often use one port per channel and distinguish A/B by group IP, so `socket_A` and `socket_B` both bind `0.0.0.0:20001`. Under Linux's default (`IP_MULTICAST_ALL = 1`), any `0.0.0.0:20001` socket receives **every** joined group on port `20001`, leaking Feed B into `socket_A`. Setting **`IP_MULTICAST_ALL = 0` before `bind`** limits each socket to the group it joined itself.
 
 3. **Sharing one port across sockets and performance limits**
@@ -903,7 +901,7 @@ Suppose a host has a management NIC (`192.168.1.10`) and a market-data NIC (`10.
    - With just two A/B sockets on one port, the extra address check in the kernel's UDP hash bucket is negligible. If dozens of groups share one port, binding each socket directly to its group address is faster than wildcard `0.0.0.0` + `IP_MULTICAST_ALL = 0`.
    - Having two local processes receive the **same** multicast group (e.g. trader + recorder) clones `sk_buff`s and contends for CPU and cache; low-latency setups put recording on a separate box behind a switch mirror/TAP.
 
-#### 5.2.2 High-Rate UDP Tuning and Debugging (Independent of Multicast)
+#### 5.2.2 High-Rate UDP Tuning and Debugging (Independent of Multicast) {#mcast-tuning}
 
 These three points apply to any high-rate UDP receiver, multicast or not:
 
@@ -916,10 +914,12 @@ These three points apply to any high-rate UDP receiver, multicast or not:
    - **Avoid `recvmmsg`'s `timeout`**: Linux checks it only **after each packet arrives**—if 3 packets arrive and traffic stops before the batch fills, it hangs forever. Pass `MSG_DONTWAIT` with `timeout = nullptr` to take whatever is ready and return `EAGAIN` immediately.
    - Never alternate blocking reads across Feed A and Feed B on one thread (a silent feed hangs the other); use `poll` or poll both non-blocking (section 4.3). To bypass the kernel stack completely, see [Kernel Bypass and DPDK](/ref/kernel-bypass-dpdk/).
 
-3. **Joined successfully but receiving nothing: bisect with `tcpdump`**
-   - `tcpdump` taps packets before kernel routing filters: **absent in `tcpdump`** means packets never hit the NIC (check NIC IP and switch IGMP); **present in `tcpdump` but missing in the app** usually means **`rp_filter`** dropped them because the reverse route for the source IP points to a different NIC (check `nstat -az TcpExtIPReversePathFilter`).
+3. **Joined successfully but receiving nothing: bisect with `tcpdump -p`**
+   - `tcpdump` taps packets before kernel routing filters (`-p` disables promiscuous mode so it does not mask NIC MAC-filter issues): **absent in `tcpdump`** means packets never hit the NIC (check NIC IP and switch IGMP); **present in `tcpdump` but missing in the app** usually means **`rp_filter`** dropped them because the reverse route for the source IP points to a different NIC (check `nstat -az TcpExtIPReversePathFilter`).
 
-Putting those three steps into a minimal skeleton (matching `udp_receiver.h` in the [order book project](/zh/projects/orderbook-structure/), Chinese; consume or copy each `span` before the next round overwrites the buffers):
+#### 5.2.3 Minimal Skeleton {#mcast-skeleton}
+
+Combining the multicast join with `recvmmsg` batch receive (same flow as `udp_receiver.h` in the [order book project](/zh/projects/orderbook-structure/), Chinese, except this skeleton applies the stricter order—setting `IP_MULTICAST_ALL = 0` before `bind`—and explicitly notes `getsockopt` cap verification and `MSG_TRUNC` filtering; consume or copy each `span` before the next round overwrites the buffers):
 
 ```cpp
 // mcast_recv.cpp: join + isolate + non-blocking recvmmsg batch receive (error exits omitted)

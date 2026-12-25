@@ -57,7 +57,7 @@ weight: 122
   </defs>
   <rect class="d1bg" x="0" y="0" width="760" height="284" rx="10"/>
   <rect class="d1no" x="16" y="16" width="728" height="106" rx="8"/>
-  <text class="d1ttl" x="30" y="39">普通内核 socket 路径（约 5–15 µs，有中断与调度尾抖动）</text>
+  <text class="d1ttl" x="30" y="39">普通内核 socket 路径（典型量级 ~5–15 µs，有中断与调度尾抖动）</text>
   <rect class="d1sv" x="28" y="54" width="122" height="52" rx="6"/>
   <text class="d1sm" x="89" y="75" text-anchor="middle">网卡 DMA</text>
   <text class="d1mut" x="89" y="94" text-anchor="middle">写入内核环</text>
@@ -78,7 +78,7 @@ weight: 122
   <path class="d1net" d="M442,80 L463,80" marker-end="url(#d1r)"/>
   <path class="d1net" d="M588,80 L609,80" marker-end="url(#d1r)"/>
   <rect class="d1no" x="16" y="136" width="728" height="106" rx="8"/>
-  <text class="d1ttl" x="30" y="159">DPDK 内核旁路路径（约 0.5–1.5 µs，零中断、零拷贝、独占 1 核）</text>
+  <text class="d1ttl" x="30" y="159">DPDK 内核旁路路径（典型量级 ~0.5–1.5 µs，零中断、零拷贝、独占 1 核）</text>
   <rect class="d1sv" x="28" y="174" width="140" height="52" rx="6"/>
   <text class="d1sm" x="98" y="195" text-anchor="middle">网卡 DMA</text>
   <text class="d1mut" x="98" y="214" text-anchor="middle">直写大页 mbuf 环</text>
@@ -133,7 +133,7 @@ DPDK（Data Plane Development Kit）不是一套协议栈，而是一套**把网
 
 **核心事实：DPDK 只管把 L2 原始以太网帧搬进用户态，不包含 IP、UDP 或 TCP 协议栈。** 网卡一旦绑定给 DPDK，内核里的 TCP 状态机、ARP 表和 IGMP 订阅全部消失——工程上按协议冷热拆成三件事处理：
 
-1. **热路径 UDP 行情：用户态自己剥三层定长头**
+1. **热路径 UDP 行情：用户态自己剥三层包头**
    - **UDP 无握手无状态，手拆极其便宜**：从 `mbuf` 首地址依次跳过 **14 B Ethernet II 头**（检查 `ether_type == 0x0800`）、**IPv4 头**（按 `version_ihl & 0x0F` 乘 4 算真实头长，不能写死 20 B；校验协议号为 `IPPROTO_UDP` 且目的 IP 匹配）和 **8 B UDP 头**（校验目的端口，用 `dgram_len - 8` 算出载荷长度并核对不超过帧长），剩下的连续字节直接交给业务解码器。
    - **组播接收与对齐细节**：网卡被 DPDK 接管后默认只收发往本机 MAC 的单播帧，收组播需调 `rte_eth_allmulticast_enable()`（或配组播 MAC 过滤）；读三层头字段用 `memcpy` 到栈结构体再读取，避开未对齐访问与严格别名 UB。
 
@@ -148,7 +148,7 @@ DPDK（Data Plane Development Kit）不是一套协议栈，而是一套**把网
 
 ## 4. 低延迟网络路线怎么选 {#route-comparison}
 
-把常见收包路线按“绕开内核的程度”从浅到深排成一张表：
+把常见收包路线按“绕开内核的程度”从浅到深排成一张表（延迟列为行业典型量级参考，非本项目物理网卡实测数据）：
 
 | 路线 | 省掉的环节 | 典型单向收包延迟 | 保留标准 TCP / socket | 代价与适用场景 |
 |---|---|---|---|---|
@@ -192,8 +192,12 @@ for (std::uint16_t i = 0; i < n; ++i) {
 ```
 
 1. **没有物理网卡也能离线验通整条 DPDK 链路**
-   - **虚拟 pcap PMD**：开发机或 WSL1 没有大页和绑定 `vfio-pci` 的网卡时，传 `--no-huge --no-pci --in-memory --vdev=net_pcap0,rx_pcap=<in.pcap>` 即可让 DPDK 从 `.pcap` 文件走完整的 EAL、mbuf 池、剥头、解码、冷路径重传与建簿对拍流程；切到生产物理机只需换成 `--pci <BDF> --hugepages`。
+   - **虚拟 pcap PMD**：开发机或 WSL1 没有大页和绑定 `vfio-pci` 的网卡时，用户只需执行 `dpdk_sub <ref_log> --pcap <in.pcap>`，`DpdkRecvBurst` 内部会自动拼装 `--no-huge --no-pci --in-memory --vdev=net_pcap0,rx_pcap=<in.pcap>` 传给 `rte_eal_init`，即可离线跑通完整的 EAL、mbuf 池、剥头、解码、冷路径重传与建簿对拍；切到物理网卡则传 `dpdk_sub <ref_log> --pci <BDF> --hugepages`。
 
 2. **冷热路径分工与两个真机部署坑**
-   - **冷路径 TCP 重传必须先于 `rte_eal_init` 启动并排除热核**：`rte_eal_init(--lcores=0)` 会把当前进程的 CPU 亲和掩码钉死在 0 号核；如果之后再创建冷路径 TCP 重传线程 `RetransmitWorker`，真机 Linux 下子线程会继承单核掩码，直接和 DPDK 热核挤在同一颗核上互抢 CPU。正确顺序是在 `dpdk_sub.cpp` 里**先创建冷线程并显式把核心 0 从其亲和掩码中剔除**，再初始化 `DpdkRecvBurst`。
-   - **实盘 `--pci` 不能用固定空轮询次数退出**：离线 `.pcap` 读到文件尾靠连续空轮询判定结束，但实盘遇到盘前静默或午休时 `rte_eth_rx_burst` 会长时间返回 0；必须用“距最近一次收到有效包的时间”做空闲超时，每来新包就重置计时器。
+   - **冷路径 TCP 重传必须先于 `rte_eal_init` 启动并排除热核**：`rte_eal_init(--lcores=0)` 会把**当前调用线程**的 CPU 亲和掩码钉死在 0 号核；如果之后再创建冷路径 TCP 重传线程 `RetransmitWorker`，真机 Linux 下新建子线程会继承调用线程的单核掩码，直接和 DPDK 热核挤在同一颗核上互抢 CPU。正确顺序是在 `dpdk_sub.cpp` 里**先创建冷线程并显式把核心 0 从其亲和掩码中剔除**，再初始化 `DpdkRecvBurst`。
+   - **实盘 `--pci` 不能用固定空轮询次数退出**：离线 `.pcap` 读到文件尾靠连续空轮询判定结束，但实盘遇到盘前静默会误触发退出。当前代码在收包时置位活跃标志，并在后续空轮询检查时顺延空闲截止时间；默认空闲超时为 20 s，若跨越无行情静默时段（如午休），需要上游持续发频道心跳或调大 `--timeout-sec`。
+
+3. **当前演示实现的已知边界（上实盘前需补齐）**
+   - **核心与 NUMA 配置**：当前 `dpdk_receiver.h` 硬编码 `--lcores=0`（生产机通常避开 0 号核而用专用隔离核），且 `rte_pktmbuf_pool_create` 传的是当前 lcore 的 `rte_socket_id()`，在多路 NUMA 机器上应改为绑定网卡所在的 `rte_eth_dev_socket_id(port_id_)`。
+   - **单路、无发包与未验校验和**：`dpdk_sub` 当前只收单路组播（不含 A/B 双路仲裁），配置了 0 个 TX 队列（因此不能主动发 IGMP 加组报文，依赖交换机静态转发），且 `parse_udp_payload` 未做 IPv4/UDP 校验和校验。

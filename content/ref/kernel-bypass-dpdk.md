@@ -57,7 +57,7 @@ Receiving a market-data packet over a standard [socket](/ref/socket-programming/
   </defs>
   <rect class="d1bg" x="0" y="0" width="760" height="284" rx="10"/>
   <rect class="d1no" x="16" y="16" width="728" height="106" rx="8"/>
-  <text class="d1ttl" x="30" y="39">Standard Kernel Socket Path (~5–15 µs, IRQ and scheduler tail jitter)</text>
+  <text class="d1ttl" x="30" y="39">Standard Kernel Socket Path (order-of-magnitude ~5–15 µs, tail jitter)</text>
   <rect class="d1sv" x="28" y="54" width="122" height="52" rx="6"/>
   <text class="d1sm" x="89" y="75" text-anchor="middle">NIC DMA</text>
   <text class="d1mut" x="89" y="94" text-anchor="middle">kernel RX ring</text>
@@ -78,7 +78,7 @@ Receiving a market-data packet over a standard [socket](/ref/socket-programming/
   <path class="d1net" d="M442,80 L463,80" marker-end="url(#d1r)"/>
   <path class="d1net" d="M588,80 L609,80" marker-end="url(#d1r)"/>
   <rect class="d1no" x="16" y="136" width="728" height="106" rx="8"/>
-  <text class="d1ttl" x="30" y="159">DPDK Kernel Bypass Path (~0.5–1.5 µs, zero IRQ, zero copy, 1 dedicated core)</text>
+  <text class="d1ttl" x="30" y="159">DPDK Kernel Bypass Path (order-of-magnitude ~0.5–1.5 µs, 1 dedicated core)</text>
   <rect class="d1sv" x="28" y="174" width="140" height="52" rx="6"/>
   <text class="d1sm" x="98" y="195" text-anchor="middle">NIC DMA</text>
   <text class="d1mut" x="98" y="214" text-anchor="middle">hugepage mbuf ring</text>
@@ -148,7 +148,7 @@ DPDK (Data Plane Development Kit) is not a TCP/IP stack; it is **a user-space dr
 
 ## 4. Choosing a Low-Latency Network Path {#route-comparison}
 
-Ordered from shallowest to deepest kernel bypass:
+Ordered from shallowest to deepest kernel bypass (latency numbers are typical order-of-magnitude references, not physical-NIC measurements from this project):
 
 | Approach | What it eliminates | Typical one-way RX latency | Keeps standard TCP / sockets | Trade-offs and best fit |
 |---|---|---|---|---|
@@ -192,8 +192,12 @@ for (std::uint16_t i = 0; i < n; ++i) {
 ```
 
 1. **Verifying the entire DPDK pipeline without a physical NIC**
-   - **Virtual pcap PMD**: On dev machines or WSL1 without hugepages or a `vfio-pci` NIC, passing `--no-huge --no-pci --in-memory --vdev=net_pcap0,rx_pcap=<in.pcap>` exercises the full EAL init, mbuf pool, header stripping, decoding, cold-path retransmission, and book verification pipeline against captured packets; moving to production hardware only switches to `--pci <BDF> --hugepages`.
+   - **Virtual pcap PMD**: On dev machines or WSL1 without hugepages or a `vfio-pci` NIC, run `dpdk_sub <ref_log> --pcap <in.pcap>`. `DpdkRecvBurst` internally builds the EAL flags `--no-huge --no-pci --in-memory --vdev=net_pcap0,rx_pcap=<in.pcap>`, exercising the full EAL init, mbuf pool, header stripping, decoding, cold-path retransmission, and book verification pipeline; on a real NIC, invoke `dpdk_sub <ref_log> --pci <BDF> --hugepages`.
 
 2. **Hot/cold split and two real-host deployment pitfalls**
-   - **Start the cold TCP retransmit thread before `rte_eal_init` and exclude the hot core**: `rte_eal_init(--lcores=0)` pins the process affinity mask to CPU 0. Any `std::thread` spawned afterward inherits that single-core mask on real Linux and contends directly with the spinning DPDK core. `dpdk_sub.cpp` creates `RetransmitWorker` first and explicitly removes core 0 from its affinity mask before constructing `DpdkRecvBurst`.
-   - **Never exit live `--pci` mode on a fixed empty-poll count**: Offline `.pcap` playback stops after consecutive empty bursts hit EOF, but a live feed can sit idle before market open or during lunch break. Idle exit in live mode must reset its deadline on every arriving packet.
+   - **Start the cold TCP retransmit thread before `rte_eal_init` and exclude the hot core**: `rte_eal_init(--lcores=0)` pins the **calling thread's** CPU affinity mask to CPU 0. Any `std::thread` spawned afterward inherits that single-core mask on real Linux and contends directly with the spinning DPDK core. `dpdk_sub.cpp` creates `RetransmitWorker` first and explicitly removes core 0 from its affinity mask before constructing `DpdkRecvBurst`.
+   - **Never exit live `--pci` mode on a fixed empty-poll count**: Offline `.pcap` playback stops after consecutive empty bursts hit EOF, which would prematurely exit a quiet live feed. The code records packet activity and extends the idle deadline on subsequent idle checks; the default idle timeout is 20 s, so silent stretches like lunch breaks require channel heartbeats or a larger `--timeout-sec`.
+
+3. **Current implementation limits to address before production**
+   - **Core and NUMA placement**: `dpdk_receiver.h` currently hard-codes `--lcores=0` (production hosts avoid housekeeping CPU 0 and pick an isolated core) and passes `rte_socket_id()` (the lcore's node) to `rte_pktmbuf_pool_create`; multi-socket hosts should place the pool on `rte_eth_dev_socket_id(port_id_)`.
+   - **Single feed, zero TX queues, and no checksum verification**: `dpdk_sub` currently consumes a single feed with no A/B arbitration, configures 0 TX queues (so it cannot emit IGMP joins and relies on static switch forwarding), and skips IPv4/UDP checksum verification in `parse_udp_payload`.
