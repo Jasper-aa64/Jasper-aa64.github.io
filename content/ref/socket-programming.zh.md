@@ -583,47 +583,7 @@ int main() {
 
 ### 5.1 UDP：没有连接，一次 recvfrom 一个报文 {#udp}
 
-`socket(AF_INET, SOCK_DGRAM, 0)` 得到的 UDP socket 没有握手，也就没有 `listen` 和 `accept`。服务端 `bind` 一个端口，然后用 `recvfrom` 收：它除了数据，还把发送方的地址填进传出参数，回信时把这个地址交给 `sendto`。客户端可以不 `bind`，第一次 `sendto` 时内核替它挑一个临时端口：
-
-```cpp
-int main() {                                  // UDP 回显：没有 listen，没有 accept
-    int fd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (fd < 0) { std::perror("socket"); return 1; }
-    sockaddr_in addr{};
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(9001);
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
-    if (bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) < 0) { std::perror("bind"); return 1; }
-    static char buf[65536];                   // IPv4 上 UDP 载荷最大 65507 字节，不会被截断
-    for (;;) {
-        sockaddr_in peer{};
-        socklen_t len = sizeof peer;
-        ssize_t n = recvfrom(fd, buf, sizeof buf, 0, reinterpret_cast<sockaddr*>(&peer), &len);  // 一次正好一个报文
-        if (n < 0) continue;                  // n == 0 是合法的空报文，不是对方关了
-        sendto(fd, buf, static_cast<size_t>(n), 0, reinterpret_cast<sockaddr*>(&peer), len);       // 发回给来的那个地址
-    }
-}
-```
-
-1. **和 TCP 在接口上的三个核心差别**
-   - **一个 socket 就能服务所有客户端**：因为不建连接，每个到达的数据报都自带发送方地址，服务端无需 `fork` 或开线程池就能同时处理成千上万个客户端。
-   - **天然保留消息边界**：对方 `sendto` 一次，你 `recvfrom` 一次正好拿到那一整个报文，既不会被拆开，也不会和下一条粘在一起。
-   - **接收缓冲不够大时会静默截断**：超出的尾部字节直接丢弃，`recvfrom` 默认不会报错；如果改用 `recvmsg`，可以通过检查 `msg_flags` 里的 `MSG_TRUNC` 标志发现截断。
-
-2. **不可靠，发送方必须自己控制单包大小**
-   - **没有重传也没有控速**：UDP 可能丢包、重复、乱序，也没有流量控制和拥塞控制。`sendto` 返回成功只代表报文交给了本机协议栈；一旦发得比对方消费快，对端接收缓冲区满就会直接静默丢包。
-   - **单包载荷别超 1472 B**：标准以太网（MTU 1500 B）上，扣除无选项 IPv4 首部 20 B 和 UDP 首部 8 B，不分片载荷上限是 1472 B；超限会被 IP 分片，丢一片则整包作废。实盘低延迟 UDP 协议通常把单包压在 1200–1400 B 以内。
-   - MTU 分片、DF 标志和接收缓冲溢出的详细排查见 [TCP 与 UDP 1.2 节](/zh/ref/tcp-reliability/#udp)。
-
-3. **UDP 调用 `connect` 干了什么**
-   - **不会发任何握手报文**：只是在内核里给这个 socket 记下一个默认对端地址；之后就可以直接用 `send` / `recv`（不用每次传地址），内核也会自动过滤掉其他来源发来的报文。
-   - **能把异步 ICMP 错误报给程序**：对端端口没人监听时回来的 ICMP 不可达报文，只有在 `connect` 过的 UDP socket 上才会映射成后续收发的 `ECONNREFUSED` 错误；未 `connect` 的 socket 默认收不到这类错误。
-
-4. **多网卡机器上的回信源 IP 陷阱**
-   - **为什么回信会被对端丢掉**：服务端绑 `INADDR_ANY` 时，`sendto` 回包的源 IP 由本机路由表自动选，未必等于客户端当初发往的那个目标 IP；如果客户端调过 `connect`，发现回包源 IP 对不上就会直接丢弃。
-   - **工程解法**：要么为每块网卡的 IP 各绑一个 socket，要么开启 `IP_PKTINFO` 拿到收包时的目的地址，回信时原样指定它作为源地址。
-
-DNS 查询、音视频、游戏、QUIC 都跑在 UDP 上，可靠性要么不需要，要么由应用自己按需要做。
+`socket(AF_INET, SOCK_DGRAM, 0)` 得到的 UDP socket 没有握手，也就没有 `listen` 和 `accept`。服务端 `bind` 一个端口，然后用 `recvfrom` 收：它除了数据，还把发送方的地址填进传出参数，回信时把这个地址交给 `sendto`。客户端可以不 `bind`，第一次 `sendto` 时内核替它挑一个临时端口。
 
 <svg viewBox="0 0 760 314" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="UDP 服务端和客户端调用流程：省去 listen、accept、connect 与三次握手，直接通过 recvfrom 和 sendto 收发独立数据报，最后各自 close 释放本机 fd" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
@@ -697,6 +657,46 @@ DNS 查询、音视频、游戏、QUIC 都跑在 UDP 上，可靠性要么不需
   <text class="s3mut" x="380" y="227" text-anchor="middle">不保序、不重传</text>
   <text class="s3mut" x="380" y="279" text-anchor="middle">无四次挥手（各自关闭）</text>
 </svg>
+
+```cpp
+int main() {                                  // UDP 回显：没有 listen，没有 accept
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) { std::perror("socket"); return 1; }
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(9001);
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    if (bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) < 0) { std::perror("bind"); return 1; }
+    static char buf[65536];                   // IPv4 上 UDP 载荷最大 65507 字节，不会被截断
+    for (;;) {
+        sockaddr_in peer{};
+        socklen_t len = sizeof peer;
+        ssize_t n = recvfrom(fd, buf, sizeof buf, 0, reinterpret_cast<sockaddr*>(&peer), &len);  // 一次正好一个报文
+        if (n < 0) continue;                  // n == 0 是合法的空报文，不是对方关了
+        sendto(fd, buf, static_cast<size_t>(n), 0, reinterpret_cast<sockaddr*>(&peer), len);       // 发回给来的那个地址
+    }
+}
+```
+
+1. **和 TCP 在接口上的三个核心差别**
+   - **一个 socket 就能服务所有客户端**：因为不建连接，每个到达的数据报都自带发送方地址，服务端无需 `fork` 或开线程池就能同时处理成千上万个客户端。
+   - **天然保留消息边界**：对方 `sendto` 一次，你 `recvfrom` 一次正好拿到那一整个报文，既不会被拆开，也不会和下一条粘在一起。
+   - **接收缓冲不够大时会静默截断**：超出的尾部字节直接丢弃，`recvfrom` 默认不会报错；如果改用 `recvmsg`，可以通过检查 `msg_flags` 里的 `MSG_TRUNC` 标志发现截断。
+
+2. **不可靠，发送方必须自己控制单包大小**
+   - **没有重传也没有控速**：UDP 可能丢包、重复、乱序，也没有流量控制和拥塞控制。`sendto` 返回成功只代表报文交给了本机协议栈；一旦发得比对方消费快，对端接收缓冲区满就会直接静默丢包。
+   - **单包载荷别超 1472 B**：标准以太网（MTU 1500 B）上，扣除无选项 IPv4 首部 20 B 和 UDP 首部 8 B，不分片载荷上限是 1472 B；超限会被 IP 分片，丢一片则整包作废。实盘低延迟 UDP 协议通常把单包压在 1200–1400 B 以内。
+   - MTU 分片、DF 标志和接收缓冲溢出的详细排查见 [TCP 与 UDP 1.2 节](/zh/ref/tcp-reliability/#udp)。
+
+3. **UDP 调用 `connect` 干了什么**
+   - **不会发任何握手报文**：只是在内核里给这个 socket 记下一个默认对端地址；之后就可以直接用 `send` / `recv`（不用每次传地址），内核也会自动过滤掉其他来源发来的报文。
+   - **能把异步 ICMP 错误报给程序**：对端端口没人监听时回来的 ICMP 不可达报文，只有在 `connect` 过的 UDP socket 上才会映射成后续收发的 `ECONNREFUSED` 错误；未 `connect` 的 socket 默认收不到这类错误。
+
+4. **多网卡机器上的回信源 IP 陷阱**
+   - **为什么回信会被对端丢掉**：服务端绑 `INADDR_ANY` 时，`sendto` 回包的源 IP 由本机路由表自动选，未必等于客户端当初发往的那个目标 IP；如果客户端调过 `connect`，发现回包源 IP 对不上就会直接丢弃。
+   - **工程解法**：要么为每块网卡的 IP 各绑一个 socket，要么开启 `IP_PKTINFO` 拿到收包时的目的地址，回信时原样指定它作为源地址。
+
+DNS 查询、音视频、游戏、QUIC 都跑在 UDP 上，可靠性要么不需要，要么由应用自己按需要做。
 
 ### 5.2 UDP 组播与批量收包 {#udp-multicast}
 

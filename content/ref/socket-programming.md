@@ -584,47 +584,7 @@ int main() {
 
 ### 5.1 UDP: No Connection, One Datagram per recvfrom {#udp}
 
-A UDP socket from `socket(AF_INET, SOCK_DGRAM, 0)` has no handshake, so there is no `listen` or `accept`. The server binds a port and calls `recvfrom`, which returns the data and fills in the sender's address; passing that address to `sendto` sends the reply. A client can skip `bind`, and the kernel picks an ephemeral port on its first `sendto`:
-
-```cpp
-int main() {                                  // UDP echo: no listen, no accept
-    int fd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (fd < 0) { std::perror("socket"); return 1; }
-    sockaddr_in addr{};
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(9001);
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
-    if (bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) < 0) { std::perror("bind"); return 1; }
-    static char buf[65536];                   // max IPv4 UDP payload is 65507 bytes, so nothing is truncated
-    for (;;) {
-        sockaddr_in peer{};
-        socklen_t len = sizeof peer;
-        ssize_t n = recvfrom(fd, buf, sizeof buf, 0, reinterpret_cast<sockaddr*>(&peer), &len);  // exactly one datagram
-        if (n < 0) continue;                  // n == 0 is a valid empty datagram, not a close
-        sendto(fd, buf, static_cast<size_t>(n), 0, reinterpret_cast<sockaddr*>(&peer), len);       // reply to the sender
-    }
-}
-```
-
-1. **How the interface differs from TCP**
-   - **One socket, many clients**: Each datagram identifies its sender, so the server handles many clients without `fork` or threads.
-   - **UDP preserves message boundaries: one `sendto` is one `recvfrom`**, never split and never merged with the next.
-   - **A small buffer truncates**: The excess is discarded, and `recvfrom` reports no error by default. With `recvmsg`, check for `MSG_TRUNC` in `msg_flags`.
-
-2. **It is unreliable, so keep datagrams small**
-   - **Loss, duplication, and reordering are all possible**, and there is no flow or congestion control. A successful `sendto` only means the local stack took the datagram; if you send faster than the peer reads, its receive buffer fills and the rest is dropped.
-   - **Keep the payload within 1472 B**: That is the most an option-free IPv4 datagram can carry unfragmented over standard Ethernet (1500 B MTU). Anything larger is fragmented at the IP layer, and losing one fragment loses the whole datagram. Low-latency UDP protocols typically cap each datagram at 1200–1400 B.
-   - See [TCP and UDP, section 1.2](/ref/tcp-reliability/#udp) for MTU fragmentation, DF, and receive-buffer overflow.
-
-3. **UDP sockets can `connect` too**
-   - **Nothing is sent**: The kernel just records a default peer. You can then use `send` and `recv`, and datagrams from other addresses are filtered out.
-   - **Errors become visible**: If nothing listens on the peer's port, the returning ICMP error surfaces as `ECONNREFUSED` on a later send or receive. An unconnected socket does not see it by default.
-
-4. **Replies from a multi-homed host may carry the wrong source address**
-   - **Cause**: With `INADDR_ANY`, the routing table picks the source IP for `sendto`, which may not be the address the client sent to. A client that called `connect` drops such a reply.
-   - **Fix**: Bind one socket per local address, or use `IP_PKTINFO` to read each datagram's destination address and set it as the source of the reply.
-
-DNS queries, audio/video, games, and QUIC all run over UDP: they either do not need reliability or implement what they need in the application.
+A UDP socket from `socket(AF_INET, SOCK_DGRAM, 0)` has no handshake, so there is no `listen` or `accept`. The server binds a port and calls `recvfrom`, which returns the data and fills in the sender's address; passing that address to `sendto` sends the reply. A client can skip `bind`, and the kernel picks an ephemeral port on its first `sendto`.
 
 <svg viewBox="0 0 760 314" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="UDP server and client call sequence: no listen, accept, connect, or handshake; exchange independent datagrams directly via recvfrom and sendto, then close locally" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
@@ -698,6 +658,46 @@ DNS queries, audio/video, games, and QUIC all run over UDP: they either do not n
   <text class="s3mut" x="380" y="227" text-anchor="middle">no ordering or retransmit</text>
   <text class="s3mut" x="380" y="279" text-anchor="middle">No FIN handshake (local only)</text>
 </svg>
+
+```cpp
+int main() {                                  // UDP echo: no listen, no accept
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) { std::perror("socket"); return 1; }
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(9001);
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    if (bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) < 0) { std::perror("bind"); return 1; }
+    static char buf[65536];                   // max IPv4 UDP payload is 65507 bytes, so nothing is truncated
+    for (;;) {
+        sockaddr_in peer{};
+        socklen_t len = sizeof peer;
+        ssize_t n = recvfrom(fd, buf, sizeof buf, 0, reinterpret_cast<sockaddr*>(&peer), &len);  // exactly one datagram
+        if (n < 0) continue;                  // n == 0 is a valid empty datagram, not a close
+        sendto(fd, buf, static_cast<size_t>(n), 0, reinterpret_cast<sockaddr*>(&peer), len);       // reply to the sender
+    }
+}
+```
+
+1. **How the interface differs from TCP**
+   - **One socket, many clients**: Each datagram identifies its sender, so the server handles many clients without `fork` or threads.
+   - **UDP preserves message boundaries: one `sendto` is one `recvfrom`**, never split and never merged with the next.
+   - **A small buffer truncates**: The excess is discarded, and `recvfrom` reports no error by default. With `recvmsg`, check for `MSG_TRUNC` in `msg_flags`.
+
+2. **It is unreliable, so keep datagrams small**
+   - **Loss, duplication, and reordering are all possible**, and there is no flow or congestion control. A successful `sendto` only means the local stack took the datagram; if you send faster than the peer reads, its receive buffer fills and the rest is dropped.
+   - **Keep the payload within 1472 B**: That is the most an option-free IPv4 datagram can carry unfragmented over standard Ethernet (1500 B MTU). Anything larger is fragmented at the IP layer, and losing one fragment loses the whole datagram. Low-latency UDP protocols typically cap each datagram at 1200–1400 B.
+   - See [TCP and UDP, section 1.2](/ref/tcp-reliability/#udp) for MTU fragmentation, DF, and receive-buffer overflow.
+
+3. **UDP sockets can `connect` too**
+   - **Nothing is sent**: The kernel just records a default peer. You can then use `send` and `recv`, and datagrams from other addresses are filtered out.
+   - **Errors become visible**: If nothing listens on the peer's port, the returning ICMP error surfaces as `ECONNREFUSED` on a later send or receive. An unconnected socket does not see it by default.
+
+4. **Replies from a multi-homed host may carry the wrong source address**
+   - **Cause**: With `INADDR_ANY`, the routing table picks the source IP for `sendto`, which may not be the address the client sent to. A client that called `connect` drops such a reply.
+   - **Fix**: Bind one socket per local address, or use `IP_PKTINFO` to read each datagram's destination address and set it as the source of the reply.
+
+DNS queries, audio/video, games, and QUIC all run over UDP: they either do not need reliability or implement what they need in the application.
 
 ### 5.2 UDP Multicast and Batch Receive {#udp-multicast}
 
