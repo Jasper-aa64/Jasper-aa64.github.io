@@ -7,7 +7,7 @@ weight: 6
 toc: true
 ---
 
-This page describes the architecture and workflow of the performance optimization skill, as of commit `4e8b969` of the public repository [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill). The research overview, the decision-rule script and the frozen experiment data are in [promotion-gate-audit](https://github.com/Jasper-aa64/promotion-gate-audit). For the statistical model behind the verdict rule, its error sources and the next experiments, see the companion page, [Promotion Gate: Statistical Modeling & Research Design](/projects/promotion-gate-modeling/).
+This page describes the architecture and workflow of the performance optimization skill, as of commit `e4d041a` of the public repository [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill). The research overview, the decision-rule script and the frozen experiment data are in [promotion-gate-audit](https://github.com/Jasper-aa64/promotion-gate-audit). For the statistical model behind the verdict rule, its error sources and the next experiments, see the companion page, [Promotion Gate: Statistical Modeling & Research Design](/projects/promotion-gate-modeling/).
 
 ## 1. Problem and Design Boundary
 
@@ -302,10 +302,11 @@ An optimization line moves through five stages and returns to stage 2 after each
    - **Pinned versions**: it names the commit of the skill and of the blog that holds the cards. Both are read from frozen exports, so editing either repository does not change the rules of a running line.
    - **Overriding defaults**: each difference from the default stop rules is named before the first candidate. Anything not named stays at the default.
 
-3. **State lives on disk**
-   - **`ledger.md`**: rewritten after every step, with the landed chain, the two floors of each version, the budget spent, the state of each direction and the next step.
-   - **`candidates.tsv`**: one appended row per candidate, including rejected and unconfirmed ones.
-   - **Resuming**: read the ledger, then the contract, and check the code against the last landed hash. Incomplete runs are invalid and are rerun, never filled in.
+3. **State, session rotation and a unified runner (vnext)**
+   - **`state.json` and `ledger.jsonl`**: the runner writes a `<2 KB` `state.json` (base SHA, candidate ID, stage, verdicts and log paths) and appends to `ledger.jsonl` (queried with a 10-line cap). Human-readable `ledger.md` and `candidates.tsv` are rendered at checkpoints, avoiding repeated full-file reads. Reference helper: `scripts/line_state.py`.
+   - **One fresh session per candidate**: keep the default auto-compact window (e.g., 300k) as a backstop and rotate to a fresh session at candidate boundaries so typical candidates finish with zero compactions; if compaction still fires, a `SessionStart` (`compact`) hook injects `state.json`.
+   - **Single-entry runner and output caps**: wrap build, unit tests, replay, sanitizers, mutants, screen and confirm behind one entry point plus an audited `exec --reason` escape hatch, returning `PASS`, `FAIL` or `INFRA` (infrastructure failures never count as rejects or mutant kills). Cap PASS at 300 chars (1 line), FAIL at 3k chars (first error + log path), and ad-hoc commands at 6k chars; exclude `/runs/` via `.git/info/exclude`.
+   - **Gate timing and bypass control**: run sanitizers once after `confirm` passes on the exact tree to be landed (no `PASS` caching by default); run tiered mutations per landing and the full suite every 3rd landing and before checkpoint re-measurement; measure floors and callgrind on demand (marking them `stale` on layout changes). Once runner verbs cover common steps, block direct bypasses with a `PreToolUse` hook and optionally use three worktrees (`base`, `cand`, `mut`) to avoid checkout churn.
 
 4. **The baseline moves with each landing**
    - **Comparison**: each candidate is compared with the last landed version, not with the original.
@@ -340,11 +341,16 @@ An optimization line moves through five stages and returns to stage 2 after each
    - **Real candidate**: the only one measured +6.515% and ended as `accepted_noisy_single` under the rule of the time: kept as evidence, pending independent confirmation.
    - **Status**: code and data are frozen to reproduce those conclusions and are not rewritten under the new rule.
 
-4. **Upcoming: a two-model blind comparison on `szse-orderbook`**
-   - **Target**: the rebuild path of the [Shenzhen order book](/zh/projects/orderbook-structure/) (page in Chinese).
-   - **Design**: both models start from the same baseline and work in separate clones without seeing each other's results; the final versions are then paired directly in one session.
-   - **Status**: no results yet.
+4. **A continuous line on `szse-orderbook` (December 2026)**
+   - **Target**: the core rebuild path of the [Shenzhen order book](/zh/projects/orderbook-structure/) (`ArrayBook`, `OrderStore`, `BookBuilderSZ`, `PriceCageSZ`), timed on single-stock sparse (primary) and dense (guard) workloads within a 4,000-process budget (3,966 used).
+   - **Result**: 19 hypotheses, 12 landed commits (`ce7188f`). In the 13-arm interleaved final re-measure (780 processes, 95% paired intervals):
+     - Sparse: `000001` fell from `35.57` to `10.47 ns/tick` (`−70.6%`) and `300750` from `42.64` to `14.14 ns/tick` (`−66.8%`). Most of that comes from v1 (pool-sized hash index, peak RSS −50.7% / −39.7%), which benefits from a warm single-stock table and does not carry over directly to a full channel.
+     - Dense (guard): `000001` fell from `16.66` to `10.13 ns/tick` (`−39.2%`) and `300750` from `23.30` to `14.14 ns/tick` (`−39.3%`).
+   - **What it exposed**:
+     - No version regressed, yet v4 (confirmed earlier at `−0.398 ± 0.123 ns` on `300750`) was unresolved across all four cells (serving mainly as scaffolding for v5's `−1.90 ns`), and v6 was unresolved on sparse `300750`; both remain in the chain and are reported honestly.
+     - The mutation suite grew from 30 to **131 mutants per gate** (unit and replay, 0 stale, 100% killed), caught 2 mid-line `MUTANTS_FAIL`, and exposed a pre-existing fuzz bug where call auctions left the book crossed so hidden price-cage orders never released.
+     - Before-and-after telemetry observations: introducing a deterministic runner, tiered mutations and on-demand floors raised throughput from `1.1` to `3.9` hypotheses/hour; forcing `150k` auto-compact caused 18 compactions in 243 calls (27.5 min, `50.4%` of equiv. token cost in 2× cache writes), whereas a fresh `300k` wrap-up session with `/runs/` excluded ran 49 calls with 0 compactions and `31.2%` cache writes—directly motivating the vnext rules above.
 
 5. **What these cases do not test**
-   - **Rule versions**: the first two cases ran in October 2026 on earlier versions of the skill. Guard metrics and workload distance were added in November. Callgrind ranking, machine splitting, the correction for several intervals, one variant per hypothesis, the final-state checksum and mutation reruns after each landing were added in December.
-   - **Scope of the conclusion**: the two cases support the overall workflow and are not evidence for these newer rules. The planned tests are in the [next-phase experimental suite](/projects/promotion-gate-modeling/#6-next-phase-experimental-suite-v2--thesis-plan).
+   - **Rule versions**: the first two cases ran in October 2026. The third case tested multi-interval correction, one variant per hypothesis, final-state checksums and tiered mutations in December, while `INFRA` verdicts, per-candidate session rotation and `PreToolUse` bypass hooks landed afterwards in `e4d041a`.
+   - **Scope of the conclusion**: these cases support the overall workflow but are not controlled tests of the newest vnext rules. Planned experiments are in the [next-phase experimental suite](/projects/promotion-gate-modeling/#6-next-phase-experimental-suite-v2--thesis-plan).
