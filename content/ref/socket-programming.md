@@ -626,9 +626,164 @@ int main() {                                  // UDP echo: no listen, no accept
 
 DNS queries, audio/video, games, and QUIC all run over UDP: they either do not need reliability or implement what they need in the application.
 
+<svg viewBox="0 0 760 314" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="UDP server and client call sequence: no listen, accept, connect, or handshake; exchange independent datagrams directly via recvfrom and sendto, then close locally" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+  <style>
+    .s3bg  { fill: #fbfaf7; }
+    .s3sv  { fill: #e3ecf6; stroke: #7d98b8; stroke-width: 1.3; }
+    .s3q   { fill: #f6ddd6; stroke: #b4553e; stroke-width: 1.2; stroke-dasharray: 4 2; }
+    .s3cl  { fill: #f3e6cf; stroke: #b99254; stroke-width: 1.3; }
+    .s3io  { fill: #dcecc6; stroke: #6f8f3f; stroke-width: 1.3; }
+    .s3no  { fill: #f4f2ec; stroke: #a8a296; stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .s3ink { fill: #1c1b18; font-size: 12.2px; }
+    .s3sm  { fill: #1c1b18; font-size: 11.4px; }
+    .s3mut { fill: #6b6558; font-size: 11.5px; }
+    .s3ttl { fill: #1c1b18; font-size: 14px; font-weight: 700; }
+    .s3ln  { stroke: #6b6558; stroke-width: 1.4; fill: none; }
+    .s3net { stroke: #b4553e; stroke-width: 1.5; fill: none; }
+    .s3ig  { stroke: #5a7fa6; stroke-width: 1.5; stroke-dasharray: 4 3; fill: none; }
+    .s3nt  { fill: #b4553e; font-size: 11.8px; }
+    .s3igt { fill: #4a6f96; font-size: 11.5px; }
+    .s3hd  { fill: #6b6558; }
+    .s3hr  { fill: #b4553e; }
+    .s3hb  { fill: #5a7fa6; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s3bg { fill: #17161b; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s3sv { fill: #23303f; stroke: #5d7898; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s3q  { fill: #4a2f2c; stroke: #e08a70; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s3cl { fill: #3d3222; stroke: #a4824a; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s3io { fill: #33421f; stroke: #8fb257; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s3no { fill: #1f1e24; stroke: #6e6a7a; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s3ink, :root:is([data-theme="dark"], [data-theme="black"]) .s3sm, :root:is([data-theme="dark"], [data-theme="black"]) .s3ttl { fill: #e9e7ef; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s3mut { fill: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s3ln { stroke: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s3hd { fill: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s3net { stroke: #e08a70; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s3nt, :root:is([data-theme="dark"], [data-theme="black"]) .s3hr { fill: #e08a70; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s3ig { stroke: #7fa6d1; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s3igt, :root:is([data-theme="dark"], [data-theme="black"]) .s3hb { fill: #7fa6d1; }
+  </style>
+  <defs>
+    <marker id="s3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="s3hd"/></marker>
+    <marker id="s3r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="s3hr"/></marker>
+  </defs>
+  <rect class="s3bg" x="0" y="0" width="760" height="314" rx="10"/>
+  <text class="s3ttl" x="40" y="30">Server</text>
+  <text class="s3ttl" x="460" y="30">Client</text>
+  <rect class="s3sv" x="40" y="44" width="260" height="34" rx="6"/>
+  <text class="s3ink" x="54" y="65">socket(SOCK_DGRAM) — new fd</text>
+  <rect class="s3sv" x="40" y="96" width="260" height="34" rx="6"/>
+  <text class="s3ink" x="54" y="117">bind() — claim IP and port</text>
+  <rect class="s3io" x="40" y="186" width="260" height="34" rx="6"/>
+  <text class="s3ink" x="54" y="207">recvfrom() / sendto() — by peer addr</text>
+  <rect class="s3sv" x="40" y="258" width="260" height="34" rx="6"/>
+  <text class="s3ink" x="54" y="279">close() — release local fd only</text>
+  <path class="s3ln" d="M170,78 L170,94" marker-end="url(#s3a)"/>
+  <path class="s3ln" d="M170,130 L170,184" marker-end="url(#s3a)"/>
+  <path class="s3ln" d="M170,220 L170,256" marker-end="url(#s3a)"/>
+  <rect class="s3cl" x="460" y="44" width="260" height="34" rx="6"/>
+  <text class="s3ink" x="474" y="65">socket(SOCK_DGRAM)</text>
+  <rect class="s3no" x="460" y="96" width="260" height="34" rx="6"/>
+  <text class="s3mut" x="590" y="117" text-anchor="middle">bind() optional; auto ephemeral port</text>
+  <rect class="s3io" x="460" y="186" width="260" height="34" rx="6"/>
+  <text class="s3ink" x="474" y="207">sendto() / recvfrom() — send &amp; wait</text>
+  <rect class="s3cl" x="460" y="258" width="260" height="34" rx="6"/>
+  <text class="s3ink" x="474" y="279">close() — release local fd only</text>
+  <path class="s3ln" d="M590,78 L590,94" marker-end="url(#s3a)"/>
+  <path class="s3ln" d="M590,130 L590,184" marker-end="url(#s3a)"/>
+  <path class="s3ln" d="M590,220 L590,256" marker-end="url(#s3a)"/>
+  <rect class="s3q" x="205" y="146" width="350" height="24" rx="12"/>
+  <text class="s3nt" x="380" y="162" text-anchor="middle">No handshake — no listen() / accept() / connect()</text>
+  <path class="s3net" d="M457,198 L303,198" marker-end="url(#s3r)"/>
+  <path class="s3net" d="M303,209 L457,209" marker-end="url(#s3r)"/>
+  <text class="s3nt" x="380" y="191" text-anchor="middle">Independent datagrams</text>
+  <text class="s3mut" x="380" y="227" text-anchor="middle">no ordering or retransmit</text>
+  <text class="s3mut" x="380" y="279" text-anchor="middle">No FIN handshake (local only)</text>
+</svg>
+
 ### 5.2 UDP Multicast and Batch Receive {#udp-multicast}
 
 With multicast, a sender transmits one copy to a group address (224.0.0.0–239.255.255.255) and the network replicates it to every host that joined the group. Most exchange market data is distributed this way. The receiver is still an ordinary UDP socket; what is new is joining the group and receiving fast enough.
+
+<svg viewBox="0 0 760 356" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="UDP multicast flow: sender transmits one copy to a group address; receivers set SO_REUSEADDR, IP_MULTICAST_ALL=0, bind, and send an IGMP join via IP_ADD_MEMBERSHIP; switches replicate only to joined hosts" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+  <style>
+    .s4bg  { fill: #fbfaf7; }
+    .s4sv  { fill: #e3ecf6; stroke: #7d98b8; stroke-width: 1.3; }
+    .s4q   { fill: #f6ddd6; stroke: #b4553e; stroke-width: 1.2; stroke-dasharray: 4 2; }
+    .s4cl  { fill: #f3e6cf; stroke: #b99254; stroke-width: 1.3; }
+    .s4io  { fill: #dcecc6; stroke: #6f8f3f; stroke-width: 1.3; }
+    .s4no  { fill: #f4f2ec; stroke: #a8a296; stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .s4ink { fill: #1c1b18; font-size: 12.2px; }
+    .s4sm  { fill: #1c1b18; font-size: 11.4px; }
+    .s4mut { fill: #6b6558; font-size: 11.5px; }
+    .s4ttl { fill: #1c1b18; font-size: 14px; font-weight: 700; }
+    .s4ln  { stroke: #6b6558; stroke-width: 1.4; fill: none; }
+    .s4net { stroke: #b4553e; stroke-width: 1.5; fill: none; }
+    .s4ig  { stroke: #5a7fa6; stroke-width: 1.5; stroke-dasharray: 4 3; fill: none; }
+    .s4nt  { fill: #b4553e; font-size: 11.8px; }
+    .s4igt { fill: #4a6f96; font-size: 11.5px; }
+    .s4hd  { fill: #6b6558; }
+    .s4hr  { fill: #b4553e; }
+    .s4hb  { fill: #5a7fa6; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s4bg { fill: #17161b; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s4sv { fill: #23303f; stroke: #5d7898; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s4q  { fill: #4a2f2c; stroke: #e08a70; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s4cl { fill: #3d3222; stroke: #a4824a; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s4io { fill: #33421f; stroke: #8fb257; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s4no { fill: #1f1e24; stroke: #6e6a7a; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s4ink, :root:is([data-theme="dark"], [data-theme="black"]) .s4sm, :root:is([data-theme="dark"], [data-theme="black"]) .s4ttl { fill: #e9e7ef; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s4mut { fill: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s4ln { stroke: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s4hd { fill: #a19caf; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s4net { stroke: #e08a70; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s4nt, :root:is([data-theme="dark"], [data-theme="black"]) .s4hr { fill: #e08a70; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s4ig { stroke: #7fa6d1; }
+      :root:is([data-theme="dark"], [data-theme="black"]) .s4igt, :root:is([data-theme="dark"], [data-theme="black"]) .s4hb { fill: #7fa6d1; }
+  </style>
+  <defs>
+    <marker id="s4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="s4hd"/></marker>
+    <marker id="s4r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="s4hr"/></marker>
+    <marker id="s4b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="s4hb"/></marker>
+  </defs>
+  <rect class="s4bg" x="0" y="0" width="760" height="356" rx="10"/>
+  <text class="s4ttl" x="24" y="28">Sender (e.g. exchange)</text>
+  <text class="s4ttl" x="244" y="28">Network</text>
+  <text class="s4ttl" x="484" y="28">Receiver 1 (2..N same)</text>
+  <rect class="s4cl" x="24" y="74" width="176" height="34" rx="6"/>
+  <text class="s4ink" x="112" y="95" text-anchor="middle">socket(SOCK_DGRAM)</text>
+  <path class="s4ln" d="M112,108 L112,140" marker-end="url(#s4a)"/>
+  <rect class="s4io" x="24" y="142" width="176" height="50" rx="6"/>
+  <text class="s4sm" x="112" y="163" text-anchor="middle">sendto(239.x.x.x:port)</text>
+  <text class="s4mut" x="112" y="182" text-anchor="middle">1 copy to group addr</text>
+  <rect class="s4no" x="24" y="262" width="176" height="48" rx="6"/>
+  <text class="s4sm" x="112" y="282" text-anchor="middle">Unjoined hosts</text>
+  <text class="s4mut" x="112" y="300" text-anchor="middle">not forwarded, no CPU</text>
+  <path class="s4net" d="M200,167 L241,167" marker-end="url(#s4r)"/>
+  <text class="s4nt" x="221" y="159" text-anchor="middle">1 copy</text>
+  <rect class="s4cl" x="244" y="142" width="164" height="80" rx="8"/>
+  <text class="s4ink" x="326" y="167" text-anchor="middle" font-weight="700">Switch / Router</text>
+  <text class="s4mut" x="326" y="187" text-anchor="middle">replicate per IGMP</text>
+  <text class="s4mut" x="326" y="206" text-anchor="middle">only to joined hosts</text>
+  <rect class="s4sv" x="484" y="44" width="252" height="32" rx="6"/>
+  <text class="s4sm" x="610" y="64" text-anchor="middle">socket(DGRAM | NONBLOCK)</text>
+  <rect class="s4sv" x="484" y="90" width="252" height="32" rx="6"/>
+  <text class="s4sm" x="610" y="110" text-anchor="middle">SO_REUSEADDR + MULTICAST_ALL=0</text>
+  <rect class="s4sv" x="484" y="136" width="252" height="32" rx="6"/>
+  <text class="s4sm" x="610" y="156" text-anchor="middle">bind(INADDR_ANY : port)</text>
+  <rect class="s4q" x="484" y="184" width="252" height="34" rx="6"/>
+  <text class="s4sm" x="610" y="205" text-anchor="middle">setsockopt(IP_ADD_MEMBERSHIP)</text>
+  <rect class="s4io" x="484" y="246" width="252" height="34" rx="6"/>
+  <text class="s4ink" x="610" y="267" text-anchor="middle">recvmmsg() — batch recv</text>
+  <rect class="s4no" x="484" y="302" width="252" height="32" rx="6"/>
+  <text class="s4mut" x="610" y="322" text-anchor="middle">Receivers 2..N — full copy each</text>
+  <path class="s4ln" d="M610,76 L610,88" marker-end="url(#s4a)"/>
+  <path class="s4ln" d="M610,122 L610,134" marker-end="url(#s4a)"/>
+  <path class="s4ln" d="M610,168 L610,182" marker-end="url(#s4a)"/>
+  <path class="s4ln" d="M610,218 L610,244" marker-end="url(#s4a)"/>
+  <path class="s4ig" d="M484,201 L411,201" marker-end="url(#s4b)"/>
+  <text class="s4igt" x="447" y="193" text-anchor="middle">IGMP join</text>
+  <path class="s4net" d="M326,222 L326,318 L481,318" marker-end="url(#s4r)"/>
+  <path class="s4net" d="M326,263 L481,263" marker-end="url(#s4r)"/>
+  <text class="s4nt" x="405" y="255" text-anchor="middle">replicated copies</text>
+</svg>
 
 1. **Joining a multicast group**
    - **`SO_REUSEADDR`**: When several processes or sockets on one host receive on the same port, each must set it before `bind`, or the second `bind` fails with `EADDRINUSE`. Every matching socket gets its own copy of a multicast datagram; a unicast datagram goes to only one of them.
