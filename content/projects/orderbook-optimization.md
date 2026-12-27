@@ -10,7 +10,7 @@ toc: true
 This post covers three optimization rounds on the order book project, with the focus on what each step changed. Section 1, the core book engine, combines two rounds made one after the other on the same engine. Section 2 is a third round on different code:
 
 - **Round 1 (Line 1, Section 1)**: manual changes, 3 landed: C1, S1 and P3.
-- **Hardening commit (`574cf55`, Section 1)**: made before Round 2, it rejects trades and cancels with a non-positive quantity (`qty <= 0`). It is not an optimization.
+- **Hardening commit (`fc4ddbf`, Section 1)**: made before Round 2, it rejects trades and cancels with a non-positive quantity (`qty <= 0`). It is not an optimization.
 - **Round 2 (Line 2, Section 1)**: an automated continuous line, 12 landed.
 - **Round 3 (Line 3, Section 2)**: M3 market-data decode and ingress, 12 landed.
 
@@ -21,7 +21,7 @@ The source lives on [GitHub (szse-orderbook)](https://github.com/Jasper-aa64/szs
 | | Core book engine (Line 1 + Line 2) | Market-data decode and ingress (Line 3) |
 |---|---|---|
 | Scope | `ArrayBook`, `OrderStore`, `BookBuilder`, `PriceCage` | `binary_codec_sz.h`, `channel_sequencer.h`, `spsc_queue.h` |
-| Landed | 15 optimizations + 1 hardening commit, `41804d1` → `fb4d94c`<br>Line 2 alone: 12 of 19 hypotheses, `574cf55` → `fb4d94c` | 12 of 18 hypotheses, `23b25ee` → `9739d2a` |
+| Landed | 15 optimizations + 1 hardening commit, `0c86787` → `30637d0`<br>Line 2 alone: 12 of 19 hypotheses, `fc4ddbf` → `30637d0` | 12 of 18 hypotheses, `3ccd57a` → `ce289e6` |
 | Primary, final re-measure (000001 / 300750) | Sparse medians: 40.09 → 10.28 / 53.41 → 13.70 ns/tick<br>Paired mean difference: −29.807 ± 0.355 (−74.4%) / −38.778 ± 2.029 (−72.2%)<br>HL difference: −29.845 / −39.640<br>Line 2 alone: −69.5% / −62.7% | In-order: −64.7% / −64.2% |
 | Guard, final re-measure (000001 / 300750) | Dense medians: 17.15 → 9.86 / 23.47 → 13.41 ns/tick<br>Paired mean difference: −7.226 ± 0.165 (−42.3%) / −10.055 ± 0.201 (−42.8%)<br>HL difference: −7.262 / −10.050<br>Line 2 alone: −41.8% / −41.1% | Lossy: −60.4% / −59.9% |
 | Peak RSS | −50.7% / −39.7%, all of it from v1 | Almost unchanged: +8 KB in-order, +24 KB lossy |
@@ -43,10 +43,10 @@ The HL difference is the Hodges-Lehmann paired difference: the median of all pai
 
 | Point | Commit | Content |
 |---|---|---|
-| p0 | `41804d1` | M2 baseline, the book code before either round |
-| p1–p3 | `934e6cc`, `55a7eba`, `2910e0b` | Line 1: C1, S1, P3 |
-| p4 | `574cf55` | Hardening commit, also `line2-base`, the start of Line 2 |
-| p5–p16 | `f1c9d17` to `fb4d94c` | Line 2: v1 to v12 |
+| p0 | `0c86787` | M2 baseline, the book code before either round |
+| p1–p3 | `dda94ff`, `af53ce4`, `4475a7b` | Line 1: C1, S1, P3 |
+| p4 | `fc4ddbf` | Hardening commit, also `line2-base`, the start of Line 2 |
+| p5–p16 | `3473c40` to `30637d0` | Line 2: v1 to v12 |
 
 - **How it was measured**: the 17 versions ran interleaved in random order in one session on 2026-12-27, with 20 rounds (680 processes) for sparse and 10 rounds (340 processes) for dense.
 - **What a point is**: the median of that version's readings across rounds, 20 for sparse and 10 for dense. All 17 points are kept, nothing is smoothed, and no confirmation deltas from the individual landings are joined.
@@ -64,7 +64,7 @@ Dense, guard:
 
 <a href="/images/projects/orderbook-opt/book-dense-300750.en.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/book-dense-300750.en.svg" alt="Core book engine convergence chart, dense 300750, guard, medians of 10 rounds. 17 points from 23.47 ns/tick at p0 to 13.41 at p16, a cumulative gain of 42.9%. S1 rises from 22.25 to 22.84, a real regression. v1 drops to 21.27, and the later steps decline gradually." loading="lazy" decoding="async"></a>
 
-| Workload | Stock | p0 (M2 baseline) | p4 (`line2-base`) | p16 (`fb4d94c`) | Full paired mean difference (95%) | HL difference | Change | Rounds won |
+| Workload | Stock | p0 (M2 baseline) | p4 (`line2-base`) | p16 (`30637d0`) | Full paired mean difference (95%) | HL difference | Change | Rounds won |
 |---|---|---|---|---|---|---|---|---|
 | Sparse | 000001 | 40.09 | 33.82 | 10.28 | −29.807 ± 0.355 | −29.845 | −74.4% | 20/20 |
 | Sparse | 300750 | 53.41 | 40.18 | 13.70 | −38.778 ± 2.029 | −39.640 | −72.2% | 20/20 |
@@ -99,8 +99,8 @@ Of 64 comparisons between adjacent versions, 45 are faster, 18 are unresolved an
 
 - **Sparse**: −5.668 ± 0.565 / −12.867 ± 1.669, the largest step of Line 1.
 - **Dense**: unresolved on 000001 (+0.081 ± 0.729) and slower on 300750 by +0.606 ± 0.136, in all 10 rounds.
-- **Why it was missed**: Line 1 measured sparse only and had no dense guard. Dense replay entered the benchmark tool in `574cf55`.
-- **How it was resolved**: S1 avoided reading a 130 MB array, and v1 (`f1c9d17`) replaced that array with a hash table sized by the order pool. All four cells got faster together: sparse −18.138 ± 0.382 / −18.105 ± 0.286, dense −2.127 ± 0.195 / −1.481 ± 0.248. The `next_fresh_id_` field from S1 is still there.
+- **Why it was missed**: Line 1 measured sparse only and had no dense guard. Dense replay entered the benchmark tool in `fc4ddbf`.
+- **How it was resolved**: S1 avoided reading a 130 MB array, and v1 (`3473c40`) replaced that array with a hash table sized by the order pool. All four cells got faster together: sparse −18.138 ± 0.382 / −18.105 ± 0.286, dense −2.127 ± 0.195 / −1.481 ± 0.248. The `next_fresh_id_` field from S1 is still there.
 - **Lesson**: the guard has to be measured with the primary from the first step. On sparse alone, S1 is a pure gain. With both workloads side by side, it only avoids reads of the large array, and the array itself remains a problem.
 
 **The two workloads answer different questions**:
@@ -116,11 +116,11 @@ Of 64 comparisons between adjacent versions, 45 are faster, 18 are unresolved an
 
 **The versions did not all pass the same checks**:
 
-- **p0–p3**: they predate `574cf55` and have no `qty <= 0` check.
+- **p0–p3**: they predate `fc4ddbf` and have no `qty <= 0` check.
   - They were rebuilt with the `tools/replay.cpp` frozen at `line2-base`.
   - They have no `BadQty` counter, so the state checksum uses 0 in its place. That code runs after the timer stops.
   - All 4 passed `check.sh`, with 32/32 result files byte-identical. The mutation suite and the ASan + UBSan gate do not cover them.
-- **p4–p16**: each has the same code section (`.text`) as the binary used in the Line 2 re-measure. The 131 × 2 mutation suite and the ASan + UBSan gate apply from `line2-base` through `fb4d94c`, with a full fresh run on `fb4d94c`.
+- **p4–p16**: each has the same code section (`.text`) as the binary used in the Line 2 re-measure. The 131 × 2 mutation suite and the ASan + UBSan gate apply from `line2-base` through `30637d0`, with a full fresh run on `30637d0`.
 
 ### 1.2 What each step optimized
 
@@ -128,7 +128,7 @@ Of 64 comparisons between adjacent versions, 45 are faster, 18 are unresolved an
 
 #### Round 1 manual changes and hardening (p1–p4)
 
-- **C1: no scan of hidden orders while three reference prices are unchanged** (`934e6cc`)
+- **C1: no scan of hidden orders while three reference prices are unchanged** (`dda94ff`)
   - Before: while any order was hidden outside the cage, every message ended with a full re-check of all hidden orders.
   - After: `PriceCageSZ` remembers the best bid, best ask and last trade price of its last scan. If all three are unchanged and no order was newly hidden, it returns at once.
   - Why it is faster: whether an order can be released depends only on these three prices, so unchanged prices give an unchanged answer. At landing, callgrind showed 5.5% fewer instructions and 10.8% fewer simulated mispredictions on 300750.
@@ -136,21 +136,21 @@ Of 64 comparisons between adjacent versions, 45 are faster, 18 are unresolved an
     - 300750 is faster in 18/20 rounds with an HL difference of −1.115. The interval is wide because of the abnormal p1 reading in round 9.
     - Dense −0.377 ± 0.348 / −1.231 ± 0.215, faster on both stocks.
     - 000001 has no cage and never reaches this code, so its dense difference cannot be attributed to C1. It may come from code layout.
-- **S1: new order ids skip the table read** (`55a7eba`)
+- **S1: new order ids skip the table read** (`af53ce4`)
   - Before: resting an order first read the id-to-slot table to confirm that the id was free. The table took 130 MB, and in sparse replay almost every new order waited for memory.
   - After: `OrderStore` keeps `next_fresh_id_`, the highest allocated id plus 1. An id at or above it has never been used, so the table is written but not read. Smaller ids are still looked up.
   - Why it is faster: later instructions wait for the result of a read, while a write can sit in the store buffer without blocking them. At landing, callgrind showed 72,258 / 110,090 fewer last-level read misses and almost exactly as many extra write misses, so the saving is waiting time, not memory traffic.
   - Final: −5.668 ± 0.565 / −12.867 ± 1.669, faster in 20/20 rounds on both stocks.
     - Dense +0.081 ± 0.729 / +0.606 ± 0.136: unresolved on 000001, **slower** on 300750.
     - On dense, the line to be read is mostly in the cache already, so skipping the read saves little, while every order pays for the extra comparison and the `next_fresh_id_` update. This explanation was not measured separately.
-- **P3: a cancel looks up the order id once** (`2910e0b`)
+- **P3: a cancel looks up the order id once** (`4475a7b`)
   - Before: a cancel called `order(id)` for the remaining quantity and then `reduce(id)`, looking up the same id twice.
   - After: `ArrayBook::reduce_clamped` looks it up once, reduces the order and returns the quantity it had before.
   - Expected effect: one lookup less. At landing, callgrind showed 6.3% / 4.5% fewer instructions.
   - Final: +0.446 ± 0.551 / +0.033 ± 0.311, **unresolved in all four cells**.
     - Dense +0.171 ± 0.616 / −0.040 ± 0.138.
     - The landing confirmation was −1.01 ± 0.27 / −0.96 ± 0.16 and did not reproduce in this session.
-- **Hardening: trades and cancels with a non-positive quantity leave the book alone** (`574cf55`, not an optimization)
+- **Hardening: trades and cancels with a non-positive quantity leave the book alone** (`fc4ddbf`, not an optimization)
   - Before: a message with quantity 0 removed the whole resting order, and a negative quantity increased what remained of the held order.
   - After: `BookBuilderSZ::on_exec` checks the quantity first. If it is not positive, the message is only counted and recorded as `BadQty`. `PriceCageSZ::reduce` leaves hidden orders alone too.
   - The same commit added dense replay, the replay-based mutation suite and the ASan + UBSan check. The Line 2 gates start here.
@@ -164,7 +164,7 @@ The 12 steps below belong to Line 2. v1 to v12 are points p5 to p16 on the chart
 
 #### Index and memory layout (v1, v7, v9)
 
-- **v1: order-id index sized by the order pool** (`f1c9d17`)
+- **v1: order-id index sized by the order pool** (`3473c40`)
   - Before: the index was an array with 4 bytes for every order id in the channel, 130 MB in total. The ids of one stock are far apart, so each new order wrote to a new cache line.
   - After:
     - A hash table that buckets by the low bits of the id, with the pool capacity rounded up to a power of two as the bucket count.
@@ -172,12 +172,12 @@ The 12 steps below belong to Line 2. v1 to v12 are points p5 to p16 on the chart
     - Level index and side share 4 bytes, which makes room for `chain` and keeps the order at 32 bytes.
   - Why it is faster: the written range shrinks from 130 MB to the scale of the order pool and can stay in the cache.
   - Final: −18.138 ± 0.382 / −18.105 ± 0.286. Dense −2.127 ± 0.195 / −1.481 ± 0.248.
-- **v7: price levels of both sides in one array** (`8cb6f78`)
+- **v7: price levels of both sides in one array** (`718d9fe`)
   - Before: each side had its own level array. Reducing an order meant finding its side, loading that side's array address, and only then computing the level's address.
   - After: one array with asks first and bids after them, and `Order::place` stores the array index directly. The side is worked out only when a level becomes empty. The index mask is also stored as a number instead of being derived from two `vector` pointers each time.
   - Why it is faster: the path from order to level loses a chain of dependent loads.
   - Final: −1.207 ± 0.093 / −1.020 ± 0.245.
-- **v9: fixed addresses kept in the book, new-order checks done once** (`50ad602`)
+- **v9: fixed addresses kept in the book, new-order checks done once** (`e141e3c`)
   - Before: every lookup went through the `OrderStore` reference to get the pool and index addresses. Reducing an order and returning its slot recomputed the order's address from the slot. A new order compared its id against the never-used range twice and its price against the daily limits twice.
   - After:
     - `ArrayBook` keeps the pool address, the index address and the mask, which never change after construction.
@@ -191,12 +191,12 @@ The 12 steps below belong to Line 2. v1 to v12 are points p5 to p16 on the chart
 
 The price cage applies only to 300750 on the ChiNext board. 000001 is on the main board and has no cage, so v4, v5, v8 and v12 declared 300750 as their only target.
 
-- **v2: work out the trading session only when needed, with one remainder** (`9ff3bf9`)
+- **v2: work out the trading session only when needed, with one remainder** (`307fb12`)
   - Before: every order asked "is this continuous trading" twice, each time with a division and a remainder to extract hours and minutes.
   - After: a limit order asks only if it crosses the opposite side or if hidden orders exist. A stock without a cage no longer asks the cage. The comparison uses `HHMMSSsss` directly and takes one remainder.
   - Why it is faster: most limit orders skip the computation.
   - Final: −1.261 ± 0.092 / −0.918 ± 0.137.
-- **v4: no call when the cage is unchanged, limits computed once per scan** (`13e90fe`)
+- **v4: no call when the cage is unchanged, limits computed once per scan** (`5787284`)
   - Before: every check for releasable hidden orders was a function call. A scan recomputed the 102% / 98% limits for each hidden order.
   - After: the caller compares in place whether the book has changed, the scan is a separate function, and the limits are computed once per pass. The cage also records the lowest hidden buy and the highest hidden sell, and skips the scan if neither can be released.
   - Why it is faster: one call less and no repeated percentage arithmetic.
@@ -204,17 +204,17 @@ The price cage applies only to 300750 on the ChiNext board. 000001 is on the mai
     - Dense +0.125 ± 0.173 / −0.355 ± 0.130, with the same verdicts.
     - The earlier 13-version re-measure was noisier and left all four cells unresolved. The intervals are narrower in this session, and 300750 agrees with its landing confirmation of −0.398 ± 0.123.
     - v5 also uses the lowest hidden buy and highest hidden sell that this step records.
-- **v5: with orders on both sides, compare best prices only** (`5c3d663`)
+- **v5: with orders on both sides, compare best prices only** (`9ef65fa`)
   - Before: whenever hidden orders existed, the trading session was computed first. A change in the best prices or the last trade price then led to a scan and the percentage limits.
   - After: `may_release` is asked first. The cage's upper limit is always above the best ask and its lower limit always below the best bid, so a hidden order that does not cross the opposite side is always inside the cage. A release is possible only if the lowest hidden buy is below the best ask or the highest hidden sell is above the best bid.
   - Why it is faster: most messages need two price comparisons, with no session check and no percentages.
   - Final: −0.062 ± 0.108 (unresolved, no cage) / −1.690 ± 0.108. The second is the largest sparse step on 300750 after v1.
-- **v8: limit orders short of the opposite best rest directly** (`75888f1`)
+- **v8: limit orders short of the opposite best rest directly** (`6c36f00`)
   - Before: every limit order asked the cage first and then checked whether it crossed.
   - After: one comparison against the opposite best comes first. A buy below the best ask or a sell above the best bid cannot trade and is always inside the cage, so it rests at once. All other cases are in a separate function.
   - Why it is faster: the resting path has one comparison left and saves no registers for rare cases.
   - Final: −0.100 ± 0.094 / −1.217 ± 0.278. The interval on 000001 only just excludes 0, and dense is unresolved there (−0.127 ± 0.145).
-- **v12: ask again only when the answer can have changed** (`fb4d94c`)
+- **v12: ask again only when the answer can have changed** (`30637d0`)
   - Before: while orders were hidden, every message checked again for releasable orders and took a remainder to test for 14:57. A resting order converted the same price several times.
   - After:
     - The cage remembers its last answer. If the best prices are unchanged and no order was newly hidden, it is not asked again. The add and cancel functions of `ArrayBook` report whether the best price changed.
@@ -227,24 +227,24 @@ The price cage applies only to 300750 on the ChiNext board. 000001 is on the mai
 
 #### Hot-path microarchitecture and code layout (v3, v6, v10, v11)
 
-- **v3: the held order is written and read field by field** (`f7d91c7`)
+- **v3: the held order is written and read field by field** (`2e8cf40`)
   - Before: a held order was assembled on the stack with several small writes, then copied into the member in 16-byte blocks.
   - After: the fields are written directly into the member and read back one by one.
   - Why it is faster: a 16-byte load that spans several smaller recent stores cannot use store-to-load forwarding and waits until those stores reach the cache. With matching widths there is no such wait.
   - Final: −0.281 ± 0.175 / −0.365 ± 0.175.
-- **v6: rare paths moved out of the hot functions** (`2d5c5d8`)
+- **v6: rare paths moved out of the hot functions** (`d0c8df3`)
   - Before: free slots used `vector::push_back`. Its growth branch never ran, yet it made the reduce function save extra registers. Throwing on a full pool, releasing hidden orders at 14:57 and resting the held order were also inlined into hot functions.
   - After: free slots are a fixed-size array and a counter, and each of those rare paths is its own non-inlined function. The code for a level becoming empty or non-empty is called at the end of the function.
   - Why it is faster: the common path saves and restores fewer registers.
   - Final: −0.744 ± 0.105 / −0.565 ± 0.125.
     - 300750 was unresolved in the earlier 13-version re-measure. Both stocks are faster in this session.
     - Dense is faster on both stocks too: −0.549 ± 0.091 / −0.413 ± 0.196.
-- **v10: a trade takes the front of the opposite best level** (`4883312`)
+- **v10: a trade takes the front of the opposite best level** (`6fb83ff`)
   - Before: each trade looked up the resting order's id in the hash table, then found the order and its level.
   - After: under price-time priority, the held order should trade with the front of the opposite best level. The code loads that order first, checks its id and quantity, and reduces it if they match. If they do not, the book is untouched and the lookup by id runs as before.
   - Why it is faster: one index lookup less. The front order has no predecessor, so unlinking it also takes two checks less.
   - Final: −0.573 ± 0.118 / −0.380 ± 0.097. Dense −0.272 ± 0.318 / −0.087 ± 0.160, both unresolved. The declared target of this step was 000001 only.
-- **v11: common trades and cancels save no registers** (`83d9f8e`)
+- **v11: common trades and cancels save no registers** (`d78bd22`)
   - Before: after every trade, the code checked whether the held order still crossed the opposite side. Cancels used the general reduce path, which computes how much to take and how much remains.
   - After:
     - If the best level is not emptied, neither best price has changed and the function returns after the reduction.
@@ -317,12 +317,12 @@ Times are in ns/frame.
 
 #### Checksum vectorization and fixed-length unrolling (v1, v7)
 
-- **v1: the checksum adds 16 bytes at a time with `psadbw`** (`fdd386c`)
+- **v1: the checksum adds 16 bytes at a time with `psadbw`** (`8208902`)
   - Before: the compiler widened each byte step by step to 32 bits before adding, 15 instructions per 16 bytes. The last 10 or 11 bytes were added one by one.
   - After: the SSE2 instruction `psadbw` sums 16 bytes into two 64-bit totals. For a tail shorter than 16 bytes, the code loads the last 16 bytes and masks off those already added.
   - Why it is faster: the checksum only needs the byte sum modulo 256, so no widening is required, and the tail has no byte loop.
   - Final: −2.762 ± 0.402 / −2.782 ± 0.220.
-- **v7: checksum unrolled at a constant length, common security-code form inlined** (`d8d1bb0`)
+- **v7: checksum unrolled at a constant length, common security-code form inlined** (`92946e2`)
   - Before: v5 had made the frame length a constant, but GCC still split the checksum into its own function, passed the length as a variable and looped 3 to 4 times per frame. The security-code parser returned an `optional` that was written to the stack as 4 bytes plus 1 byte and read back as 8.
   - After: the checksum is force-inlined and unrolled into straight-line code. The common form of the security code is force-inlined, and other forms stay in a separate function.
   - Why it is faster: the first change removes the loop and the call. The second avoids a failed store-to-load forward caused by narrow writes and a wide read: in screening it removed only about 15 more instructions but was about 1.9 ns faster.
@@ -330,17 +330,17 @@ Times are in ns/frame.
 
 #### Fewer copies on the direct path, fields kept in registers (v2, v8, v9)
 
-- **v2: directly delivered messages are no longer wrapped in `BufferedTick`** (`23fb9f8`)
+- **v2: directly delivered messages are no longer wrapped in `BufferedTick`** (`a8e382d`)
   - Before: every message was wrapped in the reorder buffer's `BufferedTick` before the code decided whether it was a duplicate, in order or ahead. Duplicates and in-order messages paid for an extra copy.
   - After: messages are passed by const reference and wrapped only when they enter the reorder buffer. Messages ahead of sequence are handled in a separate function, and in-order delivery is written as the fall-through path.
   - Why it is faster: the common message is copied once less. The reference alone was not enough: GCC treated delivery as a cold path and compiled the copy to `rep movs`, which was 2.324 ns slower in screening.
   - Final: −2.670 ± 0.284 / −2.354 ± 0.207.
-- **v8: one copy less into the queue, no zeroing of decode results** (`ab09e96`)
+- **v8: one copy less into the queue, no zeroing of decode results** (`a6ebf77`)
   - Before: `try_push` took a 72-byte message by value, copying it to a stack argument and then into the slot. Decode results were zeroed first and then written field by field.
   - After: `try_push` has reference overloads, is force-inlined and writes straight into the slot. Decode results are no longer zeroed. Atomics and memory ordering are unchanged.
   - Why it is faster: one 72-byte copy and one zeroing less. References without inlining were 0.381 ns slower in screening.
   - Final: −0.229 ± 0.079 / −0.258 ± 0.059, with the attribution limit from 2.1.
-- **v9: fields stay in registers from decode to queue** (`632c316`)
+- **v9: fields stay in registers from decode to queue** (`c4d3d67`)
   - Before: the parser wrote fields to the stack in 8, 4, 2 and 1-byte pieces. Delivery read them in 16-byte blocks, copied them, patched in the sequence number and channel, and read them again to write the slot.
   - After:
     - The order and trade parsers are force-inlined.
@@ -351,22 +351,22 @@ Times are in ns/frame.
 
 #### In-order fast path and cold-path outlining (v3, v10, v11, v12)
 
-- **v3: skip the gap check when nothing is missing** (`ecf4112`)
+- **v3: skip the gap check when nothing is missing** (`f4b361e`)
   - Before: with two feeds, every message called the gap check and every delivery called the function that drains the reorder buffer. Without loss, neither did anything, but both cost a call and register saves.
   - After: three conditions are tested in place: the buffer is empty, no gap is being timed, and the two feeds have not both passed the next sequence number. If all hold, the gap check is not called. The drain loop is entered only when the buffer is non-empty.
   - Why it is faster: the in-order path makes two empty calls less.
   - Final: −4.566 ± 0.122 / −4.625 ± 0.208.
-- **v10: skip information is read only for frames that are skipped** (`dd89a09`)
+- **v10: skip information is read only for frames that are skipped** (`527e5bc`)
   - Before: to be ready for frames that must be skipped, every frame stored channel, sequence number and security code on the stack and zeroed a skip record. The 4 bytes of the market source were compared one at a time.
   - After: the parser returns only the skip reason, and the fields are read again from the packet once a skip is certain. The market source is loaded and compared as 4 bytes at once.
   - Why it is faster: normal frames no longer write to the stack for a rare case. The cost is a second read for skipped frames. The replay data has none, so that slowdown was not measured.
   - Final: −1.337 ± 0.085 / −1.384 ± 0.061.
-- **v11: the 8-byte frame header is compared at once** (`64afea0`)
+- **v11: the 8-byte frame header is compared at once** (`24dd602`)
   - Before: message type and length were read and byte-swapped separately, checked against an upper bound, dispatched through a four-way branch, and the length was then checked again.
   - After: type and length form one 8-byte number that is compared with the fixed values for orders and trades. Retransmits, heartbeats, unknown types and incomplete frames go to a separate function.
   - Why it is faster: the two common frame types need fewer reads and comparisons, and rare frames take no stack or registers in the hot function.
   - Final: −0.599 ± 0.076 / −0.560 ± 0.069.
-- **v12: test for duplicates before converting fields** (`9739d2a`)
+- **v12: test for duplicates before converting fields** (`ce289e6`)
   - Before: every frame converted its security code to an integer and read its timestamp before the duplicate test.
   - After: the duplicate test comes first. Security code and time are converted only on delivery or on entry to the reorder buffer. The sign of the time is checked from its top byte alone.
   - Why it is faster: with no loss on either feed, half of the frames are duplicates, and that half now skips the conversion.
@@ -374,17 +374,17 @@ Times are in ns/frame.
 
 #### Fixed-width field decode and branchless arithmetic (v4, v5, v6)
 
-- **v4: fixed-width fields are read in one load** (`5f4f1f7`)
+- **v4: fixed-width fields are read in one load** (`405065f`)
   - Before: `read_be64` was not inlined at `-O2` and was called 4 times per order and 6 times per trade. The security code was parsed byte by byte in three loops, about 70 instructions.
   - After: `read_be64` is force-inlined. The security code is loaded as 8 bytes, the 6 digits and 2 spaces are checked together, and integer arithmetic produces the value. Other forms still take the byte-by-byte path.
   - Why it is faster: the calls and the byte loops are gone.
   - Final: −4.867 ± 0.059 / −5.066 ± 0.104, the largest step in both in-order cells.
-- **v5: one branch on message type per frame** (`4c84cf5`)
+- **v5: one branch on message type per frame** (`d243b97`)
   - Before: the code branched on type once to find the frame length and again to decode. Orders and trades alternate, so this branch is hard to predict. In the callgrind simulation the two sites made up 48% of all mispredictions.
   - After: the code branches on type once, and inside each branch the frame length is a constant used to check the header.
   - Why it is faster: one hard-to-predict branch less.
   - Final: −0.337 ± 0.094 / −0.305 ± 0.123, with the attribution limit from 2.1.
-- **v6: side and trade type without branches, division by 100 with one multiplication** (`e0278a1`)
+- **v6: side and trade type without branches, division by 100 with one multiplication** (`aa6c69b`)
   - Before: side, and trade versus cancel, were handled by branches, and both are close to random. Price and quantity took a remainder to test divisibility and then a separate quotient.
   - After:
     - The side is the byte minus `'1'`.
@@ -446,7 +446,7 @@ All 6 hypotheses were eliminated in screening and none entered confirmation. Res
 
 ## 3. Correctness Gates and Measurement Boundaries
 
-| Check on the final commit | Line 2 (`fb4d94c`) | Line 3 (`9739d2a`) |
+| Check on the final commit | Line 2 (`30637d0`) | Line 3 (`ce289e6`) |
 |---|---|---|
 | Unit tests | 175/175, up from 144 at the baseline | 192/192, up from 179 at the baseline |
 | Replay output | 8/8 and 32/32 result files byte-identical | Checksums equal in 4/4 cells |
@@ -457,7 +457,7 @@ All 6 hypotheses were eliminated in screening and none entered confirmation. Res
 | Re-measured binaries | p4–p16 each have the same code section (`.text`) as the original Line 2 re-measure binaries. p0–p3 were newly built for this session | Each of the 13 has the same code section as the binary measured when that version landed |
 | Frozen files (`tools/`, `CMakeLists.txt`) | No difference from the baseline | No difference from the baseline |
 
-- **Line 1 passed fewer checks**: p0–p3 predate `574cf55` and have no `qty <= 0` check. They passed `check.sh` 32/32, but the mutation suite and ASan + UBSan in the table do not cover them, see 1.1.
+- **Line 1 passed fewer checks**: p0–p3 predate `fc4ddbf` and have no `qty <= 0` check. They passed `check.sh` 32/32, but the mutation suite and ASan + UBSan in the table do not cover them, see 1.1.
 - **The blind spot fixed in Line 2**: the call auction in the fuzz test left the book crossed for the whole session, so orders hidden outside the cage were never released and that path was not tested. Half of the seeds now skip the auction, and after every message in continuous trading the test checks that no releasable order is still hidden.
 - **What Line 3 cannot see**: memory-ordering errors and false sharing. The atomics, memory ordering and alignment in `spsc_queue.h` are unchanged.
 
