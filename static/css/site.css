@@ -993,12 +993,36 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   transition: transform .6s var(--ease);
 }
 .card:hover .card__thumb img { transform: scale(1.025); }
+.card__thumb--art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--paper-2) 55%, transparent);
+  color: color-mix(in srgb, var(--ink-2) 76%, var(--muted));
+  transition: color .25s ease, background-color .25s ease, border-color .25s ease;
+}
+.card__thumb--art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transition: transform .6s var(--ease);
+}
+@media (hover: hover) {
+  .card:hover .card__thumb--art {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--wash) 65%, var(--paper-2));
+    border-color: color-mix(in srgb, var(--accent) 32%, var(--hair));
+  }
+  .card:hover .card__thumb--art svg { transform: scale(1.03); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .area::before, .area__name, .area__arrow, .card::before, .card::after, .card__thumb img { transition: none; }
+  .area::before, .area__name, .area__arrow, .card::before, .card::after, .card__thumb img, .card__thumb--art svg { transition: none; }
 }
 :root[data-theme="dark"] .card__thumb img[src$=".svg"], :root[data-theme="black"] .card__thumb img[src$=".svg"] { filter: invert(.88) hue-rotate(180deg) saturate(1.1); }
-:root[data-theme="dark"] .card__thumb { background: #2b2827; }
-:root[data-theme="black"] .card__thumb { background: #141416; }
+:root[data-theme="dark"] .card__thumb:not(.card__thumb--art) { background: #2b2827; }
+:root[data-theme="black"] .card__thumb:not(.card__thumb--art) { background: #141416; }
 
 /* Life */
 .life-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin-top: 34px; }
@@ -2169,6 +2193,7 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   .filter__row--sub::before { display: none; }
   .card, .card.has-thumb { --bleed: 12px; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 22px 0; align-items: start; }
   .card__thumb { order: -1; aspect-ratio: 2.4 / 1; }
+  .card__thumb--art { display: none; }
   .card__meta { gap: 6px 10px; margin-bottom: 8px; }
   .card__meta time + span::before { content: none; }  /* the row wraps here: no dot at the start of a line */
   .card__title { font-size: 22px; margin-bottom: 8px; }
