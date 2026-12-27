@@ -29,15 +29,17 @@
       {{ if $list }}
         <div class="filter__row filter__row--sub" data-subs-for="{{ $k }}" role="toolbar" hidden>
           <button class="filter__chip is-active" type="button" data-sub="" aria-pressed="true">{{ i18n "subAll" }} <sup>{{ index $ix.count $k }}</sup></button>
-          {{ if eq $k "lowlatency" }}{{ with partial "arch-pages.html" $ }}
-            {{ $ch0 := index hugo.Data.chapters site.Language.Lang "0" }}
-            <button class="filter__chip" type="button" data-sub="ch0" aria-pressed="false">{{ $ch0.name }} <sup>{{ len . }}</sup></button>
-          {{ end }}{{ end }}
           {{ range $list }}
             <button class="filter__chip" type="button" data-sub="{{ .sub }}" aria-pressed="false">{{ .label }} <sup>{{ .n }}</sup></button>
           {{ end }}
+          {{ if eq $k "lowlatency" }}{{ with partial "arch-pages.html" $ }}
+            {{ $ch0 := index hugo.Data.chapters site.Language.Lang "0" }}
+            <span class="filter__sep" aria-hidden="true"></span>
+            <button class="filter__chip filter__chip--extra" type="button" data-sub="ch0" aria-pressed="false">{{ $ch0.name }} <sup>{{ len . }}</sup></button>
+          {{ end }}{{ end }}
           {{ if eq $k "algorithms" }}{{ with partial "contest-pages.html" $ }}
-            <button class="filter__chip" type="button" data-sub="contests" aria-pressed="false">{{ i18n "cat_contests" }} <sup>{{ len . }}</sup></button>
+            <span class="filter__sep" aria-hidden="true"></span>
+            <button class="filter__chip filter__chip--extra" type="button" data-sub="contests" aria-pressed="false">{{ i18n "cat_contests" }} <sup>{{ len . }}</sup></button>
           {{ end }}{{ end }}
         </div>
       {{ end }}

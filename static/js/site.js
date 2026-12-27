@@ -270,7 +270,7 @@
         var top = list.getBoundingClientRect().top;
         var under = filterBox ? filterBox.getBoundingClientRect().bottom : 0;
         if (subsBox && inner) {
-          var end = subsBox.classList.contains("is-open") ? inner.scrollHeight : parseFloat(getComputedStyle(inner).paddingTop) || 0;
+          var end = subsBox.classList.contains("is-open") ? inner.scrollHeight : 0;
           under += end - subsBox.getBoundingClientRect().height;
         }
         if (top < under) window.scrollBy({ top: top - under - 8, behavior: "instant" });
