@@ -45,6 +45,7 @@
   --rule: #d9bc76;       /* box borders and dividers: dark enough to read against white cards */
   --rule-soft: #e9dcb2;  /* the paler line, for small in-text chips */
   --rule-strong: #c49024;
+  --hair: color-mix(in srgb, var(--rule) 62%, transparent);  /* dividers drawn straight on the page: list rows, area columns */
   --gold: #c49024;
   --gold-soft: #e4cc7a;
   --accent: #0e9fa6;
@@ -90,6 +91,7 @@
   --rule: #6f6664;
   --rule-soft: #5d5654;
   --rule-strong: #908582;
+  --hair: var(--rule);
   --gold: #d9a0a4;
   --gold-soft: #7b716e;
   --accent: #c4646b;
@@ -121,6 +123,7 @@
   --rule: #26262a;
   --rule-soft: #26262a;
   --rule-strong: #3f3f46;
+  --hair: #2e2e33;
   --gold: #d9a0a4;
   --gold-soft: #1c1c1f;
   --accent: #c4646b;
@@ -138,8 +141,9 @@
   --shadow-lg: 0 2px 6px rgba(0, 0, 0, .5), 0 30px 60px -24px rgba(0, 0, 0, .8);
 }
 
-/* Corners: the site is rounded (pills, cards, code blocks). Two things are square on purpose: tables
-   (.table-wrap) and the table-of-contents rail and drawer at middle widths. */
+/* Corners: the site is rounded (pills, panels, code blocks). Three things are square on purpose: tables
+   (.table-wrap), the table-of-contents rail and drawer at middle widths, and the ruled lists that sit
+   straight on the page (.area-grid, .card-list). */
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html {
@@ -724,6 +728,9 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   letter-spacing: -.015em;
 }
 #recent .home-sec__head h2 { font-size: clamp(21px, 2.2vw, 26px); }
+/* The heading's rule is also the list's top rule. */
+#recent .home-sec__head { margin-bottom: 0; }
+#recent .card-list { border-top: 0; }
 .home-sec__more {
   display: inline-flex;
   gap: 6px;
@@ -737,45 +744,52 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
 .home-sec__more:hover span { transform: translateX(3px); }
 
 /* Core areas: four doors into the notes.
-   Home: one row of four, text only (the original look). Categories page (--art): 2 x 2 with an illustration. */
+   No box: a rule above, a rule below, hairlines between, all straight on the page.
+   Home: one row of four, text only. Categories page (--art): 2 x 2 with an illustration. */
 .area-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border: 1px solid var(--rule-strong);
-  border-radius: 14px;
-  overflow: hidden;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 27px, color-mix(in srgb, var(--gold-soft) 28%, transparent) 28px, transparent 29px),
-    var(--card);
-  box-shadow: var(--shadow);
+  border-top: 1px solid var(--rule-strong);
+  border-bottom: 1px solid var(--rule-strong);
 }
 .area {
   position: relative;
   display: block;
-  min-height: 148px;
-  padding: 16px 18px 14px;
-  border-right: 1px solid var(--rule);
-  transition: background-color .25s;
+  min-height: 152px;
+  padding: 18px 20px 14px;
+  border-right: 1px solid var(--hair);
 }
+/* Two classes, to win over .reveal-ready .reveal, whose transition would drop the hover fade. */
+.area-grid .area { transition: opacity .45s ease var(--d, 0ms), background-color .3s ease; }
 .area:last-child { border-right: 0; }
+/* On the top rule: a short gold tick at rest; on hover an accent line runs over it across the column. */
 .area::before {
   content: "";
   position: absolute;
-  top: 12px; right: 16px;
-  width: 32px; height: 8px;
-  border-top: 2px solid color-mix(in srgb, var(--gold) 45%, transparent);
-  transform: rotate(-1.8deg);
+  top: -1px; left: 0; right: 0;
+  height: 2px;
+  background:
+    linear-gradient(var(--accent), var(--accent)) left / 0 100% no-repeat,
+    linear-gradient(var(--gold), var(--gold)) left / 28px 100% no-repeat;
+  transition: background-size .5s var(--ease);
 }
-.area:hover { background: var(--wash); }
+.area:hover::before, .area:focus-visible::before { background-size: 100% 100%, 28px 100%; }
+.area:hover { background-color: color-mix(in srgb, var(--wash) 65%, transparent); }
+.area:focus-visible { outline-offset: -4px; }
 .area__text { display: flex; flex-direction: column; gap: 6px; height: 100%; }
-.area__index { font-family: var(--mono); font-size: 11px; color: var(--gold); }
+.area__index {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: .08em;
+  color: color-mix(in srgb, var(--gold) 76%, var(--ink));
+}
 .area__name {
   font-family: var(--serif);
   font-weight: 400;
-  font-size: 24px;
+  font-size: 26px;
   line-height: 1.08;
   color: var(--ink);
-  transition: color .2s;
 }
 .area:hover .area__name { color: var(--accent-ink); }
 /* Hover: an accent rule draws in under the name (left to right); nothing tilts or moves. */
@@ -794,17 +808,14 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   margin-top: auto;
   padding-top: 6px;
 }
-.area__count { font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
+.area__count { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
 .area__arrow {
-  display: grid;
-  place-items: center;
-  width: 28px; height: 28px;
-  border-radius: 999px;
-  border: 1px solid var(--rule);
+  font-size: 17px;
+  line-height: 1;
   color: var(--muted);
-  transition: all .3s var(--ease);
+  transition: transform .3s var(--ease), color .2s;
 }
-.area:hover .area__arrow { background: var(--accent); border-color: var(--accent); color: #fff; }
+.area:hover .area__arrow { transform: translateX(4px); color: var(--accent-ink); }
 
 /* Categories page variant: 2 x 2, illustration on the right */
 .area-grid--art { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -817,8 +828,8 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   padding: 24px 26px;
   border-right: 0;
 }
-.area-grid--art .area:nth-child(odd) { border-right: 1px solid var(--rule); }
-.area-grid--art .area:nth-child(-n + 2) { border-bottom: 1px solid var(--rule); }
+.area-grid--art .area:nth-child(odd) { border-right: 1px solid var(--hair); }
+.area-grid--art .area:nth-child(-n + 2) { border-bottom: 1px solid var(--hair); }
 .area-grid--art .area__text { align-self: stretch; }
 .area-grid--art .area__name { font-size: 34px; }
 .area__art { position: relative; display: block; color: var(--ink-2); }
@@ -839,45 +850,69 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
 
 .sub-head { margin: 40px 0 16px; font-family: var(--serif); font-weight: 400; font-size: 28px; line-height: 1.1; }
 
-/* Post cards: meta, title, summary, tags, thumbnail */
-.card-list { display: grid; gap: 10px; }
+/* Post list: a ledger, not a stack of boxes. Each .card is a row on the page itself, closed by a hairline
+   (border-bottom on every row, so rows hidden by the Blog filter never leave a stray or missing line). */
+.card-list { display: grid; border-top: 1px solid var(--hair); }
+.card-list[data-list] { border-top: 0; }  /* Blog page: the filter dock is right above */
 .card {
+  --bleed: 16px;  /* how far the hover wash reaches into the page margin; always less than --gutter */
+  /* Small text sits on the page, not on a white card: pull it toward the ink so it stays readable. */
+  --card-accent: color-mix(in srgb, var(--accent-ink) 76%, var(--ink));
+  --card-muted: color-mix(in srgb, var(--muted) 84%, var(--ink));
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  gap: 32px;
   align-items: center;
-  padding: 15px 18px;
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--card) 82%, transparent);
-  transition: border-color .25s, box-shadow .3s var(--ease), transform .3s var(--ease), background-color .25s;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--hair);
 }
-.card.has-thumb { grid-template-columns: minmax(0, 1fr) 210px; }
-.card:hover {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--wash) 50%, var(--card));
-  box-shadow: var(--shadow);
-  transform: translateY(-2px);
+.card.has-thumb { grid-template-columns: minmax(0, 1fr) 190px; }
+/* Hover: an accent rule grows down the left margin and a wash fades in from it; the row does not move. */
+.card::before, .card::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0;
+  left: calc(-1 * var(--bleed));
+  pointer-events: none;
 }
-.card__link { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.card::before {
+  right: calc(-1 * var(--bleed));
+  background: linear-gradient(90deg, var(--wash), color-mix(in srgb, var(--wash) 30%, transparent));
+  opacity: 0;
+  transition: opacity .25s ease;
+}
+.card::after {
+  width: 2px;
+  background: var(--accent);
+  transform: scaleY(0);
+  transform-origin: 50% 0;
+  transition: transform .35s var(--ease);
+}
+@media (hover: hover) {
+  .card:hover::before { opacity: 1; }
+  .card:hover::after { transform: none; }
+  .card:hover .card__title { color: var(--accent-ink); }
+}
+.card__link { position: absolute; inset: 0; z-index: 1; }
 .card__main, .card__thumb { position: relative; z-index: 2; pointer-events: none; min-width: 0; }
 .card__meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 4px 10px;
   margin-bottom: 5px;
   font-family: var(--mono);
   font-size: 11.5px;
-  color: var(--muted);
+  color: var(--card-muted);
 }
+.card__meta time + span::before { content: "·"; margin-right: 10px; color: var(--faint); }
 .card__series {
   font-family: var(--sans);
-  font-size: 13px;
-  font-weight: 650;
-  letter-spacing: .01em;
-  color: var(--accent-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: var(--card-accent);
 }
 /* Series number (#4, #2.1): big enough to find a note by its number at a glance. */
 .num-badge {
@@ -897,20 +932,24 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
 }
 :root[data-theme="dark"] .num-badge, :root[data-theme="black"] .num-badge { color: #fffaf4; }
 .num-badge--lg { height: 25px; padding: 0 9px; font-size: 14.5px; margin-left: 4px; }
-.card__badge { padding: 1px 6px; border: 1px solid var(--rule-strong); border-radius: 5px; font-size: 10.5px; }
+/* In a list row the number stays easy to find but is tinted, not solid, so the title leads.
+   Three classes, to win over the dark themes' .num-badge colour above. */
+.card .card__meta .num-badge { height: 20px; padding: 0 6px; border-radius: 3px; background: var(--wash); color: var(--card-accent); }
+.card .card__meta .topic-tag { height: auto; padding: 0; border: 0; border-radius: 0; font-size: 12.5px; color: color-mix(in srgb, var(--gold) 76%, var(--ink)); }
+.card__badge { padding: 1px 6px; border: 1px solid var(--rule-strong); border-radius: 3px; font-size: 10.5px; }
 .card__title {
   margin: 0 0 5px;
   font-family: var(--serif);
   font-weight: 400;
-  font-size: 21px;
+  font-size: 22px;
   line-height: 1.2;
   letter-spacing: -.01em;
   color: var(--ink);
   transition: color .2s;
 }
 :lang(zh) .card__title { line-height: 1.3; letter-spacing: 0; }
-.card:hover .card__title { color: var(--accent-ink); }
 .card__summary {
+  max-width: 70em;
   margin: 0;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -921,25 +960,23 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   color: var(--ink-2);
   opacity: .86;
 }
-.card__tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+.card__tags { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 6px; }
 .card__tags a {
   pointer-events: auto;
-  padding: 3px 8px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: var(--paper-2);
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 1;
-  color: var(--muted);
-  transition: all .2s;
+  padding: 3px 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--card-muted);
+  text-decoration: underline transparent;
+  text-underline-offset: 3px;
+  transition: color .2s, text-decoration-color .2s;
 }
-.card__tags a:hover { border-color: var(--accent); color: var(--accent-ink); background: var(--wash); }
+.card__tags a:hover { color: var(--accent-ink); text-decoration-color: currentColor; }
 .card__thumb {
   aspect-ratio: 16 / 10;
   overflow: hidden;
-  border-radius: 10px;
-  border: 1px solid var(--rule);
+  border-radius: 2px;
+  border: 1px solid var(--hair);
   background: #fff;
 }
 .card__thumb img {
@@ -950,7 +987,10 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   object-position: 50% 0;
   transition: transform .6s var(--ease);
 }
-.card:hover .card__thumb img { transform: scale(1.04); }
+.card:hover .card__thumb img { transform: scale(1.025); }
+@media (prefers-reduced-motion: reduce) {
+  .area::before, .area__name, .area__arrow, .card::before, .card::after, .card__thumb img { transition: none; }
+}
 :root[data-theme="dark"] .card__thumb img[src$=".svg"], :root[data-theme="black"] .card__thumb img[src$=".svg"] { filter: invert(.88) hue-rotate(180deg) saturate(1.1); }
 :root[data-theme="dark"] .card__thumb { background: #2b2827; }
 :root[data-theme="black"] .card__thumb { background: #141416; }
@@ -2068,10 +2108,11 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
 @media (max-width: 1080px) {
   .area-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .area:nth-child(2) { border-right: 0; }
-  .area:nth-child(-n + 2) { border-bottom: 1px solid var(--rule); }
+  .area:nth-child(-n + 2) { border-bottom: 1px solid var(--hair); }
   .area-grid--art .area { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .area__art { max-width: 280px; order: -1; }
-  .card.has-thumb { grid-template-columns: minmax(0, 1fr) 200px; }
+  .card { gap: 24px; }
+  .card.has-thumb { grid-template-columns: minmax(0, 1fr) 180px; }
 }
 
 @media (max-width: 900px) {
@@ -2126,9 +2167,9 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   .area-grid--art .area, .area-grid--art .area:nth-child(odd), .area-grid--art .area:nth-child(-n + 2) {
     display: block;
     min-height: 0;
-    padding: 14px 16px;
+    padding: 14px 2px;
     border-right: 0;
-    border-bottom: 1px solid var(--rule);
+    border-bottom: 1px solid var(--hair);
   }
   .area:last-child { border-bottom: 0; }
   .area__art, .area::before, .area__index { display: none; }
@@ -2142,7 +2183,6 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   .area__name { grid-area: name; justify-self: start; font-size: 24px; }
   .area__blurb { grid-area: blurb; font-size: 13.5px; line-height: 1.5; }
   .area__foot { grid-area: foot; margin: 0; padding: 0; gap: 10px; }
-  .area__arrow { width: 30px; height: 30px; }
   .filter-bar { position: static; margin-bottom: 14px; }
   .ref-entry--dock { display: none; }
   .filter { padding: 10px 12px; }
@@ -2155,12 +2195,14 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   .filter__row--sub::-webkit-scrollbar { display: none; }
   .filter__row--sub .filter__chip { flex: none; white-space: nowrap; }
   .filter__row--sub::before { display: none; }
-  .card, .card.has-thumb { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px; align-items: start; }
+  .card, .card.has-thumb { --bleed: 12px; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px 0; align-items: start; }
   .card__thumb { order: -1; aspect-ratio: 2.4 / 1; }
   .card__meta { gap: 6px 10px; margin-bottom: 8px; }
+  .card__meta time + span::before { content: none; }  /* the row wraps here: no dot at the start of a line */
   .card__title { font-size: 23px; margin-bottom: 8px; }
   .card__summary { font-size: 14.5px; -webkit-line-clamp: 3; }
-  .card__tags { margin-top: 12px; gap: 6px; }
+  .card__tags { margin-top: 8px; gap: 2px 16px; }
+  .card__tags a { padding: 5px 0; font-size: 13px; }
   .entry__link { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; padding: 18px 4px 18px 0; }
   .entry__date { grid-column: 1 / -1; font-size: 11.5px; }
   .entry__time { display: none; }

@@ -16,7 +16,8 @@
       {{ if $foreign }}<span class="card__badge" title="{{ i18n "englishOnlyTitle" }}">{{ i18n "englishOnly" }}</span>{{ end }}
     </div>
     <h3 class="card__title">{{ $s.title }}</h3>
-    <p class="card__summary">{{ with .Summary }}{{ . | plainify | htmlUnescape | truncate 230 }}{{ else }}{{ .Plain | truncate 230 }}{{ end }}</p>
+    {{/* Description first: it is plain prose, while the auto summary of a math post is raw $...$ source (cards do not load MathJax). */}}
+    <p class="card__summary">{{ with .Description }}{{ . | plainify | htmlUnescape | truncate 230 }}{{ else }}{{ with .Summary }}{{ . | plainify | htmlUnescape | truncate 230 }}{{ else }}{{ .Plain | truncate 230 }}{{ end }}{{ end }}</p>
     {{ with .Params.tags }}
       <div class="card__tags">
         {{ range first 5 . }}<a href="{{ "tags/" | relLangURL }}{{ . | urlize }}/">#{{ . }}</a>{{ end }}
