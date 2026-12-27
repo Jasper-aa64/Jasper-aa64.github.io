@@ -40,13 +40,13 @@ toc: true
 ### 1.1 收敛曲线与结果
 
 <figure style="margin:1.5em 0">
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px;">
-<a href="/images/projects/orderbook-opt/book-sparse-000001.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/book-sparse-000001.zh.svg" alt="稀疏回放 000001：17 个版本的中位耗时从 40.09 降到 10.28 ns/条，降幅最大的是 S1 和 v1。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a>
-<a href="/images/projects/orderbook-opt/book-sparse-300750.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/book-sparse-300750.zh.svg" alt="稀疏回放 300750：17 个版本的中位耗时从 53.41 降到 13.70 ns/条，降幅最大的是 S1 和 v1，其次是 v5。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a>
-<a href="/images/projects/orderbook-opt/book-dense-000001.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/book-dense-000001.zh.svg" alt="稠密回放 000001：17 个版本的中位耗时从 17.15 降到 9.86 ns/条，v1 之前基本持平，之后逐步下降。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a>
-<a href="/images/projects/orderbook-opt/book-dense-300750.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/book-dense-300750.zh.svg" alt="稠密回放 300750：17 个版本的中位耗时从 23.47 降到 13.41 ns/条，S1 用红点标出，慢了 0.61 ns。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a>
-</div>
-<figcaption>上排稀疏，下排稠密；左列 000001，右列 300750，同一排共用纵轴。每个点是各轮交错测量的中位数（稀疏 20 轮，稠密 10 轮）。蓝色实心点：比上一版快；空心点：未分辨；红点：变慢。图中标注的单步变化是配对差的均值，和两个中位数直接相减略有出入。稀疏 300750 的 20 轮里有 2 轮共出现 3 个异常读数，都保留在原始数据中。</figcaption>
+<p style="margin:0 0 8px;font-weight:600">稀疏（主指标）</p>
+<p style="margin:0 0 14px"><a href="/images/projects/orderbook-opt/book-sparse-000001.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/book-sparse-000001.zh.svg" alt="稀疏回放 000001：17 个版本的中位耗时从 40.09 降到 10.28 ns/条，降幅最大的是 S1 和 v1。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a></p>
+<p style="margin:0 0 18px"><a href="/images/projects/orderbook-opt/book-sparse-300750.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/book-sparse-300750.zh.svg" alt="稀疏回放 300750：17 个版本的中位耗时从 53.41 降到 13.70 ns/条，降幅最大的是 S1 和 v1，其次是 v5。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a></p>
+<p style="margin:0 0 8px;font-weight:600">稠密（护栏）</p>
+<p style="margin:0 0 14px"><a href="/images/projects/orderbook-opt/book-dense-000001.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/book-dense-000001.zh.svg" alt="稠密回放 000001：17 个版本的中位耗时从 17.15 降到 9.86 ns/条，v1 之前基本持平，之后逐步下降。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a></p>
+<p style="margin:0 0 10px"><a href="/images/projects/orderbook-opt/book-dense-300750.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/book-dense-300750.zh.svg" alt="稠密回放 300750：17 个版本的中位耗时从 23.47 降到 13.41 ns/条，S1 用红点标出，慢了 0.61 ns。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a></p>
+<figcaption>同一负载下两只股票共用纵轴。每个点标出各轮交错测量的中位数（稀疏 20 轮，稠密 10 轮）及该步改动名。蓝色实心点：比上一版快；空心点：未分辨；红点：变慢。稀疏 300750 的 20 轮里有 2 轮共出现 3 个异常读数，都保留在原始数据中。</figcaption>
 </figure>
 
 | 负载 | 股票 | 起点（ns/条） | 终点（ns/条） | 变化 | 内存峰值 |
@@ -159,13 +159,13 @@ M3 是网络和订单簿之间的模块。计时范围包括：解码每包 16 �
 ### 2.1 收敛曲线与结果
 
 <figure style="margin:1.5em 0">
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px;">
-<a href="/images/projects/orderbook-opt/line3-inorder-000001.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/line3-inorder-000001.zh.svg" alt="无丢包 000001：13 个版本的中位耗时从 41.01 平稳降到 14.56 ns/帧，每一步都更快。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a>
-<a href="/images/projects/orderbook-opt/line3-inorder-300750.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/line3-inorder-300750.zh.svg" alt="无丢包 300750：13 个版本的中位耗时从 41.53 平稳降到 14.86 ns/帧，每一步都更快。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a>
-<a href="/images/projects/orderbook-opt/line3-lossy-000001.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/line3-lossy-000001.zh.svg" alt="丢包 000001：13 个版本的中位耗时从 43.82 降到 17.34 ns/帧，每一步都更快。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a>
-<a href="/images/projects/orderbook-opt/line3-lossy-300750.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/line3-lossy-300750.zh.svg" alt="丢包 300750：13 个版本的中位耗时从 44.18 降到 17.69 ns/帧，最后一步 v12 未分辨。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a>
-</div>
-<figcaption>上排无丢包，下排丢包；左列 000001，右列 300750，四张图共用纵轴。每个点是各轮交错测量的中位数（无丢包 20 轮，丢包 10 轮）。蓝色实心点：比上一版快；空心点：未分辨。没有变慢的步骤。图中标注的单步变化是配对差的均值。</figcaption>
+<p style="margin:0 0 8px;font-weight:600">无丢包（主指标）</p>
+<p style="margin:0 0 14px"><a href="/images/projects/orderbook-opt/line3-inorder-000001.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/line3-inorder-000001.zh.svg" alt="无丢包 000001：13 个版本的中位耗时从 41.01 平稳降到 14.56 ns/帧，每一步都更快。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a></p>
+<p style="margin:0 0 18px"><a href="/images/projects/orderbook-opt/line3-inorder-300750.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/line3-inorder-300750.zh.svg" alt="无丢包 300750：13 个版本的中位耗时从 41.53 平稳降到 14.86 ns/帧，每一步都更快。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a></p>
+<p style="margin:0 0 8px;font-weight:600">丢包（护栏）</p>
+<p style="margin:0 0 14px"><a href="/images/projects/orderbook-opt/line3-lossy-000001.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/line3-lossy-000001.zh.svg" alt="丢包 000001：13 个版本的中位耗时从 43.82 降到 17.34 ns/帧，每一步都更快。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a></p>
+<p style="margin:0 0 10px"><a href="/images/projects/orderbook-opt/line3-lossy-300750.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/line3-lossy-300750.zh.svg" alt="丢包 300750：13 个版本的中位耗时从 44.18 降到 17.69 ns/帧，最后一步 v12 未分辨。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a></p>
+<figcaption>四张图共用纵轴。每个点标出各轮交错测量的中位数（无丢包 20 轮，丢包 10 轮）及该步改动名。蓝色实心点：比上一版快；空心点：未分辨。没有变慢的步骤。</figcaption>
 </figure>
 
 | 负载 | 股票 | 起点（ns/帧） | 终点（ns/帧） | 变化 | 内存峰值 |

@@ -1,56 +1,85 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 340" width="560" height="340" role="img" font-family="'Inter','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif">
-<title>300750 · 无丢包（主指标）  41.53 → 14.86 ns (−64.2%)</title>
-<style>.h{font-size:14px;font-weight:700;fill:#1f2328}.r{font-size:13px;font-weight:600;fill:#0969da}.g{stroke:#e2e8f0;stroke-width:1}.ax{stroke:#57606a;stroke-width:1.2}.tk{font-size:10.5px;fill:#57606a}.ph{font-size:10.5px;fill:#9a6700}.dv{stroke:#9a6700;stroke-width:1.1;stroke-dasharray:4 3}.ln{fill:none;stroke:#0969da;stroke-width:2.2;stroke-linejoin:round}.an{font-size:11.5px;fill:#1f2328}.ld{stroke:#8c959f;stroke-width:.9}.an.rg{fill:#cf222e;font-weight:600}.v{font-size:11.5px;font-weight:600;fill:#1f2328}.an,.v{paint-order:stroke;stroke:#ffffff;stroke-width:3px;stroke-linejoin:round}.ft{font-size:10px;fill:#6e7781}.b{fill:#57606a}.f{fill:#0969da}.u{fill:#fff;stroke:#0969da;stroke-width:1.8}.x{fill:#cf222e}</style>
-<rect x="0.5" y="0.5" width="559" height="339" rx="4" fill="#ffffff" stroke="#e5e7eb"/>
-<text class="h" x="16" y="25">300750 · 无丢包（主指标）</text>
-<text class="r" x="544" y="25" text-anchor="end">41.53 → 14.86 ns (−64.2%)</text>
-<text class="tk" x="16" y="50">ns/帧</text>
-<text class="tk" x="39" y="291.6" text-anchor="end">0</text>
-<line class="g" x1="46" y1="243.6" x2="544" y2="243.6"/>
-<text class="tk" x="39" y="247.2" text-anchor="end">10</text>
-<line class="g" x1="46" y1="199.2" x2="544" y2="199.2"/>
-<text class="tk" x="39" y="202.8" text-anchor="end">20</text>
-<line class="g" x1="46" y1="154.8" x2="544" y2="154.8"/>
-<text class="tk" x="39" y="158.4" text-anchor="end">30</text>
-<line class="g" x1="46" y1="110.4" x2="544" y2="110.4"/>
-<text class="tk" x="39" y="114.0" text-anchor="end">40</text>
-<line class="g" x1="46" y1="66.0" x2="544" y2="66.0"/>
-<text class="tk" x="39" y="69.6" text-anchor="end">50</text>
-<line class="ax" x1="46" y1="288" x2="544" y2="288"/><line class="ax" x1="46" y1="66" x2="46" y2="288"/>
-<text class="tk" x="60.0" y="304" text-anchor="middle">v0</text>
-<text class="tk" x="99.2" y="304" text-anchor="middle">v1</text>
-<text class="tk" x="138.3" y="304" text-anchor="middle">v2</text>
-<text class="tk" x="177.5" y="304" text-anchor="middle">v3</text>
-<text class="tk" x="216.7" y="304" text-anchor="middle">v4</text>
-<text class="tk" x="255.8" y="304" text-anchor="middle">v5</text>
-<text class="tk" x="295.0" y="304" text-anchor="middle">v6</text>
-<text class="tk" x="334.2" y="304" text-anchor="middle">v7</text>
-<text class="tk" x="373.3" y="304" text-anchor="middle">v8</text>
-<text class="tk" x="412.5" y="304" text-anchor="middle">v9</text>
-<text class="tk" x="451.7" y="304" text-anchor="middle">v10</text>
-<text class="tk" x="490.8" y="304" text-anchor="middle">v11</text>
-<text class="tk" x="530.0" y="304" text-anchor="middle">v12</text>
-<line class="ld" x1="177.5" y1="140.6" x2="177.5" y2="104.6"/>
-<text class="an" x="174.5" y="100.6" text-anchor="start">v3 −4.63 跳过空的缺口判定</text>
-<line class="ld" x1="216.7" y1="163.1" x2="216.7" y2="139.1"/>
-<text class="an" x="213.7" y="135.1" text-anchor="start">v4 −5.07 定长字段一次读完</text>
-<line class="ld" x1="412.5" y1="205.8" x2="412.5" y2="173.8"/>
-<text class="an" x="412.5" y="169.8" text-anchor="middle">v9 −3.99 字段留在寄存器</text>
-<path class="ln" d="M60.0,103.6 L99.2,115.9 L138.3,126.8 L177.5,146.6 L216.7,169.1 L255.8,170.6 L295.0,177.7 L334.2,192.8 L373.3,194.1 L412.5,211.8 L451.7,217.9 L490.8,220.4 L530.0,222.0"/>
-<circle class="b" cx="60.0" cy="103.6" r="3.5"/>
-<circle class="f" cx="99.2" cy="115.9" r="3.5"/>
-<circle class="f" cx="138.3" cy="126.8" r="3.5"/>
-<circle class="f" cx="177.5" cy="146.6" r="3.5"/>
-<circle class="f" cx="216.7" cy="169.1" r="3.5"/>
-<circle class="f" cx="255.8" cy="170.6" r="3.5"/>
-<circle class="f" cx="295.0" cy="177.7" r="3.5"/>
-<circle class="f" cx="334.2" cy="192.8" r="3.5"/>
-<circle class="f" cx="373.3" cy="194.1" r="3.5"/>
-<circle class="f" cx="412.5" cy="211.8" r="3.5"/>
-<circle class="f" cx="451.7" cy="217.9" r="3.5"/>
-<circle class="f" cx="490.8" cy="220.4" r="3.5"/>
-<circle class="f" cx="530.0" cy="222.0" r="3.5"/>
-<text class="v" x="53.0" y="93.6">41.53</text>
-<text class="v" x="537.0" y="212.0" text-anchor="end">14.86</text>
-<text class="ft" x="544" y="328" text-anchor="end">Ryzen 5 5600GT · WSL1 · 20 轮交错，取中位数 · 判定：95% 配对区间</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" width="1000" height="470" font-family="'Inter','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif">
+<rect x="0.5" y="0.5" width="999" height="469" rx="6" fill="#ffffff" stroke="#e5e7eb"/>
+<text x="78" y="34" font-size="16" font-weight="700" fill="#1f2328">300750 · 无丢包（主指标）</text>
+<text x="916" y="34" font-size="15" font-weight="600" fill="#0969da" text-anchor="end">41.53 → 14.86 ns/帧 (-64.2%)</text>
+<line x1="78" y1="400.0" x2="916" y2="400.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="404.0" font-size="12" fill="#57606a" text-anchor="end">0</text>
+<line x1="78" y1="332.0" x2="916" y2="332.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="336.0" font-size="12" fill="#57606a" text-anchor="end">13</text>
+<line x1="78" y1="264.0" x2="916" y2="264.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="268.0" font-size="12" fill="#57606a" text-anchor="end">26</text>
+<line x1="78" y1="196.0" x2="916" y2="196.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="200.0" font-size="12" fill="#57606a" text-anchor="end">39</text>
+<line x1="78" y1="128.0" x2="916" y2="128.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="132.0" font-size="12" fill="#57606a" text-anchor="end">52</text>
+<line x1="78" y1="128" x2="78" y2="400" stroke="#57606a" stroke-width="1.2"/>
+<line x1="78" y1="400" x2="916" y2="400" stroke="#57606a" stroke-width="1.2"/>
+<polyline points="78.0,182.8 147.8,197.2 217.7,210.1 287.5,233.4 357.3,260.0 427.2,261.7 497.0,270.1 566.8,287.8 636.7,289.3 706.5,310.2 776.3,317.4 846.2,320.4 916.0,322.2" fill="none" stroke="#0969da" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="78.0" y1="400" x2="78.0" y2="405" stroke="#57606a" stroke-width="1"/>
+<text x="78.0" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v0</text>
+<circle cx="78.0" cy="182.8" r="4.8" fill="#57606a" stroke="#ffffff" stroke-width="1.5"/>
+<text x="78.0" y="200.8" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">41.53</text>
+<text x="82.0" y="171.8" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 82.0 171.8)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v0 基线</text>
+<line x1="147.8" y1="400" x2="147.8" y2="405" stroke="#57606a" stroke-width="1"/>
+<text x="147.8" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v1</text>
+<circle cx="147.8" cy="197.2" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="147.8" y="215.2" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">38.77</text>
+<text x="151.8" y="186.2" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 151.8 186.2)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v1 校验和SIMD</text>
+<line x1="217.7" y1="400" x2="217.7" y2="405" stroke="#57606a" stroke-width="1"/>
+<text x="217.7" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v2</text>
+<circle cx="217.7" cy="210.1" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="217.7" y="228.1" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">36.31</text>
+<text x="221.7" y="199.1" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 221.7 199.1)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v2 直通不包装</text>
+<line x1="287.5" y1="400" x2="287.5" y2="405" stroke="#57606a" stroke-width="1"/>
+<text x="287.5" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v3</text>
+<circle cx="287.5" cy="233.4" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="287.5" y="251.4" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">31.85</text>
+<text x="291.5" y="222.4" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 291.5 222.4)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v3 跳缺口判定</text>
+<line x1="357.3" y1="400" x2="357.3" y2="405" stroke="#57606a" stroke-width="1"/>
+<text x="357.3" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v4</text>
+<circle cx="357.3" cy="260.0" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="357.3" y="278.0" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">26.77</text>
+<text x="361.3" y="249.0" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 361.3 249.0)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v4 定长解码</text>
+<line x1="427.2" y1="400" x2="427.2" y2="405" stroke="#57606a" stroke-width="1"/>
+<text x="427.2" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v5</text>
+<circle cx="427.2" cy="261.7" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="427.2" y="279.7" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">26.44</text>
+<text x="431.2" y="250.7" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 431.2 250.7)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v5 单次类型分支</text>
+<line x1="497.0" y1="400" x2="497.0" y2="405" stroke="#57606a" stroke-width="1"/>
+<text x="497.0" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v6</text>
+<circle cx="497.0" cy="270.1" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="497.0" y="288.1" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">24.83</text>
+<text x="501.0" y="259.1" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 501.0 259.1)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v6 无分支映射</text>
+<line x1="566.8" y1="400" x2="566.8" y2="405" stroke="#57606a" stroke-width="1"/>
+<text x="566.8" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v7</text>
+<circle cx="566.8" cy="287.8" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="566.8" y="305.8" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">21.44</text>
+<text x="570.8" y="276.8" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 570.8 276.8)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v7 校验和展开</text>
+<line x1="636.7" y1="400" x2="636.7" y2="405" stroke="#57606a" stroke-width="1"/>
+<text x="636.7" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v8</text>
+<circle cx="636.7" cy="289.3" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="636.7" y="307.3" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">21.16</text>
+<text x="640.7" y="278.3" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 640.7 278.3)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v8 入队少复制</text>
+<line x1="706.5" y1="400" x2="706.5" y2="405" stroke="#57606a" stroke-width="1"/>
+<text x="706.5" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v9</text>
+<circle cx="706.5" cy="310.2" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="706.5" y="328.2" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">17.17</text>
+<text x="710.5" y="299.2" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 710.5 299.2)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v9 寄存器直传</text>
+<line x1="776.3" y1="400" x2="776.3" y2="405" stroke="#57606a" stroke-width="1"/>
+<text x="776.3" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v10</text>
+<circle cx="776.3" cy="317.4" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="776.3" y="335.4" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">15.80</text>
+<text x="780.3" y="306.4" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 780.3 306.4)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v10 跳过延后读</text>
+<line x1="846.2" y1="400" x2="846.2" y2="405" stroke="#57606a" stroke-width="1"/>
+<text x="846.2" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v11</text>
+<circle cx="846.2" cy="320.4" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="846.2" y="338.4" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">15.21</text>
+<text x="850.2" y="309.4" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 850.2 309.4)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v11 帧头8B整比</text>
+<line x1="916.0" y1="400" x2="916.0" y2="405" stroke="#57606a" stroke-width="1"/>
+<text x="916.0" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v12</text>
+<circle cx="916.0" cy="322.2" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="916.0" y="340.2" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">14.86</text>
+<text x="920.0" y="311.2" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 920.0 311.2)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v12 先判重复</text>
+<text x="24" y="264.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="middle" transform="rotate(-90 24 264.0)">中位耗时 (ns/帧)</text>
+<text x="916" y="456" font-size="11" fill="#6e7781" text-anchor="end">WSL1 Linux · 20 轮交错中位数 · 终版 91×2 变异体 + ASan/UBSan</text>
 </svg>
