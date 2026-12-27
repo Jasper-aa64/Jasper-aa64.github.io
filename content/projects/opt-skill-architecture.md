@@ -343,7 +343,7 @@ An optimization line moves through five stages and returns to stage 2 after each
 
 4. **A continuous line on `szse-orderbook` (December 2026)**
    - **Target**: the core rebuild path of the [Shenzhen order book](/zh/projects/orderbook-structure/) (`ArrayBook`, `OrderStore`, `BookBuilderSZ`, `PriceCageSZ`), timed on single-stock sparse (primary) and dense (guard) workloads within a 4,000-process budget (3,966 used).
-   - **Result**: 19 hypotheses, 12 landed commits (`ce7188f`). In the 13-arm interleaved final re-measure (780 processes, 95% paired intervals):
+   - **Result**: 19 hypotheses, 12 landed commits (`fb4d94c`). In the 13-arm interleaved final re-measure (780 processes, 95% paired intervals):
      - Sparse: `000001` fell from `35.57` to `10.47 ns/tick` (`−70.6%`) and `300750` from `42.64` to `14.14 ns/tick` (`−66.8%`). Most of that comes from v1 (pool-sized hash index, peak RSS −50.7% / −39.7%), which benefits from a warm single-stock table and does not carry over directly to a full channel.
      - Dense (guard): `000001` fell from `16.66` to `10.13 ns/tick` (`−39.2%`) and `300750` from `23.30` to `14.14 ns/tick` (`−39.3%`).
    - **What it exposed**:

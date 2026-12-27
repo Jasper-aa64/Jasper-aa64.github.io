@@ -6,7 +6,7 @@ description: "深交所逐笔行情到订单簿项目的完整代码结构。实
 weight: 4
 toc: true
 ---
-这个项目实现了一条完整的深交所逐笔行情到订单簿链路：从 UDP 组播收包、Binary 协议解码、频道序号缺口检测与 TCP 390094 重传，一直到逐笔重建与数组版订单簿。数据结构选型在 [#24 订单簿设计](/zh/posts/order-book-design/)里讲过，各阶段的踩坑与测速分析见[复盘](../orderbook-retrospective/)；这篇讲清楚整套代码现在的分层、核心机制、深交所业务规则与设计取舍。
+这个项目实现了一条完整的深交所逐笔行情到订单簿链路：从 UDP 组播收包、Binary 协议解码、频道序号缺口检测与 TCP 390094 重传，一直到逐笔重建与数组版订单簿。代码在 [GitHub（szse-orderbook）](https://github.com/Jasper-aa64/szse-orderbook)，数据结构选型在 [#24 订单簿设计](/zh/posts/order-book-design/)里讲过，各阶段的踩坑与测速分析见[复盘](../orderbook-retrospective/)；这篇讲清楚整套代码现在的分层、核心机制、深交所业务规则与设计取舍。
 
 ## 1. 整体架构
 
