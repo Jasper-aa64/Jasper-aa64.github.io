@@ -8,7 +8,7 @@
   <div class="hero-sheet reveal">
     <div class="hero__copy">
       {{/* The left column shows writing activity (posts per month) instead of a self-introduction. */}}
-      <div class="hero__chart-wrap">{{ partial "month-chart.html" (dict "posts" $posts "class" "hero__chart" "h" 280) }}</div>
+      <div class="hero__chart-wrap">{{ partial "month-chart.html" (dict "posts" $posts "class" "hero__chart" "h" 380) }}</div>
       <div class="hero__actions">
         <a class="btn btn--solid" href="{{ "posts/" | relLangURL }}">{{ i18n "catAll" }} <span aria-hidden="true">→</span></a>
         <a class="btn" href="{{ site.Params.github }}" rel="me">GitHub <span aria-hidden="true">↗</span></a>
