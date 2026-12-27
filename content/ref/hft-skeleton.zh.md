@@ -5,7 +5,7 @@ date: 2026-12-10
 slug: "hft-skeleton"
 chapter: "0"
 categories: [Systems]
-weight: 16
+weight: 13
 toc: true
 mermaid: true
 ---

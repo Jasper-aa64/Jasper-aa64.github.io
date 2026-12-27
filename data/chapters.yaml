@@ -1,6 +1,6 @@
 # Chapters of the source notes (trading-system-notes). Low-latency posts set `chapter: N` in front matter;
 # the Notes page and the Categories page group them by these names.
-# "0" is the architecture chapter: overview pages that live in /ref (they set `chapter: "0"` and are listed with the notes); empty n = no numeral.
+# "0" is the architecture chapter: overview pages that live in /ref (they set `chapter: "0"` and appear only under their own chip via arch-pages.html, not in All); empty n = no numeral.
 en:
   "0": { n: "", name: "Trading System Architecture" }
   "1": { n: "Ch. 1", name: "Low-Latency Systems Development" }

@@ -1,0 +1,18 @@
+{{/* Architecture overview pages (/ref pages with `chapter: "0"`). They stay out of `posts-all.html`
+     (not counted in All / Low-Latency All / Archives / About), and appear only under the Blog page's
+     Low-Latency → Trading System Architecture chip (`data-only`, site.js), ordered by front matter `weight`. */}}
+{{ $own := slice }}
+{{ range where (where site.RegularPages "Section" "ref") "Params.chapter" "ne" nil }}
+  {{ if eq (string .Params.chapter) "0" }}{{ $own = $own | append . }}{{ end }}
+{{ end }}
+{{ $res := $own }}
+{{ if ne site.Language.Lang "en" }}
+  {{ $other := slice }}
+  {{ range hugo.Sites }}{{ if eq .Language.Lang "en" }}
+    {{ range where (where .RegularPages "Section" "ref") "Params.chapter" "ne" nil }}
+      {{ if eq (string .Params.chapter) "0" }}{{ $other = $other | append . }}{{ end }}
+    {{ end }}
+  {{ end }}{{ end }}
+  {{ $res = partial "merge-lang.html" (dict "own" $own "other" $other) }}
+{{ end }}
+{{ return sort $res "Weight" "asc" }}

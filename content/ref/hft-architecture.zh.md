@@ -5,7 +5,7 @@ date: 2026-12-08
 slug: "hft-architecture"
 chapter: "0"
 categories: [Systems]
-weight: 14
+weight: 12
 toc: true
 ---
 

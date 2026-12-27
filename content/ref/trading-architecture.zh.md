@@ -6,7 +6,7 @@ lastmod: 2026-12-08
 slug: "trading-architecture"
 chapter: "0"
 categories: [Systems]
-weight: 15
+weight: 14
 toc: true
 math: true
 ---
