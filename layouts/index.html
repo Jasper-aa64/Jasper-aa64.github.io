@@ -4,73 +4,74 @@
 {{ $recent := sort (sort $posts "Title" "desc") "Date" "desc" }}
 
 <section class="hero wrap">
-  <div class="hero__copy">
-    <h1 class="sr-only">{{ site.Title }}</h1>
-    {{/* The left column shows writing activity (posts per month) instead of a self-introduction. */}}
-    <div class="reveal hero__chart-wrap">{{ partial "month-chart.html" (dict "posts" $posts "class" "hero__chart" "h" 400) }}</div>
-    <div class="hero__actions reveal">
-      <a class="btn btn--solid" href="{{ "posts/" | relLangURL }}">{{ i18n "catAll" }} <span aria-hidden="true">→</span></a>
-      <a class="btn" href="{{ site.Params.github }}" rel="me">GitHub <span aria-hidden="true">↗</span></a>
-      {{ if site.Params.showCV }}<a class="btn" href="/files/cv.pdf" target="_blank" rel="noopener">{{ i18n "cv" }} <span aria-hidden="true">↗</span></a>{{ end }}
+  <h1 class="sr-only">{{ site.Title }}</h1>
+  <div class="hero-sheet reveal">
+    <div class="hero__copy">
+      {{/* The left column shows writing activity (posts per month) instead of a self-introduction. */}}
+      <div class="hero__chart-wrap">{{ partial "month-chart.html" (dict "posts" $posts "class" "hero__chart" "h" 360) }}</div>
+      <div class="hero__actions">
+        <a class="btn btn--solid" href="{{ "posts/" | relLangURL }}">{{ i18n "catAll" }} <span aria-hidden="true">→</span></a>
+        <a class="btn" href="{{ site.Params.github }}" rel="me">GitHub <span aria-hidden="true">↗</span></a>
+        {{ if site.Params.showCV }}<a class="btn" href="/files/cv.pdf" target="_blank" rel="noopener">{{ i18n "cv" }} <span aria-hidden="true">↗</span></a>{{ end }}
+      </div>
     </div>
+    {{/* Wide screens: chart + actions | auto-sliding showcase | stats + tags inside one unified sheet.
+         Showcase = posts with `featured: true`, else the latest posts that have a picture. Hidden below 1200px. */}}
+    {{ $pool := where $recent "Params.featured" true }}
+    {{ if not $pool }}{{ $pool = $recent }}{{ end }}
+    {{ $slides := slice }}
+    {{ range $pool }}{{ $pg := . }}{{ if lt (len $slides) 6 }}{{ with partial "thumb.html" $pg }}{{ $slides = $slides | append (dict "p" $pg "t" .) }}{{ end }}{{ end }}{{ end }}
+    {{ with $slides }}
+    <section class="showcase" data-showcase aria-roledescription="carousel" aria-label="{{ i18n "showcaseLabel" }}">
+      <div class="showcase__stage">
+        {{ range $i, $sl := . }}{{ $s := partial "series.html" $sl.p }}
+          <a class="slide{{ if not $i }} is-active{{ end }}" href="{{ $sl.p.RelPermalink }}" aria-roledescription="slide"{{ if $i }} aria-hidden="true" tabindex="-1"{{ end }}>
+            <span class="slide__media">
+              <img src="{{ $sl.t }}" alt="" {{ if $i }}loading="lazy" {{ end }}decoding="async">
+              <span class="slide__chip">{{ $s.label }}{{ with $s.num }}<b>{{ . }}</b>{{ end }}</span>
+            </span>
+            <span class="slide__body">
+              <strong class="slide__title">{{ $s.title }}</strong>
+              <span class="slide__sum">{{ with $sl.p.Description }}{{ . | plainify | htmlUnescape | truncate 140 }}{{ else }}{{ with $sl.p.Summary }}{{ . | plainify | htmlUnescape | truncate 140 }}{{ else }}{{ $sl.p.Plain | truncate 140 }}{{ end }}{{ end }}</span>
+            </span>
+          </a>
+        {{ end }}
+        <span class="showcase__count" aria-hidden="true"><b data-count>01</b><i>/</i>{{ printf "%02d" (len .) }}</span>
+      </div>
+      <div class="showcase__bar">
+        <div class="showcase__progress">
+          {{ range $i, $sl := . }}<button type="button" class="showcase__seg{{ if not $i }} is-on{{ end }}" data-go="{{ $i }}" aria-label="{{ add $i 1 }} / {{ len $slides }}"><i></i></button>{{ end }}
+        </div>
+        <button type="button" class="showcase__nav" data-step="-1" aria-label="{{ i18n "prevPost" }}"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" class="showcase__nav" data-step="1" aria-label="{{ i18n "nextPost" }}"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </section>
+    {{ end }}
+    {{ $words := 0 }}{{ range $posts }}{{ $words = add $words .WordCount }}{{ end }}
+    <aside class="hero__panel" aria-label="{{ i18n "statsLabel" }}">
+      <dl class="stats">
+        <div class="stats__item">
+          <dt>{{ i18n "statNotes" }}</dt>
+          <dd><a href="{{ "posts/" | relLangURL }}">{{ len $posts }}</a></dd>
+        </div>
+        <div class="stats__item">
+          <dt>{{ i18n "statWords" }}</dt>
+          <dd>{{ if eq site.Language.Lang "zh" }}{{ lang.FormatNumber 1 (div (float $words) 10000) }}<small>万</small>{{ else }}{{ lang.FormatNumber 0 (div (float $words) 1000) }}<small>k</small>{{ end }}</dd>
+        </div>
+        <div class="stats__item">
+          <dt>{{ i18n "statUpdated" }}</dt>
+          {{ with index $recent 0 }}<dd class="stats__date"><a href="{{ .RelPermalink }}"><time datetime="{{ .Date.Format `2006-01-02` }}"><span class="stats__year">{{ .Date.Format "2006" }}</span>{{ .Date.Format "01" }}<span class="stats__sep">·</span>{{ .Date.Format "02" }}</time></a></dd>{{ end }}
+        </div>
+      </dl>
+      <p class="hero__panel-label">{{ i18n "topTags" }}</p>
+      <div class="tag-cloud tag-cloud--hero">
+        {{ range first 14 (partial "tag-list.html" .) }}<a class="tag" href="{{ .u }}">{{ .t }}<sup>{{ .n }}</sup></a>{{ end }}
+        <a class="tag tag--more" href="{{ "categories/" | relLangURL }}">{{ i18n "allTags" }} →</a>
+        {{/* The brain lives in the panel's bottom-right corner; the panel clips its flight. */}}
+        <span class="hero__mascot" aria-hidden="true">{{ partial "brain-mascot.html" . }}</span>
+      </div>
+    </aside>
   </div>
-  {{/* Photos are kept in data/profile.yaml but not shown for now.
-       Wide screens: intro | auto-sliding showcase | notebook panel. Showcase = posts with `featured: true`,
-       else the latest posts that have a picture. Hidden below 1200px. */}}
-  {{ $pool := where $recent "Params.featured" true }}
-  {{ if not $pool }}{{ $pool = $recent }}{{ end }}
-  {{ $slides := slice }}
-  {{ range $pool }}{{ $pg := . }}{{ if lt (len $slides) 6 }}{{ with partial "thumb.html" $pg }}{{ $slides = $slides | append (dict "p" $pg "t" .) }}{{ end }}{{ end }}{{ end }}
-  {{ with $slides }}
-  <section class="showcase reveal" data-showcase aria-roledescription="carousel" aria-label="{{ i18n "showcaseLabel" }}">
-    <div class="showcase__stage">
-      {{ range $i, $sl := . }}{{ $s := partial "series.html" $sl.p }}
-        <a class="slide{{ if not $i }} is-active{{ end }}" href="{{ $sl.p.RelPermalink }}" aria-roledescription="slide"{{ if $i }} aria-hidden="true" tabindex="-1"{{ end }}>
-          <span class="slide__media">
-            <img src="{{ $sl.t }}" alt="" {{ if $i }}loading="lazy" {{ end }}decoding="async">
-            <span class="slide__chip">{{ $s.label }}{{ with $s.num }}<b>{{ . }}</b>{{ end }}</span>
-          </span>
-          <span class="slide__body">
-            <strong class="slide__title">{{ $s.title }}</strong>
-            <span class="slide__sum">{{ with $sl.p.Summary }}{{ . | plainify | htmlUnescape | truncate 140 }}{{ else }}{{ $sl.p.Plain | truncate 140 }}{{ end }}</span>
-          </span>
-        </a>
-      {{ end }}
-      <span class="showcase__count" aria-hidden="true"><b data-count>01</b><i>/</i>{{ printf "%02d" (len .) }}</span>
-    </div>
-    <div class="showcase__bar">
-      <div class="showcase__progress">
-        {{ range $i, $sl := . }}<button type="button" class="showcase__seg{{ if not $i }} is-on{{ end }}" data-go="{{ $i }}" aria-label="{{ add $i 1 }} / {{ len $slides }}"><i></i></button>{{ end }}
-      </div>
-      <button type="button" class="showcase__nav" data-step="-1" aria-label="{{ i18n "prevPost" }}"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button type="button" class="showcase__nav" data-step="1" aria-label="{{ i18n "nextPost" }}"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    </div>
-  </section>
-  {{ end }}
-  {{ $words := 0 }}{{ range $posts }}{{ $words = add $words .WordCount }}{{ end }}
-  <aside class="hero__panel reveal" aria-label="{{ i18n "statsLabel" }}">
-    <dl class="stats">
-      <div class="stats__item">
-        <dt>{{ i18n "statNotes" }}</dt>
-        <dd><a href="{{ "posts/" | relLangURL }}">{{ len $posts }}</a></dd>
-      </div>
-      <div class="stats__item">
-        <dt>{{ i18n "statWords" }}</dt>
-        <dd>{{ if eq site.Language.Lang "zh" }}{{ lang.FormatNumber 1 (div (float $words) 10000) }}<small>万</small>{{ else }}{{ lang.FormatNumber 0 (div (float $words) 1000) }}<small>k</small>{{ end }}</dd>
-      </div>
-      <div class="stats__item">
-        <dt>{{ i18n "statUpdated" }}</dt>
-        {{ with index $recent 0 }}<dd class="stats__date"><a href="{{ .RelPermalink }}"><time datetime="{{ .Date.Format `2006-01-02` }}"><span class="stats__year">{{ .Date.Format "2006" }}</span>{{ .Date.Format "01" }}<span class="stats__sep">·</span>{{ .Date.Format "02" }}</time></a></dd>{{ end }}
-      </div>
-    </dl>
-    <p class="hero__panel-label">{{ i18n "topTags" }}</p>
-    <div class="tag-cloud tag-cloud--hero">
-      {{ range first 14 (partial "tag-list.html" .) }}<a class="tag" href="{{ .u }}">{{ .t }}<sup>{{ .n }}</sup></a>{{ end }}
-      <a class="tag tag--more" href="{{ "categories/" | relLangURL }}">{{ i18n "allTags" }} →</a>
-      {{/* The brain lives in the panel's bottom-right corner; the panel clips its flight. */}}
-      <span class="hero__mascot" aria-hidden="true">{{ partial "brain-mascot.html" . }}</span>
-    </div>
-  </aside>
 </section>
 
 <section class="home-sec home-sec--areas wrap" id="areas" aria-label="{{ i18n "categoriesTitle" }}">

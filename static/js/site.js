@@ -612,13 +612,21 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(setFly);
   }
 
-  /* ---------- Brain mascot: a fresh balloon colour every loop ---------- */
+  /* ---------- Brain mascot: a fresh balloon colour every loop (never repeating twice in a row) ---------- */
   var colors = ["#fb7185", "#f59e0b", "#34d399", "#38bdf8", "#a78bfa", "#f472b6", "#facc15", "#4ade80", "#fb923c"];
-  var pick = function () { return colors[Math.floor(Math.random() * colors.length)]; };
   document.querySelectorAll(".p2-brain-icon").forEach(function (icon) {
+    var last = "";
+    var pick = function () {
+      var next = last;
+      while (next === last) next = colors[Math.floor(Math.random() * colors.length)];
+      last = next;
+      return next;
+    };
     icon.style.setProperty("--p2-balloon-color", pick());
     icon.addEventListener("animationiteration", function (e) {
-      if (e.animationName === "p2BrainFloat") icon.style.setProperty("--p2-balloon-color", pick());
+      if (e.animationName === "p2BrainFloat" || e.animationName === "p2BrainFlyOut") {
+        icon.style.setProperty("--p2-balloon-color", pick());
+      }
     });
   });
 

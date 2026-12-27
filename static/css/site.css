@@ -439,18 +439,23 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
 .reveal-ready .reveal.is-in { opacity: 1; }
 
 /* ==========================================================================
-   Home
+   Home — Unified editorial hero sheet (matching .area-grid directly below)
    ========================================================================== */
 .hero {
   position: relative;
+  padding-top: clamp(24px, 3.6vw, 44px);
+  padding-bottom: clamp(12px, 1.8vw, 22px);
+}
+.hero-sheet {
   display: grid;
-  /* Left column hugs its content, the panel takes the rest: no dead band in the middle. */
-  grid-template-columns: max-content minmax(0, 520px);
-  justify-content: space-between;
-  align-items: center;
-  gap: clamp(28px, 4vw, 64px);
-  padding-top: clamp(36px, 5vw, 64px);
-  padding-bottom: clamp(12px, 2vw, 24px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--card) 90%, transparent);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  overflow: clip;
 }
 .hero::before {
   content: "";
@@ -524,16 +529,16 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
 .hero__name { align-self: flex-end; }
 
 
-/* Notebook panel beside the name: counts, last update, most used tags. */
+/* Notebook panel (right column of .hero-sheet): counts, last update, most used tags, brain mascot. */
 .hero__panel {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   overflow: hidden;
   overflow: clip;
-  padding: clamp(20px, 2.2vw, 28px);
-  border: 1px solid var(--rule);
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--card) 88%, transparent);
-  box-shadow: var(--shadow);
+  padding: clamp(20px, 2vw, 26px);
+  border-left: 1px solid var(--rule);
 }
 .stats {
   display: grid;
@@ -579,16 +584,12 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
 }
 .tag-cloud--hero { gap: 8px; }
 
-/* Showcase: wide screens only. A framed picture with glass labels, cross-fading between posts;
-   segmented progress bars along the bottom fill while it plays (and pause on hover). */
+/* Showcase: wide screens only, integrated as the center column of .hero-sheet. */
 .showcase {
   display: none;
   min-width: 0;
-  padding: 10px;
-  border: 1px solid var(--rule);
-  border-radius: 20px;
-  background: var(--card);
-  box-shadow: var(--shadow);
+  padding: 16px 18px 14px;
+  border-left: 1px solid var(--rule);
 }
 .showcase__stage { position: relative; min-height: 300px; }
 .slide {
@@ -691,27 +692,12 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
 .showcase__nav:active { transform: scale(.92); }
 
 @media (min-width: 1200px) {
-  /* Three columns of equal height: intro | showcase | panel; showcase and panel share the width equally. */
-  .hero {
-    /* Equal thirds: the intro gets as much room as the showcase and the panel, so it never looks squeezed. */
-    /* The showcase reaches a little further left; the panel keeps a full third. */
-    grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr) minmax(0, 1fr);
-    justify-content: stretch;
-    align-items: stretch;
-    gap: clamp(28px, 2.6vw, 44px);
+  /* Unified 3-column editorial spread: chart + actions | showcase | stats + tags. */
+  .hero-sheet {
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1.16fr) minmax(0, .92fr);
   }
-  /* Intro: kicker on the top edge, buttons on the bottom edge, name and topics in between. */
-  .hero__copy { display: flex; flex-direction: column; justify-content: space-between; gap: 22px; }
-  .hero__copy .eyebrow { margin: 0 auto; }
-  .hero__title { font-size: clamp(84px, 9.2vw, 136px); }
-  .hero__hello { font-size: .36em; margin-bottom: .1em; }
-  .hero__topics { font-size: 17px; column-gap: 12px; margin-top: 22px; }
-  .hero__actions { gap: 10px; margin-top: 0; }
-  /* The stage fills whatever height the row has; the slides never set the height themselves. */
   .showcase { display: flex; flex-direction: column; }
   .showcase__stage { flex: 1; }
-  .hero__panel { display: flex; flex-direction: column; }
-
 }
 .tag-cloud--hero .tag { height: 30px; padding: 0 11px; font-size: 13px; background: var(--paper-top); }
 .tag-cloud--hero .tag sup { margin-left: 4px; font-family: var(--mono); color: var(--faint); }
@@ -2059,9 +2045,8 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
 }
 
 @media (max-width: 900px) {
-  .hero { grid-template-columns: minmax(0, 1fr); }
-  .hero { gap: 28px; }
-  .hero__panel { max-width: 620px; }
+  .hero-sheet { grid-template-columns: minmax(0, 1fr); }
+  .hero__panel { border-left: 0; border-top: 1px solid var(--rule); }
   .life-grid { grid-template-columns: minmax(0, 1fr); }
   .year-group { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .year-group__year { position: static; margin: 12px 0 6px; font-size: 34px; }
@@ -2174,7 +2159,8 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
 }
 
 @media (max-width: 760px) {
-  .hero__panel { padding: 18px 18px 20px; border-radius: 16px; }
+  .hero-sheet { border-radius: 16px; }
+  .hero__panel { padding: 18px 18px 20px; }
   /* Phones: fewer tags, so the panel does not push the categories off the first screen. */
   .tag-cloud--hero .tag:nth-child(n + 9):not(.tag--more) { display: none; }
 }
@@ -2757,23 +2743,68 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--rule-str
 @media (max-width: 760px) { .heading-anchor { display: none; } }
 
 /* ==========================================================================
-   Home hero, left column: posts per month (same chart as the About page) instead of a self-introduction.
+   Home hero, left column inside .hero-sheet: monthly bar chart + docked action footer.
    ========================================================================== */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.hero__copy { width: clamp(300px, 40vw, 520px); }
-.hero__chart-wrap { width: 100%; }
-.hero__chart .about-chart__m, .hero__chart .about-chart__n { font-size: 18px; }
-@media (min-width: 1200px) {
-  .hero__copy { width: auto; }
-  .hero__chart-wrap { flex: 1; display: flex; }
-  .hero__chart { flex: 1; display: flex; flex-direction: column; }
-  .hero__chart svg { margin-top: auto; margin-bottom: auto; }
+.hero__copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
-@media (max-width: 900px) {
-  .hero__copy { width: 100%; max-width: 620px; }
+.hero__chart-wrap {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  width: 100%;
+}
+.hero__chart {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: clamp(20px, 2vw, 24px) clamp(18px, 2vw, 24px) 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.hero__chart svg { margin-top: auto; margin-bottom: auto; }
+.hero__chart .about-chart__m, .hero__chart .about-chart__n { font-size: 18px; }
+.hero-sheet .hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-top: 0;
+  padding: 14px clamp(18px, 2vw, 24px);
+  border-top: 1px solid var(--rule);
+  background: color-mix(in srgb, var(--paper) 42%, transparent);
+}
+.hero-sheet .hero__actions .btn {
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 550;
+}
+:root[data-theme="dark"] .hero-sheet .hero__actions .btn--solid,
+:root[data-theme="black"] .hero-sheet .hero__actions .btn--solid {
+  background: color-mix(in srgb, var(--accent) 26%, var(--card));
+  border-color: color-mix(in srgb, var(--accent) 72%, transparent);
+  color: var(--ink);
+}
+:root[data-theme="dark"] .hero-sheet .hero__actions .btn--solid:hover,
+:root[data-theme="black"] .hero-sheet .hero__actions .btn--solid:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
 }
 @media (max-width: 760px) {
   .hero__chart .about-chart__m, .hero__chart .about-chart__n { font-size: 18px; }
+  .hero-sheet .hero__actions { padding: 12px 16px; }
 }
 
 /* 本机全景图的 STAR 按钮（star-link 短代码；线上不渲染） */
