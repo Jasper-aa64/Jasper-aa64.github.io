@@ -267,6 +267,7 @@
       // Jump rather than scroll smoothly: the list is faded out at this moment, and the smooth scroll
       // used to land short, leaving the first card under the filter.
       var settle = function () {
+        if (!filterBox || getComputedStyle(filterBox).position !== "sticky") return;
         var top = list.getBoundingClientRect().top;
         var under = filterBox ? filterBox.getBoundingClientRect().bottom : 0;
         if (subsBox && inner) {

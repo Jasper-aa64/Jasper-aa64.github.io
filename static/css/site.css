@@ -1031,22 +1031,17 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
 .algo-entry a + a { margin-left: 22px; }
 
 .filter {
-  position: sticky;
-  top: calc(var(--header-h) + 10px);
-  z-index: 10;
   display: flex;
   flex-direction: column;
   padding: 10px 14px;
   margin-bottom: 20px;
   border: 1px solid var(--rule);
   border-radius: 14px;
-  background: color-mix(in srgb, var(--card) 86%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(1.12);
-  backdrop-filter: blur(14px) saturate(1.12);
-  box-shadow: 0 1px 2px rgba(23, 24, 30, .03), 0 10px 26px -18px rgba(23, 24, 30, .18);
+  background: color-mix(in srgb, var(--card) 90%, transparent);
+  box-shadow: 0 1px 2px rgba(23, 24, 30, .03);
 }
 :root[data-theme="dark"] .filter, :root[data-theme="black"] .filter {
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .24), 0 12px 28px -16px rgba(0, 0, 0, .55);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
 }
 .filter__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 /* Second level unfolds as a full-width tray inside the filter dock; a hairline divider and a small
@@ -2092,7 +2087,7 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   .area__blurb { grid-area: blurb; font-size: 13.5px; line-height: 1.5; }
   .area__foot { grid-area: foot; margin: 0; padding: 0; gap: 10px; }
   .area__arrow { width: 30px; height: 30px; }
-  .filter { position: static; padding: 10px 12px; }
+  .filter { padding: 10px 12px; }
   /* Phones: sub-row scrolls sideways cleanly on one line. */
   .filter__row--sub {
     flex-wrap: nowrap;

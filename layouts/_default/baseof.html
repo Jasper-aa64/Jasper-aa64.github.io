@@ -213,7 +213,7 @@
             {{ $active = or $active (and (eq .URL ("posts/" | relLangURL)) (or (eq $.Section "posts") (eq $.Section "archives") (eq $.Section "algorithms") (eq $.Section "ref") (and (in (slice "taxonomy" "term") $.Kind) (not $isCat)))) }}
             {{ $active = or $active (and (eq .URL ("categories/" | relLangURL)) $isCat) }}
             <a class="site-nav__link{{ if $active }} is-active{{ end }}" href="{{ .URL }}"{{ if $active }} aria-current="page"{{ end }}>{{ .Name }}</a>
-            {{ if and (eq .Weight 20) (gt $lifeCount 0) }}
+            {{ if and site.Params.showLife (eq .Weight 20) (gt $lifeCount 0) }}
               <a class="site-nav__link{{ if eq $.Section "life" }} is-active{{ end }}" href="{{ "life/" | relLangURL }}">{{ i18n "secLife" }}</a>
             {{ end }}
           {{ end }}

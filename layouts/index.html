@@ -91,6 +91,7 @@
   </div>
 </section>
 
+{{ if site.Params.showLife }}
 {{ $life := where site.RegularPages "Section" "life" }}
 {{ if $life }}
 <section class="home-sec wrap" id="life" aria-labelledby="life-title">
@@ -101,5 +102,6 @@
   </header>
   <div class="life-grid">{{ range first 3 $life }}{{ partial "life-card.html" . }}{{ end }}</div>
 </section>
+{{ end }}
 {{ end }}
 {{ end }}

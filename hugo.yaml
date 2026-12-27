@@ -25,6 +25,8 @@ params:
   # The CV: its links (header menu, homepage button, About card) and the About page's projects, skills
   # and background. Off for now.
   showCV: false
+  # The Life section: header menu link and homepage block. Off for now.
+  showLife: false
 
 languages:
   en:
