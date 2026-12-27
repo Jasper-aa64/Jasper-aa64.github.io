@@ -24,6 +24,9 @@
             <button class="filter__btn" type="button" data-filter="{{ index $def 0 }}" aria-pressed="false">{{ i18n (index $def 1) }} <sup>{{ . }}</sup></button>
           {{ end }}
         {{ end }}
+        {{ with site.GetPage "/ref" }}{{ if .Pages }}
+          <a class="ref-entry ref-entry--dock" href="{{ .RelPermalink }}"><b>{{ i18n "secRef" }}</b> <sup>{{ len .Pages }}</sup><span aria-hidden="true">→</span></a>
+        {{ end }}{{ end }}
       </div>
       {{/* Second level: unfolds inside the filter dock under the chosen category. */}}
       <div class="filter__subs" data-subs>

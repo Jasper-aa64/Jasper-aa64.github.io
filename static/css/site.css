@@ -984,23 +984,55 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
 /* Blog page: the title row also carries the Reference entry (reference pages have no menu item). */
 .page-head__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
 .ref-entry {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   height: 36px;
-  padding: 0 15px;
+  padding: 0 14px;
   border: 1px solid var(--rule);
-  border-radius: 999px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--card) 86%, transparent);
   font-size: 14px;
   font-weight: 500;
-  line-height: 34px;
+  line-height: 1;
   white-space: nowrap;
   color: var(--muted);
-  transition: color .2s, border-color .2s;
+  transition: color .2s, border-color .2s, background-color .2s;
 }
 .ref-entry b { font-weight: 650; color: var(--accent-ink); }
-.ref-entry sup { margin-left: 1px; font-family: var(--mono); color: var(--faint); }
-.ref-entry span { display: inline-block; margin-left: 6px; transition: transform .25s var(--ease); }
-.ref-entry:hover { color: var(--ink); border-color: var(--rule-strong); }
+.ref-entry sup {
+  position: static;
+  vertical-align: baseline;
+  margin: 0;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.ref-entry span { display: inline-block; margin-left: 1px; transition: transform .25s var(--ease); }
+.ref-entry:hover { color: var(--ink); border-color: var(--rule-strong); background: var(--card); }
 .ref-entry:hover span { transform: translateX(3px); }
+/* Mirrored Reference button in the sticky filter bar: appears at the matching right edge once scrolled past .page-head. */
+.ref-entry--dock {
+  margin-left: auto;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-4px);
+  transition: opacity .22s var(--ease), transform .22s var(--ease), visibility 0s linear .22s, color .2s, border-color .2s, background-color .2s;
+}
+.filter-bar.is-stuck .ref-entry--dock {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity .22s var(--ease), transform .22s var(--ease), visibility 0s, color .2s, border-color .2s, background-color .2s;
+}
 .page-body { padding-bottom: 12px; }
 /* Reference page: the quiet link to the algorithms hub, bottom left. */
 .ref-group__title { margin: 56px 0 6px; font-size: 20px; color: var(--ink); scroll-margin-top: 90px; }
@@ -2114,6 +2146,7 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   .area__foot { grid-area: foot; margin: 0; padding: 0; gap: 10px; }
   .area__arrow { width: 30px; height: 30px; }
   .filter-bar { position: static; margin-bottom: 14px; }
+  .ref-entry--dock { display: none; }
   .filter { padding: 10px 12px; }
   /* Phones: sub-row scrolls sideways cleanly on one line. */
   .filter__row--sub {
