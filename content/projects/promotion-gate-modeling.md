@@ -3,7 +3,7 @@ title: "Promotion Gate: Statistical Modeling & Research Design"
 date: 2026-12-24
 slug: "promotion-gate-modeling"
 description: "Paper-grade statistical modeling and experimental design for automated coding-agent performance gates: code-layout confounding (where more runs raise false landings), a performance-patch fault model, line-level false-landing accounting, and three rejected methods."
-weight: 7
+weight: 8
 toc: true
 ---
 

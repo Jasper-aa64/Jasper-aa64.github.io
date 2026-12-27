@@ -443,7 +443,7 @@ WSL1 里没有 perf，Windows 上用 skill 带的 `pmc.exe`（通过 ETW 读这�
 
 ## 5. 核心建簿连续自动优化线（2026-12-25）
 
-在 12-18 手工优化后的基线（`69e5889`）上，用 [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill) 跑完一条 4,000 进程预算（实耗 3,966 进程）的连续自动优化线（分支 `line2/claude`，已完整 fast-forward 合入 `main @ ce7188f`）。
+在 12-18 手工优化后的基线（`69e5889`）上，用 [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill) 跑完一条 4,000 进程预算（实耗 3,966 进程）的连续自动优化线（分支 `line2/claude`，已完整 fast-forward 合入 `main @ ce7188f`）。每一步的改法、收敛图和没落地的候选，见[订单簿：性能优化](../orderbook-optimization/)。
 
 先说结论：
 

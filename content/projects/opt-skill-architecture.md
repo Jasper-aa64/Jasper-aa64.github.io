@@ -3,7 +3,7 @@ title: "Performance Optimization Skill: Architecture & Workflow"
 date: 2026-12-24
 slug: "opt-skill-architecture"
 description: "An engineering framework for coding-agent performance work: repository layers, a five-stage workflow, diagnosis without hardware counters, correctness gates, the verdict rule, and how a continuous line runs and stops."
-weight: 6
+weight: 7
 toc: true
 ---
 

@@ -3,7 +3,7 @@ title: "性能优化 Skill：架构与工作流"
 date: 2026-12-24
 slug: "opt-skill-architecture"
 description: "一套给 Coding Agent 用的性能优化工程框架：仓库怎么分层、五个阶段怎么衔接、没有硬件计数器时怎么诊断、正确性门禁和统计裁决怎么定，以及一条连续优化线怎么授权、记账、停止和重测。"
-weight: 6
+weight: 7
 toc: true
 ---
 

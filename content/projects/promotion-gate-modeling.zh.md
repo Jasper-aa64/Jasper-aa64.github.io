@@ -3,7 +3,7 @@ title: "性能门禁：统计建模与研究设计"
 date: 2026-12-24
 slug: "promotion-gate-modeling"
 description: "围绕 Coding Agent 自动性能优化门禁的论文级统计建模与实验设计：从单二进制配对模型出发，展开代码布局混淆（增轮数反增假落地）、面向性能补丁的故障模型、整线假落地核算，以及被仿真否决的三种直觉方案复盘。"
-weight: 7
+weight: 8
 toc: true
 ---
 
