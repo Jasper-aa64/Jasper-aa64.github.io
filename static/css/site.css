@@ -511,7 +511,7 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   color: var(--ink-2);
 }
 :lang(zh) .hero__lede { line-height: 1.85; }
-.hero__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+.hero__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 30px; }
 /* Asymmetric name lockup: greeting top-left, name pushed to the right edge of the intro, so a short
    name such as "JM" still spans the column instead of leaving the right side empty. */
 .hero__intro { width: 100%; }
