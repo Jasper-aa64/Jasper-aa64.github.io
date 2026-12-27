@@ -1,77 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="579" viewBox="0 0 1040 579">
-<rect width="100%" height="100%" fill="#ffffff"/>
-<text x="124.0" y="68.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="18" fill="#233044" text-anchor="start" font-weight="700">已合入安全优化：12个</text>
-<text x="124.0" y="89.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="14" fill="#50627a" text-anchor="start" font-weight="400">无丢包 inorder 300750（主指标）：41.60 -&gt; 14.89，累计收益 26.7 ns/帧 / 64.2%</text>
-<line x1="108" y1="92.0" x2="903" y2="92.0" stroke="#e8edf4" stroke-dasharray="3 4"/>
-<text x="90.0" y="96.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="end" font-weight="400">47</text>
-<line x1="108" y1="155.3" x2="903" y2="155.3" stroke="#e8edf4" stroke-dasharray="3 4"/>
-<text x="90.0" y="159.3" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="end" font-weight="400">39</text>
-<line x1="108" y1="218.7" x2="903" y2="218.7" stroke="#e8edf4" stroke-dasharray="3 4"/>
-<text x="90.0" y="222.7" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="end" font-weight="400">31</text>
-<line x1="108" y1="282.0" x2="903" y2="282.0" stroke="#e8edf4" stroke-dasharray="3 4"/>
-<text x="90.0" y="286.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="end" font-weight="400">23</text>
-<line x1="108" y1="345.3" x2="903" y2="345.3" stroke="#e8edf4" stroke-dasharray="3 4"/>
-<text x="90.0" y="349.3" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="end" font-weight="400">16</text>
-<line x1="108" y1="408.7" x2="903" y2="408.7" stroke="#e8edf4" stroke-dasharray="3 4"/>
-<text x="90.0" y="412.7" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="end" font-weight="400">7.77</text>
-<line x1="108" y1="472.0" x2="903" y2="472.0" stroke="#e8edf4" stroke-dasharray="3 4"/>
-<text x="90.0" y="476.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="end" font-weight="400">0</text>
-<line x1="108" y1="92" x2="108" y2="472" stroke="#d5dde8" stroke-width="1.2"/>
-<line x1="108" y1="472" x2="903" y2="472" stroke="#d5dde8" stroke-width="1.2"/>
-<text x="108.0" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">0</text>
-<text x="174.2" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">1</text>
-<text x="240.5" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">2</text>
-<text x="306.8" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">3</text>
-<text x="373.0" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">4</text>
-<text x="439.2" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">5</text>
-<text x="505.5" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">6</text>
-<text x="571.8" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">7</text>
-<text x="638.0" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">8</text>
-<text x="704.2" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">9</text>
-<text x="770.5" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">10</text>
-<text x="836.8" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">11</text>
-<text x="903.0" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">12</text>
-<polyline points="108.0,132.7 174.2,155.4 240.5,174.6 306.8,212.3 373.0,253.6 439.2,256.1 505.5,269.2 571.8,297.2 638.0,299.3 704.2,331.8 770.5,343.1 836.8,347.7 903.0,350.6" fill="none" stroke="#3f7be0" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="108.0" cy="132.7" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="108.0" y="163.7" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">41.6</text>
-<text x="116.0" y="114.7" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-47.0 116.0 114.7)">v0</text>
-<circle cx="174.2" cy="155.4" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="174.2" y="186.4" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">38.82</text>
-<text x="182.2" y="137.4" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 182.2 137.4)">向量求和</text>
-<circle cx="240.5" cy="174.6" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="240.5" y="205.6" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">36.46</text>
-<text x="248.5" y="156.6" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 248.5 156.6)">直通不包装</text>
-<circle cx="306.8" cy="212.3" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="306.8" y="243.3" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">31.84</text>
-<text x="314.8" y="194.3" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 314.8 194.3)">跳过缺口判定</text>
-<circle cx="373.0" cy="253.6" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="373.0" y="284.6" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">26.77</text>
-<text x="381.0" y="235.6" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 381.0 235.6)">定长字段整读</text>
-<circle cx="439.2" cy="256.1" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="439.2" y="287.1" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">26.47</text>
-<text x="447.2" y="238.1" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 447.2 238.1)">类型只分一次</text>
-<circle cx="505.5" cy="269.2" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="505.5" y="300.2" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">24.87</text>
-<text x="513.5" y="251.2" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 513.5 251.2)">方向类别无分支</text>
-<circle cx="571.8" cy="297.2" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="571.8" y="328.2" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">21.44</text>
-<text x="579.8" y="279.2" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 579.8 279.2)">校验和全展开</text>
-<circle cx="638.0" cy="299.3" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="638.0" y="330.3" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">21.18</text>
-<text x="646.0" y="281.3" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 646.0 281.3)">入队少一次复制</text>
-<circle cx="704.2" cy="331.8" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="704.2" y="362.8" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">17.18</text>
-<text x="712.2" y="313.8" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 712.2 313.8)">字段留寄存器</text>
-<circle cx="770.5" cy="343.1" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="770.5" y="374.1" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">15.8</text>
-<text x="778.5" y="325.1" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 778.5 325.1)">跳过信息后读</text>
-<circle cx="836.8" cy="347.7" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="836.8" y="378.7" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">15.24</text>
-<text x="844.8" y="329.7" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 844.8 329.7)">帧头一次比完</text>
-<circle cx="903.0" cy="350.6" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="903.0" y="381.6" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">14.89</text>
-<text x="911.0" y="332.6" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 911.0 332.6)">先判断重复</text>
-<text x="505.5" y="531.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="20" fill="#233044" text-anchor="middle" font-weight="500">迭代次数</text>
-<text x="38.0" y="282.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="20" fill="#233044" text-anchor="middle" font-weight="500" transform="rotate(-90.0 38.0 282.0)">每帧耗时 (ns/帧)</text>
-<text x="903.0" y="552.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="12" fill="#9aa7b8" text-anchor="end" font-weight="400">WSL1 Linux · 91x2 变异体 + ASan/UBSan</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 340" width="560" height="340" role="img" font-family="'Inter','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif">
+<title>300750 · 无丢包（主指标）  41.53 → 14.86 ns (−64.2%)</title>
+<style>.h{font-size:14px;font-weight:700;fill:#1f2328}.r{font-size:13px;font-weight:600;fill:#0969da}.g{stroke:#e2e8f0;stroke-width:1}.ax{stroke:#57606a;stroke-width:1.2}.tk{font-size:10.5px;fill:#57606a}.ph{font-size:10.5px;fill:#9a6700}.dv{stroke:#9a6700;stroke-width:1.1;stroke-dasharray:4 3}.ln{fill:none;stroke:#0969da;stroke-width:2.2;stroke-linejoin:round}.an{font-size:11.5px;fill:#1f2328}.ld{stroke:#8c959f;stroke-width:.9}.an.rg{fill:#cf222e;font-weight:600}.v{font-size:11.5px;font-weight:600;fill:#1f2328}.an,.v{paint-order:stroke;stroke:#ffffff;stroke-width:3px;stroke-linejoin:round}.ft{font-size:10px;fill:#6e7781}.b{fill:#57606a}.f{fill:#0969da}.u{fill:#fff;stroke:#0969da;stroke-width:1.8}.x{fill:#cf222e}</style>
+<rect x="0.5" y="0.5" width="559" height="339" rx="4" fill="#ffffff" stroke="#e5e7eb"/>
+<text class="h" x="16" y="25">300750 · 无丢包（主指标）</text>
+<text class="r" x="544" y="25" text-anchor="end">41.53 → 14.86 ns (−64.2%)</text>
+<text class="tk" x="16" y="50">ns/帧</text>
+<text class="tk" x="39" y="291.6" text-anchor="end">0</text>
+<line class="g" x1="46" y1="243.6" x2="544" y2="243.6"/>
+<text class="tk" x="39" y="247.2" text-anchor="end">10</text>
+<line class="g" x1="46" y1="199.2" x2="544" y2="199.2"/>
+<text class="tk" x="39" y="202.8" text-anchor="end">20</text>
+<line class="g" x1="46" y1="154.8" x2="544" y2="154.8"/>
+<text class="tk" x="39" y="158.4" text-anchor="end">30</text>
+<line class="g" x1="46" y1="110.4" x2="544" y2="110.4"/>
+<text class="tk" x="39" y="114.0" text-anchor="end">40</text>
+<line class="g" x1="46" y1="66.0" x2="544" y2="66.0"/>
+<text class="tk" x="39" y="69.6" text-anchor="end">50</text>
+<line class="ax" x1="46" y1="288" x2="544" y2="288"/><line class="ax" x1="46" y1="66" x2="46" y2="288"/>
+<text class="tk" x="60.0" y="304" text-anchor="middle">v0</text>
+<text class="tk" x="99.2" y="304" text-anchor="middle">v1</text>
+<text class="tk" x="138.3" y="304" text-anchor="middle">v2</text>
+<text class="tk" x="177.5" y="304" text-anchor="middle">v3</text>
+<text class="tk" x="216.7" y="304" text-anchor="middle">v4</text>
+<text class="tk" x="255.8" y="304" text-anchor="middle">v5</text>
+<text class="tk" x="295.0" y="304" text-anchor="middle">v6</text>
+<text class="tk" x="334.2" y="304" text-anchor="middle">v7</text>
+<text class="tk" x="373.3" y="304" text-anchor="middle">v8</text>
+<text class="tk" x="412.5" y="304" text-anchor="middle">v9</text>
+<text class="tk" x="451.7" y="304" text-anchor="middle">v10</text>
+<text class="tk" x="490.8" y="304" text-anchor="middle">v11</text>
+<text class="tk" x="530.0" y="304" text-anchor="middle">v12</text>
+<line class="ld" x1="177.5" y1="140.6" x2="177.5" y2="104.6"/>
+<text class="an" x="174.5" y="100.6" text-anchor="start">v3 −4.63 跳过空的缺口判定</text>
+<line class="ld" x1="216.7" y1="163.1" x2="216.7" y2="139.1"/>
+<text class="an" x="213.7" y="135.1" text-anchor="start">v4 −5.07 定长字段一次读完</text>
+<line class="ld" x1="412.5" y1="205.8" x2="412.5" y2="173.8"/>
+<text class="an" x="412.5" y="169.8" text-anchor="middle">v9 −3.99 字段留在寄存器</text>
+<path class="ln" d="M60.0,103.6 L99.2,115.9 L138.3,126.8 L177.5,146.6 L216.7,169.1 L255.8,170.6 L295.0,177.7 L334.2,192.8 L373.3,194.1 L412.5,211.8 L451.7,217.9 L490.8,220.4 L530.0,222.0"/>
+<circle class="b" cx="60.0" cy="103.6" r="3.5"/>
+<circle class="f" cx="99.2" cy="115.9" r="3.5"/>
+<circle class="f" cx="138.3" cy="126.8" r="3.5"/>
+<circle class="f" cx="177.5" cy="146.6" r="3.5"/>
+<circle class="f" cx="216.7" cy="169.1" r="3.5"/>
+<circle class="f" cx="255.8" cy="170.6" r="3.5"/>
+<circle class="f" cx="295.0" cy="177.7" r="3.5"/>
+<circle class="f" cx="334.2" cy="192.8" r="3.5"/>
+<circle class="f" cx="373.3" cy="194.1" r="3.5"/>
+<circle class="f" cx="412.5" cy="211.8" r="3.5"/>
+<circle class="f" cx="451.7" cy="217.9" r="3.5"/>
+<circle class="f" cx="490.8" cy="220.4" r="3.5"/>
+<circle class="f" cx="530.0" cy="222.0" r="3.5"/>
+<text class="v" x="53.0" y="93.6">41.53</text>
+<text class="v" x="537.0" y="212.0" text-anchor="end">14.86</text>
+<text class="ft" x="544" y="328" text-anchor="end">Ryzen 5 5600GT · WSL1 · 20 轮交错，取中位数 · 判定：95% 配对区间</text>
 </svg>

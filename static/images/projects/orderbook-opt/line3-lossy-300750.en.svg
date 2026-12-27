@@ -1,77 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="579" viewBox="0 0 1040 579">
-<rect width="100%" height="100%" fill="#ffffff"/>
-<text x="124.0" y="68.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="18" fill="#233044" text-anchor="start" font-weight="700">Landed safe optimizations: 12</text>
-<text x="124.0" y="89.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="14" fill="#50627a" text-anchor="start" font-weight="400">Lossy 300750 (guard): 44.20 -&gt; 17.72, cumulative gain 26.5 ns/frame / 59.9%</text>
-<line x1="108" y1="92.0" x2="903" y2="92.0" stroke="#e8edf4" stroke-dasharray="3 4"/>
-<text x="90.0" y="96.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="end" font-weight="400">50</text>
-<line x1="108" y1="155.3" x2="903" y2="155.3" stroke="#e8edf4" stroke-dasharray="3 4"/>
-<text x="90.0" y="159.3" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="end" font-weight="400">41</text>
-<line x1="108" y1="218.7" x2="903" y2="218.7" stroke="#e8edf4" stroke-dasharray="3 4"/>
-<text x="90.0" y="222.7" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="end" font-weight="400">33</text>
-<line x1="108" y1="282.0" x2="903" y2="282.0" stroke="#e8edf4" stroke-dasharray="3 4"/>
-<text x="90.0" y="286.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="end" font-weight="400">25</text>
-<line x1="108" y1="345.3" x2="903" y2="345.3" stroke="#e8edf4" stroke-dasharray="3 4"/>
-<text x="90.0" y="349.3" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="end" font-weight="400">17</text>
-<line x1="108" y1="408.7" x2="903" y2="408.7" stroke="#e8edf4" stroke-dasharray="3 4"/>
-<text x="90.0" y="412.7" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="end" font-weight="400">8.25</text>
-<line x1="108" y1="472.0" x2="903" y2="472.0" stroke="#e8edf4" stroke-dasharray="3 4"/>
-<text x="90.0" y="476.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="end" font-weight="400">0</text>
-<line x1="108" y1="92" x2="108" y2="472" stroke="#d5dde8" stroke-width="1.2"/>
-<line x1="108" y1="472" x2="903" y2="472" stroke="#d5dde8" stroke-width="1.2"/>
-<text x="108.0" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">0</text>
-<text x="174.2" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">1</text>
-<text x="240.5" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">2</text>
-<text x="306.8" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">3</text>
-<text x="373.0" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">4</text>
-<text x="439.2" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">5</text>
-<text x="505.5" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">6</text>
-<text x="571.8" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">7</text>
-<text x="638.0" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">8</text>
-<text x="704.2" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">9</text>
-<text x="770.5" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">10</text>
-<text x="836.8" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">11</text>
-<text x="903.0" y="496.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#7c8aa0" text-anchor="middle" font-weight="400">12</text>
-<polyline points="108.0,132.7 174.2,153.5 240.5,171.1 306.8,201.6 373.0,243.7 439.2,245.1 505.5,259.5 571.8,285.7 638.0,288.4 704.2,319.1 770.5,329.5 836.8,334.1 903.0,336.0" fill="none" stroke="#3f7be0" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="108.0" cy="132.7" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="108.0" y="163.7" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">44.2</text>
-<text x="116.0" y="114.7" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-47.0 116.0 114.7)">v0</text>
-<circle cx="174.2" cy="153.5" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="174.2" y="184.5" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">41.49</text>
-<text x="182.2" y="135.5" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 182.2 135.5)">psadbw</text>
-<circle cx="240.5" cy="171.1" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="240.5" y="202.1" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">39.2</text>
-<text x="248.5" y="153.1" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 248.5 153.1)">direct pass</text>
-<circle cx="306.8" cy="201.6" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="306.8" y="232.6" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">35.23</text>
-<text x="314.8" y="183.6" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 314.8 183.6)">skip gap check</text>
-<circle cx="373.0" cy="243.7" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="373.0" y="274.7" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">29.74</text>
-<text x="381.0" y="225.7" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 381.0 225.7)">8-byte field reads</text>
-<circle cx="439.2" cy="245.1" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="439.2" y="276.1" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">29.57</text>
-<text x="447.2" y="227.1" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 447.2 227.1)">one type branch</text>
-<circle cx="505.5" cy="259.5" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="505.5" y="290.5" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">27.69</text>
-<text x="513.5" y="241.5" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 513.5 241.5)">branchless fields</text>
-<circle cx="571.8" cy="285.7" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="571.8" y="316.7" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">24.28</text>
-<text x="579.8" y="267.7" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 579.8 267.7)">unrolled checksum</text>
-<circle cx="638.0" cy="288.4" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="638.0" y="319.4" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">23.92</text>
-<text x="646.0" y="270.4" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 646.0 270.4)">one copy less</text>
-<circle cx="704.2" cy="319.1" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="704.2" y="350.1" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">19.92</text>
-<text x="712.2" y="301.1" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 712.2 301.1)">fields in registers</text>
-<circle cx="770.5" cy="329.5" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="770.5" y="360.5" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">18.56</text>
-<text x="778.5" y="311.5" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 778.5 311.5)">lazy skip info</text>
-<circle cx="836.8" cy="334.1" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="836.8" y="365.1" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">17.97</text>
-<text x="844.8" y="316.1" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 844.8 316.1)">8-byte header test</text>
-<circle cx="903.0" cy="336.0" r="10.5" fill="#ffffff" stroke="#3f7be0" stroke-width="3"/>
-<text x="903.0" y="367.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#111827" text-anchor="middle" font-weight="700">17.72</text>
-<text x="911.0" y="318.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="13" fill="#6b7a90" text-anchor="start" font-weight="400" transform="rotate(-42.0 911.0 318.0)">duplicates first</text>
-<text x="505.5" y="531.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="20" fill="#233044" text-anchor="middle" font-weight="500">Iteration</text>
-<text x="38.0" y="282.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="20" fill="#233044" text-anchor="middle" font-weight="500" transform="rotate(-90.0 38.0 282.0)">Time per frame (ns/frame)</text>
-<text x="903.0" y="552.0" font-family="Arial, Microsoft YaHei, sans-serif" font-size="12" fill="#9aa7b8" text-anchor="end" font-weight="400">WSL1 Linux · 91x2 mutants + ASan/UBSan</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 340" width="560" height="340" role="img" font-family="'Inter','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif">
+<title>300750 · 5% loss (guard)  44.18 → 17.69 ns (−60.0%)</title>
+<style>.h{font-size:14px;font-weight:700;fill:#1f2328}.r{font-size:13px;font-weight:600;fill:#0969da}.g{stroke:#e2e8f0;stroke-width:1}.ax{stroke:#57606a;stroke-width:1.2}.tk{font-size:10.5px;fill:#57606a}.ph{font-size:10.5px;fill:#9a6700}.dv{stroke:#9a6700;stroke-width:1.1;stroke-dasharray:4 3}.ln{fill:none;stroke:#0969da;stroke-width:2.2;stroke-linejoin:round}.an{font-size:11.5px;fill:#1f2328}.ld{stroke:#8c959f;stroke-width:.9}.an.rg{fill:#cf222e;font-weight:600}.v{font-size:11.5px;font-weight:600;fill:#1f2328}.an,.v{paint-order:stroke;stroke:#ffffff;stroke-width:3px;stroke-linejoin:round}.ft{font-size:10px;fill:#6e7781}.b{fill:#57606a}.f{fill:#0969da}.u{fill:#fff;stroke:#0969da;stroke-width:1.8}.x{fill:#cf222e}</style>
+<rect x="0.5" y="0.5" width="559" height="339" rx="4" fill="#ffffff" stroke="#e5e7eb"/>
+<text class="h" x="16" y="25">300750 · 5% loss (guard)</text>
+<text class="r" x="544" y="25" text-anchor="end">44.18 → 17.69 ns (−60.0%)</text>
+<text class="tk" x="16" y="50">ns/frame</text>
+<text class="tk" x="39" y="291.6" text-anchor="end">0</text>
+<line class="g" x1="46" y1="243.6" x2="544" y2="243.6"/>
+<text class="tk" x="39" y="247.2" text-anchor="end">10</text>
+<line class="g" x1="46" y1="199.2" x2="544" y2="199.2"/>
+<text class="tk" x="39" y="202.8" text-anchor="end">20</text>
+<line class="g" x1="46" y1="154.8" x2="544" y2="154.8"/>
+<text class="tk" x="39" y="158.4" text-anchor="end">30</text>
+<line class="g" x1="46" y1="110.4" x2="544" y2="110.4"/>
+<text class="tk" x="39" y="114.0" text-anchor="end">40</text>
+<line class="g" x1="46" y1="66.0" x2="544" y2="66.0"/>
+<text class="tk" x="39" y="69.6" text-anchor="end">50</text>
+<line class="ax" x1="46" y1="288" x2="544" y2="288"/><line class="ax" x1="46" y1="66" x2="46" y2="288"/>
+<text class="tk" x="60.0" y="304" text-anchor="middle">v0</text>
+<text class="tk" x="99.2" y="304" text-anchor="middle">v1</text>
+<text class="tk" x="138.3" y="304" text-anchor="middle">v2</text>
+<text class="tk" x="177.5" y="304" text-anchor="middle">v3</text>
+<text class="tk" x="216.7" y="304" text-anchor="middle">v4</text>
+<text class="tk" x="255.8" y="304" text-anchor="middle">v5</text>
+<text class="tk" x="295.0" y="304" text-anchor="middle">v6</text>
+<text class="tk" x="334.2" y="304" text-anchor="middle">v7</text>
+<text class="tk" x="373.3" y="304" text-anchor="middle">v8</text>
+<text class="tk" x="412.5" y="304" text-anchor="middle">v9</text>
+<text class="tk" x="451.7" y="304" text-anchor="middle">v10</text>
+<text class="tk" x="490.8" y="304" text-anchor="middle">v11</text>
+<text class="tk" x="530.0" y="304" text-anchor="middle">v12</text>
+<line class="ld" x1="177.5" y1="125.8" x2="177.5" y2="89.8"/>
+<text class="an" x="174.5" y="85.8" text-anchor="start">v3 −3.98 skip empty gap checks</text>
+<line class="ld" x1="216.7" y1="150.0" x2="216.7" y2="126.0"/>
+<text class="an" x="213.7" y="122.0" text-anchor="start">v4 −5.48 one load per field</text>
+<line class="ld" x1="412.5" y1="193.7" x2="412.5" y2="161.7"/>
+<text class="an" x="412.5" y="157.7" text-anchor="middle">v9 −4.00 fields stay in registers</text>
+<path class="ln" d="M60.0,91.8 L99.2,104.0 L138.3,114.1 L177.5,131.8 L216.7,156.0 L255.8,156.6 L295.0,165.3 L334.2,180.7 L373.3,182.1 L412.5,199.7 L451.7,205.7 L490.8,208.9 L530.0,209.4"/>
+<circle class="b" cx="60.0" cy="91.8" r="3.5"/>
+<circle class="f" cx="99.2" cy="104.0" r="3.5"/>
+<circle class="f" cx="138.3" cy="114.1" r="3.5"/>
+<circle class="f" cx="177.5" cy="131.8" r="3.5"/>
+<circle class="f" cx="216.7" cy="156.0" r="3.5"/>
+<circle class="f" cx="255.8" cy="156.6" r="3.5"/>
+<circle class="f" cx="295.0" cy="165.3" r="3.5"/>
+<circle class="f" cx="334.2" cy="180.7" r="3.5"/>
+<circle class="f" cx="373.3" cy="182.1" r="3.5"/>
+<circle class="f" cx="412.5" cy="199.7" r="3.5"/>
+<circle class="f" cx="451.7" cy="205.7" r="3.5"/>
+<circle class="f" cx="490.8" cy="208.9" r="3.5"/>
+<circle class="u" cx="530.0" cy="209.4" r="3.5"/>
+<text class="v" x="53.0" y="81.8">44.18</text>
+<text class="v" x="537.0" y="199.4" text-anchor="end">17.69</text>
+<text class="ft" x="544" y="328" text-anchor="end">Ryzen 5 5600GT · WSL1 · median of 10 interleaved rounds · verdict: 95% paired interval</text>
 </svg>
