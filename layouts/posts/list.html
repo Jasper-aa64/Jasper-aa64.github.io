@@ -12,41 +12,48 @@
   </div>
 </section>
 
-<section class="wrap page-body" data-writing>
-  <div class="filter" aria-label="{{ i18n "filterLabel" }}">
-    <div class="filter__row" role="toolbar">
-      <button class="filter__btn is-active" type="button" data-filter="all" aria-pressed="true">{{ i18n "catAll" }} <sup>{{ len $posts }}</sup></button>
-      {{ range $def := slice (slice "lowlatency" "catLowLatency") (slice "algorithms" "catAlgorithms") (slice "ainative" "catAINative") }}
-        {{ with index $ix.count (index $def 0) }}
-          <button class="filter__btn" type="button" data-filter="{{ index $def 0 }}" aria-pressed="false">{{ i18n (index $def 1) }} <sup>{{ . }}</sup></button>
+<div data-writing>
+<div class="filter-sentinel" data-filter-sentinel aria-hidden="true"></div>
+<div class="filter-bar" data-filter-bar>
+  <div class="wrap">
+    <div class="filter" aria-label="{{ i18n "filterLabel" }}">
+      <div class="filter__row" role="toolbar">
+        <button class="filter__btn is-active" type="button" data-filter="all" aria-pressed="true">{{ i18n "catAll" }} <sup>{{ len $posts }}</sup></button>
+        {{ range $def := slice (slice "lowlatency" "catLowLatency") (slice "algorithms" "catAlgorithms") (slice "ainative" "catAINative") }}
+          {{ with index $ix.count (index $def 0) }}
+            <button class="filter__btn" type="button" data-filter="{{ index $def 0 }}" aria-pressed="false">{{ i18n (index $def 1) }} <sup>{{ . }}</sup></button>
+          {{ end }}
+        {{ end }}
+      </div>
+      {{/* Second level: unfolds inside the filter dock under the chosen category. */}}
+      <div class="filter__subs" data-subs>
+      <div class="filter__subs-inner">
+      {{ range $k, $list := $ix.subs }}
+        {{ if $list }}
+          <div class="filter__row filter__row--sub" data-subs-for="{{ $k }}" role="toolbar" hidden>
+            <button class="filter__chip is-active" type="button" data-sub="" aria-pressed="true">{{ i18n "subAll" }} <sup>{{ index $ix.count $k }}</sup></button>
+            {{ range $list }}
+              <button class="filter__chip" type="button" data-sub="{{ .sub }}" aria-pressed="false">{{ .label }} <sup>{{ .n }}</sup></button>
+            {{ end }}
+            {{ if eq $k "lowlatency" }}{{ with partial "arch-pages.html" $ }}
+              {{ $ch0 := index hugo.Data.chapters site.Language.Lang "0" }}
+              <span class="filter__sep" aria-hidden="true"></span>
+              <button class="filter__chip filter__chip--extra" type="button" data-sub="ch0" aria-pressed="false">{{ $ch0.name }} <sup>{{ len . }}</sup></button>
+            {{ end }}{{ end }}
+            {{ if eq $k "algorithms" }}{{ with partial "contest-pages.html" $ }}
+              <span class="filter__sep" aria-hidden="true"></span>
+              <button class="filter__chip filter__chip--extra" type="button" data-sub="contests" aria-pressed="false">{{ i18n "cat_contests" }} <sup>{{ len . }}</sup></button>
+            {{ end }}{{ end }}
+          </div>
         {{ end }}
       {{ end }}
-    </div>
-    {{/* Second level: opens under the chosen category and hangs from it like a tree branch. */}}
-    <div class="filter__subs" data-subs>
-    <div class="filter__subs-inner">
-    {{ range $k, $list := $ix.subs }}
-      {{ if $list }}
-        <div class="filter__row filter__row--sub" data-subs-for="{{ $k }}" role="toolbar" hidden>
-          <button class="filter__chip is-active" type="button" data-sub="" aria-pressed="true">{{ i18n "subAll" }} <sup>{{ index $ix.count $k }}</sup></button>
-          {{ range $list }}
-            <button class="filter__chip" type="button" data-sub="{{ .sub }}" aria-pressed="false">{{ .label }} <sup>{{ .n }}</sup></button>
-          {{ end }}
-          {{ if eq $k "lowlatency" }}{{ with partial "arch-pages.html" $ }}
-            {{ $ch0 := index hugo.Data.chapters site.Language.Lang "0" }}
-            <span class="filter__sep" aria-hidden="true"></span>
-            <button class="filter__chip filter__chip--extra" type="button" data-sub="ch0" aria-pressed="false">{{ $ch0.name }} <sup>{{ len . }}</sup></button>
-          {{ end }}{{ end }}
-          {{ if eq $k "algorithms" }}{{ with partial "contest-pages.html" $ }}
-            <span class="filter__sep" aria-hidden="true"></span>
-            <button class="filter__chip filter__chip--extra" type="button" data-sub="contests" aria-pressed="false">{{ i18n "cat_contests" }} <sup>{{ len . }}</sup></button>
-          {{ end }}{{ end }}
-        </div>
-      {{ end }}
-    {{ end }}
-    </div>
+      </div>
+      </div>
     </div>
   </div>
+</div>
+
+<section class="wrap page-body">
   <div class="card-list" data-list>
     {{/* Newest first, except posts with front matter `list_after: "<slug>"`: they are listed right below that post
          (user 2026-11-04: #18–#21 go after #1), keeping the same newest-first order among themselves. */}}
@@ -73,4 +80,5 @@
     <a href="{{ "archives/" | relLangURL }}">{{ i18n "browseArchive" }} →</a>
   </nav>
 </section>
+</div>
 {{ end }}

@@ -52,9 +52,16 @@
   var header = document.querySelector(".site-header");
   var bar = document.querySelector(".read-progress span");
   var article = document.querySelector(".post-body");
+  var filterBar = document.querySelector("[data-filter-bar]");
+  var filterSentinel = document.querySelector("[data-filter-sentinel]");
   var onScroll = function () {
     var y = window.scrollY;
     if (header) header.classList.toggle("is-scrolled", y > 8);
+    if (filterBar && filterSentinel) {
+      var sticky = getComputedStyle(filterBar).position === "sticky";
+      var h = header ? header.getBoundingClientRect().height : 0;
+      filterBar.classList.toggle("is-stuck", sticky && filterSentinel.getBoundingClientRect().top <= h + 0.5);
+    }
     if (bar && article) {
       var r = article.getBoundingClientRect();
       var total = r.height - window.innerHeight * 0.6;
@@ -68,6 +75,7 @@
     ticking = true;
     requestAnimationFrame(function () { onScroll(); ticking = false; });
   }, { passive: true });
+  window.addEventListener("resize", onScroll, { passive: true });
   onScroll();
 
   /* ---------- Reveal on scroll ---------- */
@@ -267,14 +275,15 @@
       // Jump rather than scroll smoothly: the list is faded out at this moment, and the smooth scroll
       // used to land short, leaving the first card under the filter.
       var settle = function () {
-        if (!filterBox || getComputedStyle(filterBox).position !== "sticky") return;
+        var stickyBar = filterBar || filterBox;
+        if (!stickyBar || getComputedStyle(stickyBar).position !== "sticky") return;
         var top = list.getBoundingClientRect().top;
-        var under = filterBox ? filterBox.getBoundingClientRect().bottom : 0;
+        var under = stickyBar.getBoundingClientRect().bottom;
         if (subsBox && inner) {
           var end = subsBox.classList.contains("is-open") ? inner.scrollHeight : 0;
           under += end - subsBox.getBoundingClientRect().height;
         }
-        if (top < under) window.scrollBy({ top: top - under - 8, behavior: "instant" });
+        if (top < under) window.scrollBy({ top: top - under - 14, behavior: "instant" });
       };
       if (first || !changed || !list) { show(); }
       else if (reduce) { show(); settle(); }

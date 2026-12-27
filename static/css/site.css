@@ -1030,18 +1030,47 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
 .algo-entry a:hover span { transform: translateX(3px); }
 .algo-entry a + a { margin-left: 22px; }
 
+/* Full-bleed sticky shell for the blog filter: sits as a framed editorial card at rest, then docks
+   flush under .site-header (0px gap, full viewport width, zero peek-through) once scrolled past. */
+.filter-sentinel { height: 0; pointer-events: none; }
+.filter-bar {
+  position: sticky;
+  top: calc(var(--header-h) - 1px);
+  z-index: 20;
+  margin-bottom: 18px;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  transition: background-color .22s, border-color .22s, box-shadow .22s;
+}
+.filter-bar.is-stuck {
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(16px);
+  backdrop-filter: saturate(1.4) blur(16px);
+  border-bottom-color: var(--rule);
+  box-shadow: 0 8px 22px -16px rgba(23, 24, 30, .2);
+}
+:root[data-theme="dark"] .filter-bar.is-stuck, :root[data-theme="black"] .filter-bar.is-stuck {
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .55);
+}
 .filter {
   display: flex;
   flex-direction: column;
   padding: 10px 14px;
-  margin-bottom: 20px;
   border: 1px solid var(--rule);
   border-radius: 14px;
   background: color-mix(in srgb, var(--card) 90%, transparent);
   box-shadow: 0 1px 2px rgba(23, 24, 30, .03);
+  transition: background-color .22s, border-color .22s, box-shadow .22s, border-radius .22s;
 }
 :root[data-theme="dark"] .filter, :root[data-theme="black"] .filter {
   box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+}
+.filter-bar.is-stuck .filter {
+  border-color: transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .filter__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 /* Second level unfolds as a full-width tray inside the filter dock; a hairline divider and a small
@@ -1206,6 +1235,18 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
 .filter__btn.is-active sup {
   background: color-mix(in srgb, var(--paper) 16%, transparent);
   color: color-mix(in srgb, var(--paper) 88%, transparent);
+}
+:root[data-theme="dark"] .filter__btn.is-active,
+:root[data-theme="black"] .filter__btn.is-active {
+  background: color-mix(in srgb, var(--accent) 26%, var(--card));
+  border-color: color-mix(in srgb, var(--accent) 72%, transparent);
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent-ink) 18%, transparent);
+}
+:root[data-theme="dark"] .filter__btn.is-active sup,
+:root[data-theme="black"] .filter__btn.is-active sup {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--accent-ink);
 }
 
 .year-group {
@@ -2087,6 +2128,7 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   .area__blurb { grid-area: blurb; font-size: 13.5px; line-height: 1.5; }
   .area__foot { grid-area: foot; margin: 0; padding: 0; gap: 10px; }
   .area__arrow { width: 30px; height: 30px; }
+  .filter-bar { position: static; margin-bottom: 14px; }
   .filter { padding: 10px 12px; }
   /* Phones: sub-row scrolls sideways cleanly on one line. */
   .filter__row--sub {
