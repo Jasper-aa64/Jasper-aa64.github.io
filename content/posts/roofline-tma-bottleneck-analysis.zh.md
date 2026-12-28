@@ -1,6 +1,7 @@
 ---
 title: "交易系统笔记 #23：roofline 和 TMA：瓶颈在算还是在搬，卡在流水线哪一段"
 date: 2026-11-09
+lastmod: 2026-12-27
 slug: "roofline-tma-bottleneck-analysis"
 description: "perf 告诉你时间花在哪个函数、哪条指令上，不告诉你为什么。roofline 用峰值算力和峰值带宽两条屋顶框住性能：程序的计算强度决定它撞哪一面，离屋顶多远就是还能省多少；它假设内存请求能排满，看不到延迟。TMA 把每个周期的每个流水线槽位记到前端、后端、白做、有用四类之一，再一层层往下分，最后按那一类的精确事件采样，定位到代码行。交易系统的热路径大部分时间在空转，要在回放基准上测。"
 summary: "两步找瓶颈：roofline 回答“受算力限制还是带宽限制、离上限多远”，TMA 回答“流水线卡在哪一段”，再按对应的事件采样找到代码。"
@@ -309,11 +310,137 @@ math: true
 2. **解决：把处理函数单独拿出来，在回放基准上测**
    - **用录下来的行情回放**：一个循环连续调用处理函数，只测这一段，roofline 和 TMA 测的都是真正的处理逻辑。
    - **或者只在处理期间计数**：`perf stat --control` 让程序自己在处理开始时打开计数、结束时关掉。
-3. **两个方法各管一类代码**
-   - **批量计算（因子、回测、回放）**：先上 roofline，看是受带宽还是受算力限制，离屋顶多远。
-   - **热路径**：roofline 上离屋顶都远（1.5），直接用 TMA，多半是 Memory Bound（缓存缺失）或者分支预测失败。
-4. **整个流程**
-   - **perf 找到热函数** → **roofline 判断算还是搬** → **TMA 找到流水线哪一类** → **按对应事件采样找到代码行** → **按瓶颈卡片改，改完再测分布**（[#21](/zh/posts/trading-system-latency-metrics/) 1.2）。
+3. **别把“算还是搬”和“选 roofline 还是 TMA”混成一根轴，拆成两根轴看**
+   - **纵轴（代码形态，决定先选哪个工具）**：能不能把内存总线或执行单元连续喂满——连续批处理的**吞吐型**先看 roofline，逐条处理事件的**延迟 / 控制流型**直接用 TMA。
+   - **横轴（瓶颈位置，工具给出的结论）**：究竟卡在**“算”**，还是卡在**“搬数据”**。
+
+   | 代码形态 \ 瓶颈位置 | 卡在“算” | 卡在“搬数据” | 先用什么工具 |
+   |---|---|---|---|
+   | **能排满硬件（吞吐型）**<br>连续扫大数组、很少跳转、元素互不依赖 | **撞 roofline 平顶（算力顶）**<br>分块矩阵乘、批量期权定价、密集数值核 | **撞 roofline 斜线（带宽顶）**<br>全市场逐笔扫一遍算 `RollingVol`、均线、向量求和 | **roofline**<br>一眼分清撞平顶还是撞斜线 |
+   | **排不满硬件（延迟型）**<br>逐条处理事件、多分支、后一步依赖前一步结果 | **TMA：核心依赖 / 分支猜错 / 前端取指**<br>行情 Binary 解码（整型依赖链、消息类型分支） | **TMA：单次缓存未命中延迟**<br>订单簿稀疏查表、指针追踪 | **TMA**<br>拆出流水线究竟卡在哪一段 |
+
+<svg viewBox="0 0 760 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Roofline 选型与优化方向示意图。横轴为算术强度，纵轴为吞吐性能。左侧斜线为内存带宽屋顶，代表全市场逐笔算因子（如 RollingVol、均线），优化方向为少搬字节、SoA、多因子合并扫描或分块，把点往右移离开斜坡；右侧平顶为算力屋顶，代表分块矩阵乘和批量期权定价，优化方向为 SIMD、FMA、多累加器，把点往上推；两条屋顶下方空旷区域为延迟与控制流型代码（订单簿随机查表、M3 Binary 解码），既不撞斜线也不撞平顶，直接切换到 TMA 拆分流水线停顿。" style="max-width:100%;height:auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+  <style>
+    .rtdbg   { fill: #fbfaf7; }
+    .rtdax   { stroke: #4a463d; stroke-width: 1.3; fill: none; }
+    .rtdmem  { stroke: #c15b3f; stroke-width: 2.6; fill: none; }
+    .rtdcpu  { stroke: #3f5a1f; stroke-width: 2.6; fill: none; }
+    .rtdrdg  { stroke: #8a8376; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; }
+    .rtdzmem { fill: #f6ddd6; fill-opacity: 0.42; }
+    .rtdzcpu { fill: #dcecc6; fill-opacity: 0.42; }
+    .rtdlat  { fill: #eef1f4; stroke: #8896a6; stroke-width: 1.3; stroke-dasharray: 5 3; }
+    .rtdtma  { fill: #ffffff; stroke: #2c5aa0; stroke-width: 1.6; }
+    .rtdpmem { fill: #c15b3f; stroke: #ffffff; stroke-width: 1.4; }
+    .rtdpcpu { fill: #4d7a28; stroke: #ffffff; stroke-width: 1.4; }
+    .rtdpcpu0{ fill: #fbfaf7; stroke: #4d7a28; stroke-width: 1.8; }
+    .rtdplat { fill: #5c6c7d; stroke: #ffffff; stroke-width: 1.2; }
+    .rtdamem { stroke: #c15b3f; stroke-width: 1.9; fill: none; }
+    .rtdhmem { fill: #c15b3f; }
+    .rtdacpu { stroke: #4d7a28; stroke-width: 1.9; fill: none; }
+    .rtdhcpu { fill: #4d7a28; }
+    .rtdatma { stroke: #2c5aa0; stroke-width: 2; fill: none; }
+    .rtdhtma { fill: #2c5aa0; }
+    .rtdink  { fill: #1c1b18; font-size: 12px; }
+    .rtdhd   { fill: #1c1b18; font-size: 12.5px; font-weight: 700; }
+    .rtdsm   { fill: #4a463d; font-size: 11px; }
+    .rtdred  { fill: #a64228; font-size: 12px; font-weight: 700; }
+    .rtdred2 { fill: #a64228; font-size: 11px; }
+    .rtdgrn  { fill: #355218; font-size: 12px; font-weight: 700; }
+    .rtdgrn2 { fill: #355218; font-size: 11px; }
+    .rtdblu  { fill: #204987; font-size: 12.5px; font-weight: 700; }
+    .rtdblu2 { fill: #2c5aa0; font-size: 11px; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdbg   { fill: #17161b; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdax   { stroke: #c9c4b8; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdmem  { stroke: #e0896f; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdcpu  { stroke: #8fb257; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdrdg  { stroke: #7e7a70; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdzmem { fill: #4a2f2c; fill-opacity: 0.45; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdzcpu { fill: #33421f; fill-opacity: 0.45; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdlat  { fill: #23262e; stroke: #647284; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdtma  { fill: #1d2433; stroke: #6ea0e6; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdpmem { fill: #e0896f; stroke: #17161b; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdpcpu { fill: #8fb257; stroke: #17161b; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdpcpu0{ fill: #17161b; stroke: #8fb257; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdplat { fill: #9aa8b8; stroke: #17161b; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdamem { stroke: #e0896f; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdhmem { fill: #e0896f; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdacpu { stroke: #8fb257; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdhcpu { fill: #8fb257; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdatma { stroke: #6ea0e6; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdhtma { fill: #6ea0e6; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdink  { fill: #e8e4da; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdhd   { fill: #e8e4da; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdsm   { fill: #b8b3a8; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdred  { fill: #f0a48d; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdred2 { fill: #e09a84; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdgrn  { fill: #b9d68a; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdgrn2 { fill: #a4c474; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdblu  { fill: #8ab8f5; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdblu2 { fill: #78a8e8; }
+  </style>
+  <rect class="rtdbg" x="0" y="0" width="760" height="430" rx="10"/>
+
+  <!-- Shaded regions under the two roofs -->
+  <polygon class="rtdzmem" points="74,280 410,86 410,276 74,276"/>
+  <rect class="rtdzcpu" x="410" y="86" width="314" height="190"/>
+
+  <!-- Axes -->
+  <path class="rtdax" d="M62 32V388H736"/>
+  <text class="rtdink" x="400" y="414" text-anchor="middle">算术强度（每字节做几次运算）→</text>
+  <text class="rtdink" x="26" y="210" text-anchor="middle" transform="rotate(-90 26 210)">吞吐性能 ↑</text>
+
+  <!-- Roof lines and ridge -->
+  <path class="rtdmem" d="M74 280L410 86"/>
+  <path class="rtdcpu" d="M410 86H724"/>
+  <path class="rtdrdg" d="M410 86V278"/>
+  <text class="rtdred" x="242" y="168" transform="rotate(-30 242 168)" text-anchor="middle">带宽屋顶（斜线）</text>
+  <text class="rtdgrn" x="568" y="72" text-anchor="middle">算力屋顶（平顶）</text>
+  <text class="rtdsm" x="410" y="72" text-anchor="middle">拐点</text>
+
+  <!-- Top-left callout: Bandwidth-bound (slope) -->
+  <text class="rtdred" x="78" y="54">撞斜线：瓶颈在搬数据</text>
+  <text class="rtdsm" x="78" y="72">批量算因子（RollingVol / 均线）</text>
+  <circle class="rtdpmem" cx="196" cy="222" r="5.5"/>
+  <path class="rtdamem" d="M206 222H344"/>
+  <polygon class="rtdhmem" points="352,222 341,217 341,227"/>
+  <text class="rtdred2" x="156" y="246">往右推：省带宽 / SoA / 合并扫描 / 分块</text>
+  <text class="rtdsm" x="156" y="263">（单靠堆 SIMD 撞不开斜线）</text>
+
+  <!-- Right zone: Compute-bound (flat top) -->
+  <circle class="rtdpcpu0" cx="458" cy="236" r="5.5"/>
+  <path class="rtdacpu" d="M458 227V118"/>
+  <polygon class="rtdhcpu" points="458,110 453,121 463,121"/>
+  <circle class="rtdpcpu" cx="458" cy="102" r="5.5"/>
+  <text class="rtdgrn" x="484" y="130">撞平顶：瓶颈在算力</text>
+  <text class="rtdsm" x="484" y="149">分块矩阵乘 / 批量期权定价</text>
+  <text class="rtdgrn2" x="484" y="182">往上推：SIMD / FMA / 多累加器</text>
+  <text class="rtdsm" x="484" y="200">（再提算术强度也没用）</text>
+
+  <!-- Bottom zone: Latency / control-flow (far below both roofs) -->
+  <rect class="rtdlat" x="82" y="288" width="368" height="86" rx="7"/>
+  <text class="rtdhd" x="96" y="310">悬在屋顶下方：延迟 / 控制流型（排不满并发）</text>
+  <circle class="rtdplat" cx="102" cy="334" r="4.5"/>
+  <text class="rtdink" x="114" y="338">订单簿随机查表（单次缓存未命中）</text>
+  <circle class="rtdplat" cx="102" cy="358" r="4.5"/>
+  <text class="rtdink" x="114" y="362">M3 Binary 解码（依赖链 + 分支猜错）</text>
+
+  <!-- Arrow to TMA box -->
+  <path class="rtdatma" d="M450 331H476"/>
+  <polygon class="rtdhtma" points="484,331 473,326 473,336"/>
+
+  <!-- TMA callout box -->
+  <rect class="rtdtma" x="486" y="288" width="238" height="86" rx="7"/>
+  <text class="rtdblu" x="605" y="312" text-anchor="middle">既不撞斜线，也不撞平顶</text>
+  <text class="rtdblu2" x="605" y="336" text-anchor="middle">Roofline 看不出卡点 → 直接切 TMA</text>
+  <text class="rtdsm" x="605" y="358" text-anchor="middle">拆 Frontend / Memory / Core / Bad Spec.</text>
+</svg>
+
+   - **落在斜线下面（带宽受限）**：瓶颈在搬数据，优化方向是把点**往右推**离开斜坡——减少读入字节（SoA、窄类型）、把多个因子合并到同一趟扫描、分块提高缓存复用；单靠堆 SIMD 撞不开斜线。
+   - **落在平顶下面（算力受限）**：瓶颈在计算吞吐，优化方向是把点**往上推**贴近平顶——上 SIMD / FMA、多累加器拆依赖链、换便宜指令；此时再省带宽或提高算术强度收益很小。
+   - **悬在两道屋顶下方一大截（延迟 / 控制流型）**：订单簿随机查表卡的是单次缓存未命中延迟（总线远未跑满），行情解码卡的是逐字段整型依赖链与分支猜错（浮点/SIMD 单元远未跑满）；两者既不撞斜线也不撞平顶，直接切 **TMA**（无硬件计数器时退回计算底线 / 数据底线与 `callgrind`）。
+4. **两条完整排查路径**
+   - **吞吐批处理**：`perf` 找到热循环 → **roofline** 分清撞斜线（减访存）还是撞平顶（榨算力）；若点悬在两道屋顶下方很远，再转 TMA。
+   - **延迟热路径**：`perf` 找到热函数 → 直接 **TMA** 拆四类槽位 → 按对应精确事件（`:pp`）采样定位代码行 → 对照瓶颈卡片改动并重测分布（[#21](/zh/posts/trading-system-latency-metrics/) 1.2）。
 
 ## 应用 {#in-practice}
 

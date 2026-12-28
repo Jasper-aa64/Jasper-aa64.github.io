@@ -1,7 +1,7 @@
 ---
 title: "Trading System Notes #23: Roofline and TMA: Computing or Moving Data, and Where the Pipeline Stalls"
 date: 2026-11-09
-lastmod: 2026-11-10
+lastmod: 2026-12-27
 slug: "roofline-tma-bottleneck-analysis"
 description: "perf tells you which function and which instruction the time goes to, not why. Roofline boxes performance in with two roofs, peak compute and peak bandwidth: a program's arithmetic intensity decides which roof it hits, and its distance from the roof is how much is left to gain; it assumes memory requests keep the bus full, so it cannot see latency. TMA charges every pipeline slot of every cycle to one of four categories (front end, back end, wasted, useful), splits each one level by level, and ends by sampling that category's precise event down to a line of code. A trading system's hot path spends most of its time spinning, so measure it on a replay benchmark."
 summary: "Finding a bottleneck in two steps: roofline answers \"bound by compute or by bandwidth, and how far from the limit\", TMA answers \"where in the pipeline it stalls\", and sampling the matching event finds the code."
@@ -310,11 +310,137 @@ The [perf special](/posts/low-latency-perf-profiling/) tells you which function 
 2. **The fix: take the handler out on its own and measure it on a replay benchmark**
    - **Replay recorded market data**: a loop calls the handler back to back, and only that stretch is measured, so roofline and TMA both measure the real handling logic.
    - **Or count only during handling**: `perf stat --control` lets the program itself turn counting on when handling starts and off when it ends.
-3. **Each method covers one kind of code**
-   - **Batch computation (factors, backtests, replay)**: roofline first, to see whether it's bound by bandwidth or compute and how far from the roof.
-   - **The hot path**: on roofline it is far from both roofs (1.5), so go straight to TMA; it is usually Memory Bound (cache misses) or branch mispredicts.
-4. **The whole procedure**
-   - **perf finds the hot function** → **roofline decides computing or moving data** → **TMA finds the pipeline category** → **sampling the matching event finds the line** → **fix it from the bottleneck card, then measure the distribution again** ([#21](/posts/trading-system-latency-metrics/) 1.2).
+3. **Separate "compute vs. memory" from "roofline vs. TMA" along two axes**
+   - **Vertical axis (code shape — picks the tool)**: can the code keep the memory bus or execution units continuously full? Streaming **throughput** batch code starts with roofline; per-event **latency / control-flow** code goes straight to TMA.
+   - **Horizontal axis (bottleneck location — what the tool answers)**: whether the code is stuck on **computing** or on **moving data**.
+
+   | Code shape \ Bottleneck | Stuck on compute | Stuck on moving data | Start with |
+   |---|---|---|---|
+   | **Fills the hardware (throughput)**<br>Contiguous array scans, few branches, independent elements | **Hits roofline flat top (compute roof)**<br>Blocked matmul, batch option pricing, dense numeric kernels | **Hits roofline slope (bandwidth roof)**<br>Whole-market tick factor scans (`RollingVol`, moving averages), vector sums | **Roofline**<br>Separates flat top from slope |
+   | **Underfills the hardware (latency)**<br>Per-event handling, branches, dependent lookups | **TMA: Core Bound / Bad Speculation / Frontend**<br>Market-data binary decode (integer dependency chains, message-type branches) | **TMA: single-miss latency (Memory Bound)**<br>Sparse order-book lookups, pointer chasing | **TMA**<br>Pins the stall to a pipeline stage |
+
+<svg viewBox="0 0 760 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Roofline decision and optimization direction diagram. The x-axis is arithmetic intensity and the y-axis is throughput performance. The slanted memory-bandwidth roof on the left covers batch factor scans such as RollingVol and moving averages; move points right by reducing bytes moved, using SoA, fusing scans, or blocking. The flat compute roof on the right covers blocked matrix multiply and batch option pricing; push points up with SIMD, FMA, and multiple accumulators. The empty region far below both roofs holds latency and control-flow code such as order-book random lookups and M3 binary decoding; switch directly to TMA." style="max-width:100%;height:auto;font-family:ui-sans-serif,system-ui,'Segoe UI',sans-serif">
+  <style>
+    .rtdbg   { fill: #fbfaf7; }
+    .rtdax   { stroke: #4a463d; stroke-width: 1.3; fill: none; }
+    .rtdmem  { stroke: #c15b3f; stroke-width: 2.6; fill: none; }
+    .rtdcpu  { stroke: #3f5a1f; stroke-width: 2.6; fill: none; }
+    .rtdrdg  { stroke: #8a8376; stroke-width: 1.1; fill: none; stroke-dasharray: 4 3; }
+    .rtdzmem { fill: #f6ddd6; fill-opacity: 0.42; }
+    .rtdzcpu { fill: #dcecc6; fill-opacity: 0.42; }
+    .rtdlat  { fill: #eef1f4; stroke: #8896a6; stroke-width: 1.3; stroke-dasharray: 5 3; }
+    .rtdtma  { fill: #ffffff; stroke: #2c5aa0; stroke-width: 1.6; }
+    .rtdpmem { fill: #c15b3f; stroke: #ffffff; stroke-width: 1.4; }
+    .rtdpcpu { fill: #4d7a28; stroke: #ffffff; stroke-width: 1.4; }
+    .rtdpcpu0{ fill: #fbfaf7; stroke: #4d7a28; stroke-width: 1.8; }
+    .rtdplat { fill: #5c6c7d; stroke: #ffffff; stroke-width: 1.2; }
+    .rtdamem { stroke: #c15b3f; stroke-width: 1.9; fill: none; }
+    .rtdhmem { fill: #c15b3f; }
+    .rtdacpu { stroke: #4d7a28; stroke-width: 1.9; fill: none; }
+    .rtdhcpu { fill: #4d7a28; }
+    .rtdatma { stroke: #2c5aa0; stroke-width: 2; fill: none; }
+    .rtdhtma { fill: #2c5aa0; }
+    .rtdink  { fill: #1c1b18; font-size: 12px; }
+    .rtdhd   { fill: #1c1b18; font-size: 12.5px; font-weight: 700; }
+    .rtdsm   { fill: #4a463d; font-size: 11px; }
+    .rtdred  { fill: #a64228; font-size: 12px; font-weight: 700; }
+    .rtdred2 { fill: #a64228; font-size: 11px; }
+    .rtdgrn  { fill: #355218; font-size: 12px; font-weight: 700; }
+    .rtdgrn2 { fill: #355218; font-size: 11px; }
+    .rtdblu  { fill: #204987; font-size: 12.5px; font-weight: 700; }
+    .rtdblu2 { fill: #2c5aa0; font-size: 11px; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdbg   { fill: #17161b; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdax   { stroke: #c9c4b8; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdmem  { stroke: #e0896f; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdcpu  { stroke: #8fb257; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdrdg  { stroke: #7e7a70; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdzmem { fill: #4a2f2c; fill-opacity: 0.45; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdzcpu { fill: #33421f; fill-opacity: 0.45; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdlat  { fill: #23262e; stroke: #647284; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdtma  { fill: #1d2433; stroke: #6ea0e6; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdpmem { fill: #e0896f; stroke: #17161b; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdpcpu { fill: #8fb257; stroke: #17161b; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdpcpu0{ fill: #17161b; stroke: #8fb257; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdplat { fill: #9aa8b8; stroke: #17161b; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdamem { stroke: #e0896f; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdhmem { fill: #e0896f; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdacpu { stroke: #8fb257; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdhcpu { fill: #8fb257; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdatma { stroke: #6ea0e6; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdhtma { fill: #6ea0e6; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdink  { fill: #e8e4da; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdhd   { fill: #e8e4da; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdsm   { fill: #b8b3a8; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdred  { fill: #f0a48d; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdred2 { fill: #e09a84; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdgrn  { fill: #b9d68a; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdgrn2 { fill: #a4c474; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdblu  { fill: #8ab8f5; }
+  :root:is([data-theme="dark"], [data-theme="black"]) .rtdblu2 { fill: #78a8e8; }
+  </style>
+  <rect class="rtdbg" x="0" y="0" width="760" height="430" rx="10"/>
+
+  <!-- Shaded regions under the two roofs -->
+  <polygon class="rtdzmem" points="74,280 410,86 410,276 74,276"/>
+  <rect class="rtdzcpu" x="410" y="86" width="314" height="190"/>
+
+  <!-- Axes -->
+  <path class="rtdax" d="M62 32V388H736"/>
+  <text class="rtdink" x="400" y="414" text-anchor="middle">Arithmetic intensity (ops / byte) →</text>
+  <text class="rtdink" x="26" y="210" text-anchor="middle" transform="rotate(-90 26 210)">Throughput ↑</text>
+
+  <!-- Roof lines and ridge -->
+  <path class="rtdmem" d="M74 280L410 86"/>
+  <path class="rtdcpu" d="M410 86H724"/>
+  <path class="rtdrdg" d="M410 86V278"/>
+  <text class="rtdred" x="242" y="168" transform="rotate(-30 242 168)" text-anchor="middle">Bandwidth roof (slope)</text>
+  <text class="rtdgrn" x="568" y="72" text-anchor="middle">Compute roof (flat top)</text>
+  <text class="rtdsm" x="410" y="72" text-anchor="middle">Ridge</text>
+
+  <!-- Top-left callout: Bandwidth-bound (slope) -->
+  <text class="rtdred" x="78" y="54">Hits slope: bandwidth bound</text>
+  <text class="rtdsm" x="78" y="72">Batch factor scan (RollingVol / MA)</text>
+  <circle class="rtdpmem" cx="196" cy="222" r="5.5"/>
+  <path class="rtdamem" d="M206 222H344"/>
+  <polygon class="rtdhmem" points="352,222 341,217 341,227"/>
+  <text class="rtdred2" x="156" y="246">Push right: fewer bytes / SoA / fused scan</text>
+  <text class="rtdsm" x="156" y="263">(SIMD alone cannot cross the slope)</text>
+
+  <!-- Right zone: Compute-bound (flat top) -->
+  <circle class="rtdpcpu0" cx="458" cy="236" r="5.5"/>
+  <path class="rtdacpu" d="M458 227V118"/>
+  <polygon class="rtdhcpu" points="458,110 453,121 463,121"/>
+  <circle class="rtdpcpu" cx="458" cy="102" r="5.5"/>
+  <text class="rtdgrn" x="484" y="130">Hits flat top: compute bound</text>
+  <text class="rtdsm" x="484" y="149">Blocked matmul / batch option pricing</text>
+  <text class="rtdgrn2" x="484" y="182">Push up: SIMD / FMA / accumulators</text>
+  <text class="rtdsm" x="484" y="200">(raising intensity further won't help)</text>
+
+  <!-- Bottom zone: Latency / control-flow (far below both roofs) -->
+  <rect class="rtdlat" x="82" y="288" width="368" height="86" rx="7"/>
+  <text class="rtdhd" x="96" y="310">Far below both roofs: latency / control-flow</text>
+  <circle class="rtdplat" cx="102" cy="334" r="4.5"/>
+  <text class="rtdink" x="114" y="338">Order-book lookups (single miss latency)</text>
+  <circle class="rtdplat" cx="102" cy="358" r="4.5"/>
+  <text class="rtdink" x="114" y="362">M3 binary decode (dep chains + branches)</text>
+
+  <!-- Arrow to TMA box -->
+  <path class="rtdatma" d="M450 331H476"/>
+  <polygon class="rtdhtma" points="484,331 473,326 473,336"/>
+
+  <!-- TMA callout box -->
+  <rect class="rtdtma" x="486" y="288" width="238" height="86" rx="7"/>
+  <text class="rtdblu" x="605" y="312" text-anchor="middle">Hits neither roof</text>
+  <text class="rtdblu2" x="605" y="336" text-anchor="middle">Roofline blind → switch to TMA</text>
+  <text class="rtdsm" x="605" y="358" text-anchor="middle">Split Frontend / Memory / Core / Bad Spec.</text>
+</svg>
+
+   - **Under the slope (bandwidth-bound)**: move the point **right** off the slope by reading fewer bytes (SoA, narrower types), fusing several factors into one scan, or blocking for cache reuse; adding SIMD alone cannot cross the bandwidth slope.
+   - **Under the flat top (compute-bound)**: push the point **up** toward the compute roof with SIMD / FMA, multiple accumulators to break dependency chains, and cheaper arithmetic; raising arithmetic intensity further will not help.
+   - **Far below both roofs (latency / control-flow)**: sparse order-book lookups stall on single cache-miss latency while the bus sits mostly idle, and binary decoding stalls on integer dependency chains and branch mispredictions while vector units sit mostly idle; switch directly to **TMA** (or compute/data floors plus `callgrind` when hardware counters are unavailable).
+4. **Two concrete workflows**
+   - **Batch throughput code**: `perf` finds the hot loop → **roofline** separates slope (cut bytes) from flat top (fill execution units); if the point sits far below both roofs, move to TMA.
+   - **Latency hot path**: `perf` finds the hot function → **TMA** splits the four slot categories → sample the matching precise event (`:pp`) to locate the line → fix from the bottleneck card and re-measure the latency distribution ([#21](/posts/trading-system-latency-metrics/) 1.2).
 
 ## In Practice {#in-practice}
 
