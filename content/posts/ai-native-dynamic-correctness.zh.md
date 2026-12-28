@@ -1,5 +1,5 @@
 ---
-title: "AI Native 工作法：代码一直在改，测试还抓得住错吗？"
+title: "用变异测试动态维护测试套件"
 date: 2026-12-28
 slug: "ai-native-dynamic-correctness"
 description: "故意让暂存的卖单丢掉买卖方向，150 个单测照样全过。用 szse-orderbook 优化中的四个例子，讲变异测试怎样发现断言、随机数据生成器和回放检查里的漏洞。"

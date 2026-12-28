@@ -1,5 +1,5 @@
 ---
-title: "AI-Native Work: Would the Tests Still Catch a Bug?"
+title: "Keeping Test Suites Sharp with Mutation Testing"
 date: 2026-12-28
 slug: "ai-native-dynamic-correctness"
 description: "All 150 unit tests passed after a change that lost the side of a held sell order. Four examples from szse-orderbook show how targeted mutations keep assertions, fuzz inputs and replay checks useful as AI refactors the code."
