@@ -7,7 +7,7 @@ weight: 7
 toc: true
 ---
 
-这一页讲性能优化 Skill 的架构和工作流，内容对应公开仓库 [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill) 的 `e4d041a` 版本；研究综述、裁决脚本和冻结的实验数据在 [promotion-gate-audit](https://github.com/Jasper-aa64/promotion-gate-audit)。这套流程如何从最初的朴素 AI 循环一步步演进到当前版本，见[性能优化 Skill：演进复盘](/zh/projects/opt-skill-evolution/)；裁决规则背后的统计模型、误差来源和下一步实验，见配套的[性能门禁：统计建模与研究设计](/zh/projects/promotion-gate-modeling/)。
+这一页讲性能优化 Skill 的架构和工作流，内容对应公开仓库 [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill) 的 `e4d041a` 版本；研究综述、裁决脚本和冻结的实验数据在 [promotion-gate-audit](https://github.com/Jasper-aa64/promotion-gate-audit)。这套流程如何从最初的朴素 AI 循环一步步演进到当前版本，见[性能优化 Skill：流程演进](/zh/projects/opt-skill-evolution/)；裁决规则背后的统计模型、误差来源和下一步实验，见配套的[性能门禁：统计建模与研究设计](/zh/projects/promotion-gate-modeling/)。
 
 ## 1. 问题与设计边界
 

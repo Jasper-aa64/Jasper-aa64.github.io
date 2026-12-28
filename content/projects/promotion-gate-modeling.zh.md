@@ -7,7 +7,7 @@ weight: 9
 toc: true
 ---
 
-整体架构与工作流见[性能优化 Skill：架构与工作流](/zh/projects/opt-skill-architecture/)，流程本身的迭代与踩坑记录见[性能优化 Skill：演进复盘](/zh/projects/opt-skill-evolution/)，单轮加性统计模型见[项目 1：性能优化 Skill（4.8–4.10 节）](/zh/interview/cv-skill/#verify-model)；这一页记录向论文级 / 毕设级建模推进的核心问题、数学分解、被仿真否决的方案与下一步实验设计，与公开仓库 `promotion-gate-audit` 配套演进。
+整体架构与工作流见[性能优化 Skill：架构与工作流](/zh/projects/opt-skill-architecture/)，流程本身的演进过程见[性能优化 Skill：流程演进](/zh/projects/opt-skill-evolution/)，单轮加性统计模型见[项目 1：性能优化 Skill（4.8–4.10 节）](/zh/interview/cv-skill/#verify-model)；这一页记录向论文级 / 毕设级建模推进的核心问题、数学分解、被仿真否决的方案与下一步实验设计，与公开仓库 `promotion-gate-audit` 配套演进。
 
 ## 1. 核心研究问题：从 v0.1 的空白切入
 

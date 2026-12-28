@@ -7,7 +7,7 @@ weight: 9
 toc: true
 ---
 
-For the architecture and operational workflow, see [Performance Optimization Skill: Architecture & Workflow](/projects/opt-skill-architecture/); for how the workflow itself evolved across real runs, see [Performance Optimization Skill: Evolution from Naive AI Loops to vnext](/projects/opt-skill-evolution/); for the single-round additive measurement model, see the Chinese skill walkthrough ([cv-skill §4.8–4.10](/zh/interview/cv-skill/#verify-model)). This page records the paper-grade statistical modeling, rejected alternatives from simulation, and next-phase experimental plan accompanying the public repository `promotion-gate-audit`.
+For the architecture and operational workflow, see [Performance Optimization Skill: Architecture & Workflow](/projects/opt-skill-architecture/); for how the workflow itself evolved across real runs, see [Performance Optimization Skill: Workflow Evolution](/projects/opt-skill-evolution/); for the single-round additive measurement model, see the Chinese skill walkthrough ([cv-skill §4.8–4.10](/zh/interview/cv-skill/#verify-model)). This page records the paper-grade statistical modeling, rejected alternatives from simulation, and next-phase experimental plan accompanying the public repository `promotion-gate-audit`.
 
 ## 1. Research Question: Closing the v0.1 Gap
 

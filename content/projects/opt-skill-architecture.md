@@ -7,7 +7,7 @@ weight: 7
 toc: true
 ---
 
-This page describes the architecture and workflow of the performance optimization skill, as of commit `e4d041a` of the public repository [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill). The research overview, the decision-rule script and the frozen experiment data are in [promotion-gate-audit](https://github.com/Jasper-aa64/promotion-gate-audit). For how this workflow evolved step by step from naive AI loops to vnext, see [Performance Optimization Skill: Evolution from Naive AI Loops to vnext](/projects/opt-skill-evolution/); for the statistical model behind the verdict rule, its error sources and the next experiments, see [Promotion Gate: Statistical Modeling & Research Design](/projects/promotion-gate-modeling/).
+This page describes the architecture and workflow of the performance optimization skill, as of commit `e4d041a` of the public repository [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill). The research overview, the decision-rule script and the frozen experiment data are in [promotion-gate-audit](https://github.com/Jasper-aa64/promotion-gate-audit). For how this workflow evolved step by step from naive AI loops to its current form, see [Performance Optimization Skill: Workflow Evolution](/projects/opt-skill-evolution/); for the statistical model behind the verdict rule, its error sources and the next experiments, see [Promotion Gate: Statistical Modeling & Research Design](/projects/promotion-gate-modeling/).
 
 ## 1. Problem and Design Boundary
 
