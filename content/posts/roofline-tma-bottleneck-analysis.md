@@ -3,8 +3,8 @@ title: "Trading System Notes #23: Roofline and TMA: Computing or Moving Data, an
 date: 2026-11-09
 lastmod: 2026-12-27
 slug: "roofline-tma-bottleneck-analysis"
-description: "perf tells you which function and which instruction the time goes to, not why. Roofline boxes performance in with two roofs, peak compute and peak bandwidth: a program's arithmetic intensity decides which roof it hits, and its distance from the roof is how much is left to gain; it assumes memory requests keep the bus full, so it cannot see latency. TMA charges every pipeline slot of every cycle to one of four categories (front end, back end, wasted, useful), splits each one level by level, and ends by sampling that category's precise event down to a line of code. A trading system's hot path spends most of its time spinning, so measure it on a replay benchmark."
-summary: "Finding a bottleneck in two steps: roofline answers \"bound by compute or by bandwidth, and how far from the limit\", TMA answers \"where in the pipeline it stalls\", and sampling the matching event finds the code."
+description: "The perf special shows how to collect measurements, but raw miss rates cannot be compared directly and do not show how close code is to hardware limits. This post covers two complementary bottleneck-analysis models that turn raw metrics into decisions: roofline bounds streaming throughput code from outside the core with peak compute and peak bandwidth, while TMA accounts for 100% of every cycle's pipeline slots inside the core to rank stalls and sample precise events down to a source line for latency and control-flow code. Part 3 shows how to measure trading handlers without spin-polling and how to choose between the two models."
+summary: "Two complementary bottleneck-analysis models: roofline bounds streaming batch code against peak compute and bandwidth, while TMA accounts for 100% of pipeline slots to diagnose latency and control-flow code down to a line."
 chapter: 2
 categories: [Systems]
 tags: [roofline, tma, topdown, perf, profiling, pmu, hft, low-latency]
@@ -12,13 +12,17 @@ toc: true
 math: true
 ---
 
-The [perf special](/posts/low-latency-perf-profiling/) tells you which function and which instruction the time goes to, but knowing "this loop is hot" is not enough. Is it computing too much, or is the data arriving too slowly? Is it waiting on memory, or is a branch guessed wrong over and over? How far is it from what the hardware can do, and is it worth squeezing further? The two methods in this post answer those two layers of question: roofline first decides whether the bottleneck is computing or moving data and how far from the limit it is; TMA then pins "slow" to a specific stage of the pipeline, and finally to a line of code.
+The [perf special](/posts/low-latency-perf-profiling/) covers **how to collect measurements** (which function is hot, which instruction is hot, and what raw counters report), but raw numbers alone do not make an optimization decision. If L3 miss rate is 8% and branch mispredict rate is 3%, which one actually dominates wall time and should be fixed first? How much headroom is left before hitting the hardware limit? Guessing from raw miss rates often misleads.
 
-> **This post's chain of problems: each fix exposes the next**
-> 1. **Before optimizing, you don't know where the limit is**: roofline draws two roofs from peak compute and peak bandwidth (Part 1).
-> 2. **Roofline only tells "computing" from "moving data"; it can't see latency or the pipeline**: TMA charges every pipeline slot to one of four categories and splits them level by level (2.1–2.3).
-> 3. **TMA names a category, not a line of code**: sample the precise event that matches the category (2.4).
-> 4. **A trading system's hot path spends most of its time spinning, so measuring the whole process measures polling**: measure the handler on a replay benchmark (Part 3).
+This post introduces the two core **complementary analysis models** in performance engineering: **roofline** and **TMA**. Neither is just another `perf` subcommand (`perf stat -M` and `toplev` are only collection vehicles); they analyze programs from **two different views** and cover two different classes of code:
+
+- **Roofline (external hardware throughput model)**: boxes performance under peak compute and peak bandwidth roofs. It targets **Streaming / Throughput-bound** code that keeps the memory bus or execution units continuously full, answering whether the code hits the bandwidth slope or the compute flat top and how far it sits from the limit.
+- **TMA (in-core pipeline-slot model)**: accounts for **100% of every cycle's pipeline slots** across four categories, solving the problem that raw miss rates cannot be compared directly. It targets **Control-flow / Latency-bound** code (plus any code sitting far below both roofline roofs), answering which pipeline stage actually stalls and what to fix first.
+
+> **Structure of this post: how the two models divide the work**
+> 1. **External hardware throughput model (Part 1)**: roofline draws peak compute and peak bandwidth roofs, separates slope from flat top, and states its blind spots (latency and dependency chains).
+> 2. **In-core pipeline-slot model (Part 2)**: TMA books 100% of pipeline slots into four categories, drills only into the largest branch at each level, and samples the matching precise event to find the offending line.
+> 3. **Applying them to a trading system (Part 3)**: isolate handlers on a replay benchmark to avoid spin-polling (3.1), separate streaming throughput code from control-flow latency code (3.2), and pick roofline vs. TMA along two axes (3.3).
 
 ---
 
