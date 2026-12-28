@@ -1,13 +1,13 @@
 ---
 title: "性能优化 Skill：架构与工作流"
-date: 2026-12-24
+date: 2026-12-28
 slug: "opt-skill-architecture"
-description: "一套给 Coding Agent 用的性能优化工程框架：仓库怎么分层、五个阶段怎么衔接、没有硬件计数器时怎么诊断、正确性门禁和统计裁决怎么定，以及一条连续优化线怎么授权、记账、停止和重测。"
+description: "vNext-lite 如何按 L0–L3 定位瓶颈，选择 Fast/Fine 确认档位，按改动验证正确性，并在连续优化中恢复状态、复用计时和重测收益。"
 weight: 7
 toc: true
 ---
 
-这一页讲性能优化 Skill 的架构和工作流，内容对应公开仓库 [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill) 的 `e4d041a` 版本；研究综述、裁决脚本和冻结的实验数据在 [promotion-gate-audit](https://github.com/Jasper-aa64/promotion-gate-audit)。这套流程如何从最初的朴素 AI 循环一步步演进到当前版本，见[性能优化 Skill：流程演进](/zh/projects/opt-skill-evolution/)；裁决规则背后的统计模型、误差来源和下一步实验，见配套的[性能门禁：统计建模与研究设计](/zh/projects/promotion-gate-modeling/)。
+本文对应 [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill) 的 vNext-lite 版。Skill 规定每一步需要哪些证据，各项目的执行器负责采集和校验。历次改动见[流程演进](/zh/projects/opt-skill-evolution/)，裁决的适用范围见[统计建模](/zh/projects/promotion-gate-modeling/)和[审计数据](https://github.com/Jasper-aa64/promotion-gate-audit)。
 
 ## 1. 问题与设计边界
 
@@ -33,7 +33,7 @@ toc: true
 
 仓库按读取时机分层，每次任务只读几个小文件：
 
-<svg viewBox="0 0 800 388" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="性能优化 Skill 的分层结构。左列是触发描述和 SKILL.md 路由；中列是按条件读取的瓶颈卡片、参考规程和项目适配说明；右列是一条优化线在磁盘上的文件：只读合约、每步重写的 ledger.md、只追加的 candidates.tsv 和原始记录。SKILL.md 按条件指向中列，中列的规则约束右列；上下文重置后从 ledger.md 恢复。" style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 800 388" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SKILL.md 选择证据模式和 L0–L3 诊断路径。执行器依据只读合约运行，用 state.json、只追加的 ledger.jsonl 和原始日志恢复进度。" style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
     .osa-bg { fill: #fbfaf7; }
     .osa-c  { fill: #eef1f4; stroke: #b9c2cc; stroke-width: 1.3; }
@@ -62,15 +62,15 @@ toc: true
   <text class="osa-hd" x="20" y="28">入口</text>
   <rect class="osa-o" x="20" y="42" width="190" height="62" rx="6"/>
   <text class="osa-hd" x="32" y="65">description</text>
-  <text class="osa-d" x="32" y="86">一句话，始终在上下文里</text>
+  <text class="osa-d" x="32" y="86">适用范围与触发条件</text>
   <path class="osa-l" d="M115 104 L115 138" marker-end="url(#osam1)"/>
   <text class="osa-d" x="124" y="125">触发</text>
   <rect class="osa-m" x="20" y="140" width="190" height="126" rx="8"/>
   <text class="osa-hd" x="32" y="164">SKILL.md</text>
-  <text class="osa-t" x="32" y="188">症状 → 第一步证据</text>
-  <text class="osa-t" x="32" y="210">手里有什么 → 读哪一份</text>
-  <text class="osa-t" x="32" y="232">合约、落地与停止规则</text>
-  <text class="osa-d" x="32" y="253">只做路由，不展开细节</text>
+  <text class="osa-t" x="32" y="188">L0–L3 诊断漏斗</text>
+  <text class="osa-t" x="32" y="210">三种证据模式</text>
+  <text class="osa-t" x="32" y="232">合约与停止规则</text>
+  <text class="osa-d" x="32" y="253">落地前检查</text>
   <text class="osa-hd" x="290" y="28">按条件读取</text>
   <rect class="osa-s" x="290" y="42" width="220" height="98" rx="8"/>
   <text class="osa-hd" x="302" y="65">瓶颈卡片（博客）</text>
@@ -82,7 +82,7 @@ toc: true
   <text class="osa-t" x="302" y="199">floors · splitting-machines</text>
   <text class="osa-t" x="302" y="219">decision-rule · evidence</text>
   <text class="osa-t" x="302" y="239">continuous-line · convergence</text>
-  <text class="osa-d" x="302" y="260">每份独立成文，条件成立才读</text>
+  <text class="osa-d" x="302" y="260">low-latency · 低延迟检查</text>
   <rect class="osa-c" x="290" y="286" width="220" height="82" rx="8"/>
   <text class="osa-hd" x="302" y="309">项目适配说明</text>
   <text class="osa-t" x="302" y="331">入口、锁、裁决标签、已知陷阱</text>
@@ -94,18 +94,18 @@ toc: true
   <path class="osa-l" d="M250 327 L288 327" marker-end="url(#osam1)"/>
   <text class="osa-hd" x="590" y="28">一条优化线的磁盘状态</text>
   <rect class="osa-o" x="590" y="42" width="190" height="82" rx="8"/>
-  <text class="osa-hd" x="602" y="65">合约（只读）</text>
+  <text class="osa-hd" x="602" y="65">只读合约 contract</text>
   <text class="osa-t" x="602" y="87">授权、规则、固定的提交号</text>
   <text class="osa-d" x="602" y="108">修改只能追加，注明日期</text>
   <rect class="osa-m" x="590" y="138" width="190" height="82" rx="8"/>
-  <text class="osa-hd" x="602" y="161">ledger.md</text>
-  <text class="osa-t" x="602" y="183">落地链、预算、下一步</text>
-  <text class="osa-d" x="602" y="204">每步重写；中断后从这里恢复</text>
+  <text class="osa-hd" x="602" y="161">state.json</text>
+  <text class="osa-t" x="602" y="183">阶段、预算、下一步</text>
+  <text class="osa-d" x="602" y="204">原子替换，自动重载</text>
   <rect class="osa-c" x="590" y="234" width="190" height="62" rx="8"/>
-  <text class="osa-hd" x="602" y="257">candidates.tsv</text>
-  <text class="osa-d" x="602" y="279">每个候选一行，只追加</text>
+  <text class="osa-hd" x="602" y="257">ledger.jsonl</text>
+  <text class="osa-d" x="602" y="279">逐事件追加，不覆写</text>
   <rect class="osa-c" x="590" y="310" width="190" height="58" rx="8"/>
-  <text class="osa-hd" x="602" y="333">原始记录</text>
+  <text class="osa-hd" x="602" y="333">原始日志</text>
   <text class="osa-d" x="602" y="354">每次运行一个目录</text>
   <path class="osa-l" d="M510 213 L550 213"/>
   <path class="osa-l" d="M550 83 L550 339"/>
@@ -117,33 +117,33 @@ toc: true
 
 一条优化线按五个阶段推进，每次落地后回到阶段 2：
 
-<svg viewBox="0 0 800 342" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="五阶段状态机。一，合约与验收；二，定位耗时；三，匹配瓶颈；四，改动与裁决；五，停止与重测。阶段四落地后，新版本成为基线并回到阶段二重新剖析；未落地则回到阶段三换下一个假设；停止规则触发后进入阶段五。下方展开阶段四：正确性门禁、筛选、确认、护栏指标，得到接受、拒绝、未确认三种结果。" style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 800 342" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="合约验收、L0–L3 诊断、形成假设、Fast/Fine 确认与按改动检查。落地后更新基线，停止时按模式复测首尾或全链。" style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <defs>
     <marker id="osam2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="osa-ah"/></marker>
   </defs>
   <rect class="osa-bg" width="800" height="342" rx="10"/>
   <path class="osa-l" d="M556 62 L556 34 L244 34 L244 60" marker-end="url(#osam2)"/>
-  <text class="osa-d" x="400" y="26" text-anchor="middle">落地：新版本成为基线，重新剖析</text>
+  <text class="osa-d" x="400" y="26" text-anchor="middle">落地后更新基线，复核热点证据</text>
   <rect class="osa-o" x="20" y="62" width="136" height="76" rx="8"/>
   <text class="osa-hd" x="32" y="85">1 合约与验收</text>
   <text class="osa-t" x="32" y="107">先固定条件</text>
   <text class="osa-d" x="32" y="126">再验收测量入口</text>
   <rect class="osa-s" x="176" y="62" width="136" height="76" rx="8"/>
   <text class="osa-hd" x="188" y="85">2 定位耗时</text>
-  <text class="osa-t" x="188" y="107">墙钟对 CPU 时间</text>
-  <text class="osa-d" x="188" y="126">perf / 两条下限</text>
+  <text class="osa-t" x="188" y="107">L0–L3 诊断漏斗</text>
+  <text class="osa-d" x="188" y="126">按需测 C/D</text>
   <rect class="osa-s" x="332" y="62" width="136" height="76" rx="8"/>
   <text class="osa-hd" x="344" y="85">3 形成假设</text>
   <text class="osa-t" x="344" y="107">查卡片或直出假设</text>
-  <text class="osa-d" x="344" y="126">复盘可沉淀新卡片</text>
+  <text class="osa-d" x="344" y="126">一次一个假设</text>
   <rect class="osa-m" x="488" y="62" width="136" height="76" rx="8"/>
   <text class="osa-hd" x="500" y="85">4 改动与裁决</text>
-  <text class="osa-t" x="500" y="107">一次只验证一件事</text>
-  <text class="osa-d" x="500" y="126">展开见下</text>
+  <text class="osa-t" x="500" y="107">Fast/Fine 确认</text>
+  <text class="osa-d" x="500" y="126">按改动触发检查</text>
   <rect class="osa-o" x="644" y="62" width="136" height="76" rx="8"/>
   <text class="osa-hd" x="656" y="85">5 停止与重测</text>
-  <text class="osa-t" x="656" y="107">全部版本交错运行</text>
-  <text class="osa-d" x="656" y="126">画收敛图</text>
+  <text class="osa-t" x="656" y="107">常规 v0 vs v_final</text>
+  <text class="osa-d" x="656" y="126">Paper/Audit v0..vk</text>
   <path class="osa-l" d="M156 100 L174 100" marker-end="url(#osam2)"/>
   <path class="osa-l" d="M312 100 L330 100" marker-end="url(#osam2)"/>
   <path class="osa-l" d="M468 100 L486 100" marker-end="url(#osam2)"/>
@@ -153,23 +153,23 @@ toc: true
   <path class="osa-l" d="M590 138 L590 196" stroke-dasharray="4 3"/>
   <text class="osa-d" x="600" y="168">停止规则触发才进入阶段 5</text>
   <rect class="osa-c" x="20" y="196" width="760" height="126" rx="8"/>
-  <text class="osa-hd" x="34" y="219">阶段 4 展开</text>
+  <text class="osa-hd" x="34" y="219">阶段 4 · 确认通过后、落地前，在待落地代码树上按改动触发检查</text>
   <rect class="osa-m" x="34" y="234" width="136" height="72" rx="6"/>
   <text class="osa-hd" x="46" y="257">正确性门禁</text>
-  <text class="osa-d" x="46" y="276">逐位比对、变异检查</text>
-  <text class="osa-d" x="46" y="293">Sanitizer 构建</text>
+  <text class="osa-d" x="46" y="276">单测和回放</text>
+  <text class="osa-d" x="46" y="293">停表后比终态哈希</text>
   <rect class="osa-s" x="190" y="234" width="126" height="72" rx="6"/>
   <text class="osa-hd" x="202" y="257">筛选</text>
   <text class="osa-d" x="202" y="276">少量轮次</text>
   <text class="osa-d" x="202" y="293">只看方向</text>
   <rect class="osa-s" x="336" y="234" width="126" height="72" rx="6"/>
   <text class="osa-hd" x="348" y="257">确认</text>
-  <text class="osa-d" x="348" y="276">新数据、轮数固定</text>
+  <text class="osa-d" x="348" y="276">Fast/Fine 固定轮数</text>
   <text class="osa-d" x="348" y="293">看整个区间</text>
   <rect class="osa-s" x="482" y="234" width="126" height="72" rx="6"/>
   <text class="osa-hd" x="494" y="257">护栏指标</text>
   <text class="osa-d" x="494" y="276">内存、尾延迟等</text>
-  <text class="osa-d" x="494" y="293">各有容差</text>
+  <text class="osa-d" x="494" y="293">独立定样本量</text>
   <text class="osa-hd" x="640" y="251">接受</text>
   <text class="osa-d" x="694" y="251">落地</text>
   <text class="osa-hd" x="640" y="275">拒绝</text>
@@ -184,7 +184,7 @@ toc: true
 
 1. **按读取时机分层**
    - **始终在上下文里**：只有一句 `description`，用来判断要不要触发。
-   - **触发后读**：`SKILL.md`，内容是范围划分、症状路由、合约条目和落地规则。
+   - **触发后读**：`SKILL.md`，内容是范围划分、证据模式、L0–L3 诊断、合约条目和落地规则。
    - **条件成立才读**：一份参考规程、项目适配说明、博客里的一节，或者一张瓶颈卡片。
    - **很少读**：卡片背后的原理文章和原始实验记录。
 
@@ -195,23 +195,29 @@ toc: true
    - **约束与放行**：命中已有卡片时先读卡片再改代码，不凭记忆修；**卡片并不要求囊括所有瓶颈**——未命中的项目特例或新思路可以直接按证据提出假设（账本记 `card=none`），走同一套正确性门禁与新数据确认。
 
 3. **五个阶段**
-   - **阶段 1，合约与验收**：开跑前写下指标、负载、编译配置、机器状态、允许的改动、正确性检查、预算和停止条件；测量入口通过验收之前，数字不能支持任何结论。
-   - **阶段 2，定位耗时**：先用低成本的测量区分症状，再选剖析工具。
-   - **阶段 3，形成假设**：先用 profile 或源码信号查卡片，命中则按卡推进，未命中则直接依据实测证据写出一个可检查的假设。
-   - **阶段 4，改动与裁决**：每个候选只带一个假设，依次过正确性、筛选、确认和护栏。
-   - **阶段 5，停止与重测**：停止规则触发后，原版和所有落地版本在同一场里重测。
+   - **合约与验收。** 固定负载、指标、构建、主机、允许的改动、检查、预算和停止条件。测量入口先通过验收，再使用测量结果。
+   - **定位耗时。** 从 L0 开始，根据已有证据选择 L1–L3 中仍需排查的层。
+   - **形成假设。** 结合剖析、源码和命中的卡片，解释一项可能省掉的开销。
+   - **改动与裁决。** 先核对输出，再筛选变体，最多选一个用新样本确认并核对护栏。落地前在待落地代码树上执行所需检查。
+   - **停止与重测。** 每次落地都更新基线。触发停止条件后，按合约比较首尾或交错重测全链。
+
+4. **三种证据模式**
+   - **Core** 是默认模式，用初版和终版的对比衡量总变化。
+   - **Paper/Audit** 额外要求冻结导出、双方随机化布局、预先制定跨确认的多重检验方案，并用全链复测做逐步归因。
+   - **Low-Latency** 可以叠加在前两种模式上。要对生产低延迟、尾部或跨核性能下结论，必须补齐对应检查，否则结论只限实测负载。
 
 ## 3. 诊断与两条下限
 
-1. **先分症状，再选工具**
+1. **按 L0–L3 诊断漏斗选择检查**
 
-   | 症状 | 第一步证据 |
-   |---|---|
-   | CPU 热点：采样集中在少数函数 | 真实负载的采样，加上实际二进制的汇编 |
-   | 等待 / I/O：墙钟时间远大于 CPU 时间 | 阻塞点、事件或服务统计 |
-   | 锁竞争 | 等待链和共享结构 |
-   | 扩展性差：加核后吞吐不再上升 | 吞吐随核数变化的曲线 |
-   | 测量本身不可靠 | 先修测量，再谈优化 |
+   L0 必做。后面从第一个仍可能限制性能的层级入手，已有证据排除的层可以跳过。函数采样占比高，也可能包含等待内存的时间。
+
+   | 层级 | 要确认的问题 | 先看哪些证据 |
+   |---|---|---|
+   | L0 测量可信度 | 两边是否完成了约定的工作？ | 计时边界、构建身份、重置、A/A 噪声、灵敏度、输出一致性和负载差异 |
+   | L1 架构、系统与 I/O | 是否重复计算或阻塞？ | 各阶段墙钟与 CPU 时间、系统调用、网络等待和调度抖动 |
+   | L2 并发与跨核 | 加核后吞吐为什么上不去？ | 队列深度、锁等待、伪共享和跨核交接成本 |
+   | L3 单核 | 受限于吞吐还是延迟？ | [流式吞吐用 Roofline，控制流和延迟用 TMA](/zh/posts/roofline-tma-bottleneck-analysis/)。没有 PMU 时按需测 C/D。 |
 
 2. **`perf` 逐层下钻**
    - **顺序**：先 `perf stat` 看比例，再 `perf report` 找函数，对采样占比不低于 20% 的函数做 `perf annotate`。命令和读法见 [perf 专题](/zh/posts/low-latency-perf-profiling/#commands)。
@@ -219,19 +225,20 @@ toc: true
    - **计数器缺失**：`<not supported>` 或 0 表示读不到，不表示没有开销；这时改用 `cpu-clock` 采样。
    - **动手前先估上限**：先算出热点占端到端指标的多少，这就是改动最多能省下的时间。
 
-3. **没有硬件计数器时，用两条下限代替**
-   - **计算下限 C**：代码路径和单位工作量不变，把数据缩小到能放进缓存。
-   - **数据下限 D**：去掉计算，保留原来的读写地址和顺序，读到的值折进校验和并写出，防止编译器删掉读操作。
-   - **测法**：真实版本 T、C、D 在同一场里交错运行，次数相同；每次落地后重测。
+3. **按需测量 C 和 D 两条经验下限**
+   - **何时测。** 只有选下一个假设、解释失败或按合约判断能否停止时才需要测。开线和每次落地都不强制重测。
+   - **计算探针 C。** 保持每项工作量，把工作集缩到缓存能容纳。分支历史重复会让预测更容易，导致 C 偏低。可以保持数据驻留，换输入顺序复核。
+   - **数据探针 D。** 保留读写地址与顺序，把读取值计入校验和，并在汇编里确认访存仍在。去掉地址依赖会增加内存级并行度（MLP），导致 D 偏低。
+   - **同场比较。** 实际版本 T 和 C、D 在同一场等次数交错运行，穿插短 A/A 检查，报告各自区间。
 
-     | 读数 | 含义 |
+     | 读数 | 下一步查什么 |
      |---|---|
-     | C 远小于 T，D 接近 T | 主要在等数据 |
-     | C 接近 T，D 远小于 T | 主要在计算 |
-     | T 接近 C + D | 计算和等待轮流发生，让两者重叠就是空间 |
-     | C + D 远小于 T | 时间花在别处，或者 D 低估了等待 |
+     | C 远小于 T，D 接近 T | 数据搬运和依赖加载 |
+     | C 接近 T，D 远小于 T | 计算与控制流 |
+     | T 接近 C + D | 计算和访存等待能否更多重叠 |
+     | C + D 远小于 T | 同步、计时边界或探针丢掉的依赖 |
 
-   - **限制**：max(C, D) 只是当前设计的参照。改动数据布局、访问字节数或核数以后，实际耗时可以低于它。
+   - **有效范围。** `max(C, D)` 只供当前版本参考。改变布局、访问字节数或核数后，旧估计失效。估计过期、精度不足或存在混杂时，停用下限停止规则。
 
 4. **一台机器做不全时，按能力分工**
 
@@ -253,14 +260,21 @@ toc: true
    - **灵敏度**：故意放慢一个事先声明的幅度，测量必须能检出。
    - **被测路径就是被检路径**：停表之后对最终状态算校验和，正确性检查那次运行和计时的每个版本都必须相等；否则检查的可能是计时器没有覆盖到的代码。
 
-2. **正确性门禁也要验收**
-   - **比内容，不比条数**：逐字段哈希每个输出；累计状态和独立算出的值对比；极值和最终值都要比。
-   - **行为变异检查**：准备一组故意改错的版本，每类风险至少一个，例如丢更新、边界错误、累加换序。
-     - 没改错的版本先通过，否则“被拒绝”没有意义。
-     - 每个变异都必须被抓到；补丁已经套不上代码的变异算失效，检查直接判失败。
-     - 每次落地后整组重跑，因为落地的补丁可能移动了变异针对的代码。
-   - **Sanitizer**：用 ASan、UBSan 构建，涉及并发时加 TSan；另放一个越界读之类的错误，确认 Sanitizer 确实开着。
-   - **看不见的性质**：门禁查不出的问题记为缺口，每个落地补丁都靠读代码核对。
+2. **按改动触发正确性检查**
+
+   逐字段按顺序比较输出，独立核算累计状态，检查中间极值和丢弃的更新。瞬时错误可能在停表前消失。下表同时命中多行时按最严格的要求执行。
+
+   | 触发条件 | 必做检查 |
+   |---|---|
+   | 开线 | 原版先通过，再跑全部行为变异体。另加一个已知错误验证 Sanitizer 确实生效。 |
+   | 候选计时前 | 构建、单测、相关模糊测试、对照基准回放。每个计时版本都要核对停表后的终态哈希。 |
+   | 普通改动确认后 | 检查全部规则是否仍适用，运行受影响不变量对应的变异体，包含间接调用方和共享状态。 |
+   | 改动判定基准、测试框架、数据表示或不变量 | 跑受影响的整套变异测试。测量入口有变化就重新验收。 |
+   | 最终验收和合并前 | 在待合并的确切代码树上全量跑正确性、Sanitizer 和变异测试，不用缓存。 |
+
+   - **变异规则。** 过期规则必须迁移。编译失败或环境故障不能算检出。发现漏检后，补强检查并复核受影响的历史落地版本。
+   - **Sanitizer。** 确认通过后、落地前，在待落地代码树上跑一次。只有低风险改动才可用短子集。涉及下标、溢出、解析、原始缓冲区、别名、对齐或生命周期时，必须用 ASan/UBSan 回放完整代表性负载并检查边界。
+   - **并发。** 任何模式下，涉及并发都要用真实线程带载完整回放，并单独用 TSan 或等效工具检查。发现问题就阻止落地，修复后重新独立确认。
 
 3. **筛选和确认分开**
    - **筛选**：起点是 6 轮，只看方向，可以宽松；筛选数据不并入确认。
@@ -274,6 +288,8 @@ toc: true
      $$n \approx \left(\frac{2.8\,s_d}{\delta}\right)^2$$
 
    - **$\delta$ 不是落地门槛**：它只决定跑多少轮；结果接近时也不临时加轮。
+   - **Fast / Fine 两档确认。** 采用两档时，筛选前声明各档的最小可检出效果和覆盖全部情况的选档规则。用相关 A/A 场次中最大的标准差固定两档轮数，分别用已知减速验证灵敏度。符合大幅提升条件用 Fast，小幅或拿不准的用 Fine。第一对新样本前锁定档位，没通过或未分辨就结束，不加轮、不重试、不换档。
+   - **护栏独立定样本量。** 按各自波动和需要检出的超容差退化幅度定轮数。同场采足，即使主指标选 Fast 也不缩减。
 
 4. **三种结果**
    - **接受**：整个区间都在更快一侧，并且所有检查和护栏都通过。
@@ -282,7 +298,7 @@ toc: true
 
 5. **一次裁决读多个区间**
    - **任意一个就能触发结论**：例如四个负载的 A/A 检查，有一个区间不含 0 就算不通过。$m$ 个区间各自的置信度提高到 $1 - 0.05/m$（Bonferroni 校正），$m = 4$ 时是 98.75%。不校正的话，四个独立区间误触发的概率约 19%。
-   - **必须全部成立**：例如要求每个目标负载都更快。各自保持 95%，误落地的概率不会上升，但检出概率会相乘：两个独立负载各 80%，同时通过只有 64%，所以要多排轮数，或者在合约里预先授权一次重跑。
+   - **必须全部成立**：例如要求每个目标负载都更快。各自保持 95%，误落地的概率不会上升，但检出概率会相乘：两个独立负载各 80%，同时通过只有 64%，所以要在筛选前预留更多配对轮数。
 
 6. **护栏指标带容差**
    - **范围**：内存、启动时间、其他线程的 CPU、吞吐、分布的另一侧尾部。
@@ -293,6 +309,11 @@ toc: true
    - **负载距离按主要成本分别写**：测试负载可能在一项上更接近生产、在另一项上更远，所以不笼统地写“更接近生产”。
    - **布局归因**：提升小于实测的布局波动时，只能写“这一份二进制更快”，不能归因到源码改动。同一份二进制跑再多轮也压不掉这项偏差，推导和仿真见[支柱一](/zh/projects/promotion-gate-modeling/#2-支柱一代码布局混淆与增轮数反增假落地)。
 
+8. **低延迟检查（`references/low-latency.md`）**
+   - **到达节奏。** 按预定间隔和突发模式发消息，不等上一条完成。记录迟到、队深与丢弃。空闲间隔和冷缓存分开测，核实缓存驱逐效果，对比两份发布构建的热点函数字节数。
+   - **尾延迟。** 单独强制触发罕见慢路径。端到端延迟从计划到达时刻算起，包含排队。逐轮配对比较 P99 和 P99.9，分别定护栏样本量并报告区间，精度不够就保留未决。
+   - **跨核交接。** 两端绑核，记录拓扑与流量，竞争下核对载荷与顺序。单独跑 TSan，平台支持时用 `perf c2c` 查共享缓存行。
+
 ## 5. 连续优化线与版本管理
 
 1. **开场一次授权**
@@ -301,29 +322,38 @@ toc: true
 
 2. **合约单独成文**
    - **只读**：签署后不重写；后来的修改作为修订追加，注明日期和来源，只对之后新开的候选生效。
-   - **固定版本**：写明 Skill 的提交号和卡片所在博客的提交号，两者都从冻结的导出目录读取，中途修改仓库不会改变这条线的规则。
+   - **固定版本。** 日常直接记录 Skill、裁决器和博客卡片的版本。Core 可选冻结导出，Paper/Audit 必须保留 Skill 和博客的冻结导出。
    - **覆盖默认规则**：合约与默认停止规则不同的地方，要在第一个候选之前逐条写明；没写明的仍按默认执行。
 
-3. **状态、会话轮换与统一执行器（vnext）**
-   - **`state.json` 与 `ledger.jsonl`**：执行器维护 `<2 KB` 的 `state.json`（基线 SHA、当前候选、阶段、裁决与日志路径），过程记录追加写入 `ledger.jsonl`（按词检索最多返 10 行）；人类可读的 `ledger.md` 和 `candidates.tsv` 在检查点由账本渲染，减少每轮整篇重读。辅助脚本见仓库 `scripts/line_state.py`。
-   - **按候选轮换新会话**：保留默认自动压缩窗口（如 300k）兜底，在候选边界换干净会话接力，避免长会话反复触发自动压缩并重复支付 2× 缓存写成本；若中途发生压缩，由 `SessionStart`（`compact`）hook 自动重新注入 `state.json`。
-   - **单入口执行器与输出硬限**：构建、单测、回放、Sanitizer、变异、筛选和确认收进同一入口，附带审计逃生舱 `exec --reason`，统一返回 `PASS / FAIL / INFRA` 三态（环境故障不计入候选淘汰或变异击杀）；通过输出 ≤ 300 字符，失败输出首错与日志路径 ≤ 3k 字符，通用命令 ≤ 6k 字符，`/runs/` 通过 `.git/info/exclude` 排除出 `git status`。
-   - **检查时机与防绕路**：Sanitizer 移至 `confirm` 通过后对最终待提交代码树单次运行（默认不做可能掩盖缺陷的 `PASS` 缓存）；变异测试按“常规落地分层跑 + 每第 3 次及检查点全量跑”推进，下限与 callgrind 改按需重测（改布局即标 `stale`）；动词补齐后用 `PreToolUse` hook 禁用绕路命令，必要时用 `base / cand / mut` 三 worktree 消除切分支抖动。
+3. **磁盘状态、连续会话与统一执行器**
+   - **默认保持长会话。** 使用原生自动压缩。压缩或中断后，执行器在下一步前自动重载状态，核对合约、当前代码、候选差异、账本末尾、预算和未完成的产物。不一致就停。未完成的运行照计成本，从最后验证通过的阶段恢复。
+   - **跨主机统一执行四条规则**，临时命令也遵守。
+     - 核对合约、基线、候选、负载和实际构建的身份。
+     - 检查阶段顺序、主机独占锁、总预算和收尾预留。
+     - 自动保存裁决、证据路径和成本，原子替换 `state.json`，每次事件都追加到 `ledger.jsonl`，包括失败尝试。
+     - 进入下一步或落地前拒绝过期、不完整的记录。
+   - **只精简标准输出。** 完整日志留在磁盘，返回 `PASS`、`FAIL` 或 `INFRA` 和日志路径，失败附首个错误。环境故障计成本，不计候选淘汰或变异检出。状态大小、源码、反汇编和历史记录都没有硬性限额。用 `scripts/line_state.py` 的 `find --limit 0` 查看全部匹配项。
+   - **完整键匹配才复用计时。** 只改测试时，限同一候选已完成的运行，并记录原运行编号。以下字段缺失或改变就重测。
+     - 双方被测二进制哈希、基线版本、输入、种子、到达节奏和重置方式。
+     - 实际加载的运行时依赖、环境与实测主机配置。
+     - 测试框架、裁决器、测量阶段和完整生效合约。
+   - **新数据要求。** 缓存不计作新样本，不能代替新候选确认、收尾重测或待落地代码树上的正确性验证。
+   - **工具配置可选。** `PreToolUse` 钩子可以把命令转到统一入口。三个等长路径的工作树（`base`、`cand`、`mut`）可以隔离改动。普通分支也能用，只要隔离变异副本，计时期间不在测速机上编译或跑变异。
 
 4. **基线随落地前移**
-   - **对照对象**：每个候选都和最近一次落地的版本比，不和原版比。
-   - **落地之后**：重新剖析、重测两条下限、重跑变异检查；基于旧版本的筛选结果作废。
+   - **落地前**，对照最近一次落地版本筛选和确认，在待落地代码树上执行第 4 节按改动触发的检查。
+   - **落地后**，更新热点证据，按需跑 `callgrind` 和 C/D 探针。旧基线上的筛选结果作废，剩余候选放弃或迁到新基线上重新筛选。
 
 5. **停止规则**
    - **预算**：正常情况下由预算结束这条线。
    - **连续 N 个假设没有落地**：按假设计数，不按补丁计数，同一想法的几个变体只算一次。
-   - **接近下限**：只有在布局、访问字节数和核数都冻结时才能使用。
+   - **接近下限**：仅当布局、访问字节数和核数固定，探针假设成立且当前测量足够精确时才启用。
    - **关闭一个方向**：要有实测证明这个方向本身有避不开的成本；一个实现失败，只关闭这个实现。
 
-6. **最终重测和收敛图**
-   - **同场交错**：原版和所有落地版本在同一场里重测，图只用这一场的数字；不同场次的确认结果不拼成一条线。
-   - **没有复现的步骤**：仍留在图上。整个区间在更慢一侧记为回退，包含 0 记为未决。
-   - **图上只放落地的优化**：其余候选列在图下的表里，说明这条线为什么停。
+6. **最终重测与收敛图**
+   - **最终验收。** 先对最终代码树全量检查，不用缓存。没有落地就报告基线未变、没有收益。
+   - **日常重测。** 用预留预算在同一台机器、代表性负载上随机配对重测 `v0` 和 `v_final`，报告总变化的区间与护栏。首尾对比不能逐步归因，也不能排除中间回退。
+   - **Paper/Audit。** 在同一场交错重测 `v0..vk`，逐步归因并画收敛图。所有落地版本都保留，包括变慢和未分辨的步骤。其他候选单列，不能把不同场次的确认结果拼成曲线。
 
 ## 6. 案例概览
 
@@ -351,8 +381,13 @@ toc: true
    - **暴露的问题与方法论收益**：
      - 13 版本无一步回退，但单步曾确认的 v4 在 4 组终测中均未分辨（主要作为 v5 降 `1.90 ns` 的前置骨架），v6 在 `300750` 稀疏上未分辨，均如实留在链上。
      - 变异测试随落地从 30 扩至单测与回放各 **131 个**（0 失效、100% 击杀），中途拦下 2 次 `MUTANTS_FAIL`，还顺带挖出随机对拍中“集合竞价使盘口持续交叉导致隐藏价格笼子单从未释放”的历史漏洞。
-     - 工程轨迹前后观察：引入确定性脚本、分层变异与按需下限后，假设验证速率从 `1.1` 提至 `3.9 个/h`；强压 `150k` 压缩导致 243 次调用触发 18 次压缩（27.5 分钟、`cache_write` 占 `50.4%`），改回 `300k` 默认并以干净新会话跑终测收尾后，49 次调用 0 次压缩、`cache_write` 降至 `31.2%`，直接催生了上述 vnext 规则。
+     - 引入统一执行器、分层变异与按需探针后，每小时验证的假设数从 `1.1` 增至 `3.9`。
+     - 强制把上下文上限定为 `150k` 时，243 次调用触发 18 次压缩，耗时 27.5 分钟。按两倍计费的缓存写入占等价 token 成本的 `50.4%`。
+     - 收尾换用 `300k` 新会话并排除 `/runs/` 后，49 次调用未触发压缩，缓存写入占比为 `31.2%`。两段会话执行的任务不同。
 
-5. **这些案例没有验证什么**
-   - **规则版本**：前两个案例在 2026 年 10 月完成；第三个案例在 12 月验证了多区间校正、单变体确认、终态校验和与分段变异，但 `INFRA` 三态、单候选新会话轮换与 `PreToolUse` 防绕路是在它收官后才沉淀进 `e4d041a` 的。
-   - **结论范围**：前三个案例支持整体流程可行，尚未作为最新 vnext 规则的对照实验证据。系统检验方案见[下一阶段实验包](/zh/projects/promotion-gate-modeling/#6-下一阶段实验包v2--毕设实证计划)。
+5. **这些案例还没有验证什么**
+   - **计时复用。** 这些实验早于 vNext-lite，无法量化完整键校验和失效重测之后能省多少时间。
+   - **状态恢复。** 只统计压缩次数，无法判断自动重载后有多少次从正确阶段恢复。
+   - **确认分档。** Fast/Fine 还要和单档确认做对照，比较成本和漏检的提升。
+   - **会话策略。** 连续会话和轮换会话要匹配负载、起始版本、模型设置、预算和执行器。仅凭 Line 3 分不出轮换的作用。
+   - **研究范围。** `KNOWN_GAPS.md` 保留了会话对照、布局漂移与整线推断问题。实验设计见[门禁统计建模](/zh/projects/promotion-gate-modeling/)。

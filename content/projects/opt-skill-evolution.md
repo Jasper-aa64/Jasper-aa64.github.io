@@ -1,17 +1,17 @@
 ---
 title: "Performance Optimization Skill: Workflow Evolution"
-date: 2026-12-27
+date: 2026-12-28
 slug: "opt-skill-evolution"
-description: "Treating the optimization workflow itself as an evolution line: pairing each real failure mode 1-to-1 with its fix from a naive AI score loop to the current workflow, plus known gaps queued for the next revision."
+description: "Six stages of performance-optimization-skill, from noisy benchmark wins to vNext-lite. How the runner, change-triggered tests, L0–L3 diagnosis and low-latency checks evolved across real optimization runs."
 weight: 8
 toc: true
 ---
 
-The two companion pages cover the framework's [current architecture and workflow](/projects/opt-skill-architecture/) and the [statistical modeling behind the promotion gate](/projects/promotion-gate-modeling/). This page traces **how the workflow itself evolved**, pairing every real **problem** 1-to-1 with its **fix** in chronological order, and listing the remaining known gaps in the final section.
+On the order book, rejecting an idea took two minutes. Verifying a successful change could take half an hour. The six stages below trace which checks earned that time and which ones we changed. See the [current workflow](/projects/opt-skill-architecture/) for the rules and the [statistical model](/projects/promotion-gate-modeling/) for their limits.
 
-> Core principle of an automated optimization workflow: the hard part is not getting the AI to write cleverer patches, but boxing measurement noise, missed bugs, and long-chat amnesia behind mechanical rules so every step can be audited and reproduced.
+> Every reported speedup needs a reproducible comparison and a test that detects the failure at risk.
 
-<svg viewBox="0 0 800 476" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Six-stage evolution of performance-optimization-skill: from Stage 0 naive AI score loop, through Stage 1 continuous line and two floors, Stage 2 fixed-round paired intervals and split machines, Stage 3 multiple-comparison correction and mutation gates, Stage 4 per-candidate session rotation and tiered verification (~1.1 to ~5.2 hyps/h), to Stage 5 four-layer funnel, TMA/Roofline, and low-latency tail gates." style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:ui-sans-serif,system-ui,'Segoe UI',sans-serif">
+<svg viewBox="0 0 800 476" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Six stages from an AI benchmark loop to a unified runner and tiered checks, then vNext-lite with continuous sessions, L0–L3 diagnosis and low-latency checks." style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:ui-sans-serif,system-ui,'Segoe UI',sans-serif">
   <style>
     .ose-bg  { fill: #fbfaf7; }
     .ose-hdr { fill: #6b6558; font-size: 11.5px; font-weight: 700; }
@@ -20,7 +20,6 @@ The two companion pages cover the framework's [current architecture and workflow
     .ose-s1  { fill: #eef1f4; stroke: #9aa6b2; stroke-width: 1.3; }
     .ose-s2  { fill: #e3ecf7; stroke: #5b7fa6; stroke-width: 1.4; }
     .ose-s3  { fill: #dcecc6; stroke: #6f8f3f; stroke-width: 1.6; }
-    .ose-s4  { fill: #f3efe6; stroke: #b8ab8c; stroke-width: 1.4; stroke-dasharray: 5 3; }
     .ose-box { fill: #ffffff; stroke: #dfd9cc; stroke-width: 1.1; }
     .ose-hd  { fill: #1c1b18; font-size: 12px; font-weight: 700; }
     .ose-t   { fill: #1c1b18; font-size: 11.5px; }
@@ -34,7 +33,6 @@ The two companion pages cover the framework's [current architecture and workflow
   :root:is([data-theme="dark"], [data-theme="black"]) .ose-s1  { fill: #23262c; stroke: #5a6470; }
   :root:is([data-theme="dark"], [data-theme="black"]) .ose-s2  { fill: #1f2b3a; stroke: #769ec9; }
   :root:is([data-theme="dark"], [data-theme="black"]) .ose-s3  { fill: #2c3a1d; stroke: #8fb257; }
-  :root:is([data-theme="dark"], [data-theme="black"]) .ose-s4  { fill: #2a2721; stroke: #8c7f64; }
   :root:is([data-theme="dark"], [data-theme="black"]) .ose-box { fill: #201f26; stroke: #383642; }
   :root:is([data-theme="dark"], [data-theme="black"]) .ose-hd  { fill: #e9e7ef; }
   :root:is([data-theme="dark"], [data-theme="black"]) .ose-t   { fill: #e9e7ef; }
@@ -44,15 +42,15 @@ The two companion pages cover the framework's [current architecture and workflow
   </style>
   <rect class="ose-bg" width="800" height="476" rx="10"/>
   <text class="ose-hdr" x="20" y="30">Stage</text>
-  <text class="ose-hdr" x="164" y="30">Real pain point hit in practice</text>
-  <text class="ose-hdr" x="488" y="30">Fix and measured impact</text>
+  <text class="ose-hdr" x="164" y="30">Problem</text>
+  <text class="ose-hdr" x="488" y="30">Change and result</text>
   <path class="ose-ln" d="M84 74V426"/>
   <rect class="ose-s0" x="18" y="44" width="132" height="60" rx="7"/>
   <text class="ose-hd" x="28" y="68">S0 Start</text>
   <text class="ose-mut" x="28" y="88">Naive AI loop</text>
   <rect class="ose-box" x="162" y="44" width="302" height="60" rx="6"/>
   <text class="ose-t" x="172" y="68">Mistook noise for gains; weak unit tests;</text>
-  <text class="ose-t" x="172" y="88">growing prompts forgot failed attempts</text>
+  <text class="ose-t" x="172" y="88">prior failures lost in long conversations</text>
   <path class="ose-arr" d="M464 74H480"/>
   <polygon class="ose-ah" points="486,74 478,70 478,78"/>
   <rect class="ose-s0" x="486" y="44" width="298" height="60" rx="6"/>
@@ -91,28 +89,32 @@ The two companion pages cover the framework's [current architecture and workflow
   <rect class="ose-s2" x="486" y="254" width="298" height="60" rx="6"/>
   <text class="ose-t" x="496" y="278">Multi-cell correction, 1 fresh confirm/hyp,</text>
   <text class="ose-t" x="496" y="298">post-timer hash, 131 mutants, card-free path</text>
-  <rect class="ose-s3" x="18" y="324" width="132" height="60" rx="7"/>
-  <text class="ose-hd" x="28" y="348">S4 Scale</text>
-  <text class="ose-mut" x="28" y="368">Session &amp; tiering</text>
+  <rect class="ose-s2" x="18" y="324" width="132" height="60" rx="7"/>
+  <text class="ose-hd" x="28" y="348">S4 Scheduling</text>
+  <text class="ose-mut" x="28" y="368">Runner &amp; tiers</text>
   <rect class="ose-box" x="162" y="324" width="302" height="60" rx="6"/>
-  <text class="ose-t" x="172" y="348">Long chats drifted &amp; parsed raw logs by hand;</text>
-  <text class="ose-t" x="172" y="368">full gate per landing took 25–30m (~1.1/h)</text>
+  <text class="ose-t" x="172" y="348">Manual log review and repeated full checks</text>
+  <text class="ose-t" x="172" y="368">Verification took 25–30 min per landing</text>
   <path class="ose-arr" d="M464 354H480"/>
   <polygon class="ose-ah" points="486,354 478,350 478,358"/>
-  <rect class="ose-s3" x="486" y="324" width="298" height="60" rx="6"/>
-  <text class="ose-t" x="496" y="348">1 short session/hyp + verdict runner +</text>
-  <text class="ose-t" x="496" y="368">tiered checks -&gt; throughput ~5.2 hyps/h</text>
-  <rect class="ose-s4" x="18" y="394" width="132" height="60" rx="7"/>
-  <text class="ose-hd" x="28" y="418">S5 Next</text>
-  <text class="ose-mut" x="28" y="438">Funnel &amp; tail gates</text>
+  <rect class="ose-s2" x="486" y="324" width="298" height="60" rx="6"/>
+  <text class="ose-t" x="496" y="348">Unified verdict runner and tiered checks</text>
+  <text class="ose-t" x="496" y="368">Observed 1.1 → 3.9 → ~5.2 hypotheses/h</text>
+  <rect class="ose-s3" x="18" y="394" width="132" height="60" rx="7"/>
+  <text class="ose-hd" x="28" y="411">S5 vNext-lite</text>
+  <text class="ose-hd" x="28" y="429">Lean workflow</text>
+  <text class="ose-mut" x="28" y="445">Funnel &amp; low latency</text>
   <rect class="ose-box" x="162" y="394" width="302" height="60" rx="6"/>
-  <text class="ose-t" x="172" y="418">Test edits re-timed 13% budget; back-to-back</text>
-  <text class="ose-t" x="172" y="438">hides P99 &amp; cold cache; no TMA route yet</text>
+  <text class="ose-t" x="172" y="410">Session resets, read caps and setup overhead</text>
+  <text class="ose-t" x="172" y="427">Test-only re-timing used ~13% of the budget</text>
+  <text class="ose-t" x="172" y="444">Flat routing, missing low-latency checks</text>
   <path class="ose-arr" d="M464 424H480"/>
   <polygon class="ose-ah" points="486,424 478,420 478,428"/>
-  <rect class="ose-s4" x="486" y="394" width="298" height="60" rx="6"/>
-  <text class="ose-t" x="496" y="418">Binary-hash cache, 4-layer funnel + TMA,</text>
-  <text class="ose-t" x="496" y="438">paced/cold-cache, P99 &amp; cross-core gates</text>
+  <rect class="ose-s3" x="486" y="394" width="298" height="60" rx="6"/>
+  <text class="ose-t" x="496" y="408">Continuous · Core / Paper/Audit / Low-Latency</text>
+  <text class="ose-t" x="496" y="421">Fast/Fine · Change-triggered mutations</text>
+  <text class="ose-t" x="496" y="434">L0–L3 · Full-key cache · Tail checks</text>
+  <text class="ose-t" x="496" y="447">SKILL.md shrank 32.5%</text>
 </svg>
 
 ## 1. Starting Point: Why a Naive AI Edit-and-Benchmark Loop Breaks Fast
@@ -133,7 +135,7 @@ The initial loop was simple: hand a hot function and benchmark command to the AI
 
 ## 2. First Upgrade: Sustaining Multi-Hour Runs and Finding Direction Without PMU
 
-Once multi-hour continuous runs began, three engineering walls appeared immediately:
+Once multi-hour continuous runs began, four problems emerged:
 
 1. **Patch-count stop limits ended runs too early**
    - **Problem**: on an 8-hour budget, capping landed patches halted a line after only 44 minutes, leaving most promising directions untouched.
@@ -197,54 +199,83 @@ Moving onto multi-scenario replays on `szse-orderbook` (a Shenzhen tick-by-tick 
    - **Problem**: requiring every hypothesis to cite an existing card stalled valid project-specific improvements.
    - **Fix**: allow evidence-backed hypotheses outside existing cards, and distill proven patterns into new cards after the line ends.
 
-## 5. Fourth Upgrade: Short-Session Rotation and Tiered Verification
+## 5. Stage 4 — One Runner and Tiered Verification
 
-After the order-book core line, statistics and correctness were solid, yet orchestration and verification weight throttled throughput:
+1. **Reading logs and recording verdicts competed for context**
+   - **Problem.** After a dozen hypotheses, the conversation contained pages of compiler output. Recording the wrong baseline or missing a failed check became easy.
+   - **Fix.** A single runner saved the logs and returned the verdict, evidence path and remaining budget. A tool failure could then be recorded separately from a rejected candidate.
 
-1. **Stuffing every hypothesis into one long chat caused clutter and drift**
-   - **Problem**: after a dozen hypotheses, compiler output, raw timing logs, and failed tries flooded one conversation; parsing raw logs by hand while maintaining the ledger invited bookkeeping errors and drift.
-   - **Fix**: run **one clean short session per hypothesis** (read disk ledger, run one edit-and-verify cycle, write back, exit), and use a unified runner script that outputs explicit verdicts (land / reject / budget exhausted) directly.
+2. **Rejecting a patch took two minutes. Landing one took 25–30 minutes.**
+   - **Problem.** Each successful change triggered 220 timing processes, a full day of sanitizer replay, 60 mutation rebuilds across platforms, another Callgrind profile and a new data probe.
+   - **Fix.** Run sanitizers after confirmation. Reserve full mutation runs for high-risk changes and checkpoints. Refresh expensive profiles and probes when they can change the next decision.
 
-2. **Rejecting took 2 minutes while landing took half an hour**
-   - **Problem**: rejecting an idea took ~2 minutes, whereas every landing re-ran the full heavy stack: 220 timing processes + full-day ASan/UBSan replay + 60 cross-platform mutation rebuilds + a 20–30× slower `callgrind` re-profile + a fresh data-floor trace—**25–30 minutes per landing**, capping throughput at **~1.1 hypotheses/hour**.
-   - **Fix**: tier verification by cost and risk—run ASan/UBSan only after confirmation passes, run full 60-mutant sweeps only on high-risk core changes or phase boundaries, and refresh `C / D` floors at milestones.
-
-**Measured result (Order-Book Line 2 -> Line 3 feed-decoding line)**:
-
-| Metric | Before (Line 2, core book) | After (Line 3 M3, feed decoding) |
+| Observation | Line 2 · Core book | Line 3 M3 · Feed decoding |
 |---|---|---|
-| Session & log handling | Single growing chat; manual log parsing | **1 fresh short session/hyp**; script verdicts |
-| Observed throughput | ~1.1 / hour (rose to ~3.9 / hour after runner & tiered gates) | **~5.2 / hour** (observed cross-line ratio; different workloads) |
-| Measured line outcome | Core wins landed, throughput-limited | 12/18 landed; clean replay medians **-64.5% / -64.2%**; 48 adjacent re-checks: **47 faster, 1 unresolved, 0 regressions** |
+| Hypotheses per hour | ~1.1 initially → ~3.9 with the runner and tiered checks | ~5.2 |
+| Landings | 12 of 19 | 12 of 18 |
+| Clean replay medians | Different workload | **-64.5% / -64.2%** |
+| Adjacent comparisons | Separate core replay | **47 faster, 1 unresolved, 0 regressions** out of 48 |
 
-## 6. Known Gaps Queued for the Next Revision (Deferred Until the Next Line)
+After an earlier context overflow we also tried a fresh session for every candidate and hard reading limits of 200/120/10 lines. The workloads and verification costs changed between lines. Those rates cannot isolate the effect of rotating sessions. Stage 5 revisited that precaution.
 
-Comparing the latest order-book run against production low-latency requirements surfaced seven remaining gaps. They are logged in the skill repository's gap tracker without disturbing the current stable workflow, ready to implement before the next line opens:
+## 6. Stage 5 — A Leaner Workflow, Diagnostic Funnel and Low Latency in vNext-lite
 
-1. **Test-only edits triggered full re-timing**
-   - **Problem**: in Line 3, adding unit tests without touching hot-path code still re-ran the full timing gate and wasted ~13% of the budget.
-   - **Planned fix**: cache by a **complete cache key (benchmark binary hash + workload + runtime dependencies + baseline version + measurement contract)**—skipping re-timing only when everything matches, and never bypassing fresh confirmation for a distinct candidate.
+The vNext-lite revision reduced `SKILL.md` from **382 to 258 lines (−32.5%)**. The skill defines the checks and their triggers. Each project implements them in its runner.
 
-2. **Compute floor `C` makes branch prediction look too good**
-   - **Problem**: shrinking inputs into cache and replaying a tiny loop lets the CPU's branch predictor memorize the pattern, understating true branch-misprediction cost on long production streams.
-   - **Planned fix**: add an explicit caveat in the floors guide so `C` is read with branch-prediction optimism in mind.
+### 6.1 Less overhead per candidate
 
-3. **A flat symptom table invites premature micro-optimization and masking**
-   - **Problem**: listing CPU-hot first pulls the AI straight into assembly, missing larger outer-layer syscalls, I/O, or locks—and hitting **masking** (in the split-machine run, one patch measured `+0.3 ns` initially, then `-14.2 ± 6.9 ns` after larger outer costs were removed).
-   - **Planned fix**: enforce a strict **four-layer diagnostic funnel**—Layer 0 (measurement validity & hash parity) -> Layer 1 (redundant work, syscalls, I/O & scheduling) -> Layer 2 (locks, false sharing & cross-core handoff) -> Layer 3 (single-core routing by code shape: streaming arrays to **Roofline**, branchy per-event code to **TMA**, fallback to `C / D` without PMU; see [Roofline Model and Top-Down Microarchitecture Analysis](/posts/roofline-tma-bottleneck-analysis/)).
+1. **Session resets discarded useful context**
+   - **Problem.** Starting over for each candidate meant rebuilding context from a state file capped at `<2 KB`. The 200/120/10-line limits also cut off relevant source, disassembly and ledger entries.
+   - **Fix.** Keep one continuous session with native auto-compaction. The runner limits noisy stdout, saves full logs and reloads state automatically after compaction or interruption. State has no size cap. Inspect source and assembly as needed and use `find --limit 0` for all matching events.
 
-4. **Back-to-back replay hides cold caches**
-   - **Problem**: offline benchmarks feed millions of messages without pause, overlapping adjacent messages and keeping instruction caches hot; live feeds have idle gaps where caches cool down.
-   - **Planned fix**: add **paced/cold-cache re-checks** and track hot-function code growth.
+2. **Small edits triggered the entire suite**
+   - **Problem.** Full mutation rebuilds and full sanitizer replay on every edit repeated checks for untouched behavior.
+   - **Fix.** Match the checks to what could have changed. Apply the strongest applicable rule.
+     - Run the full mutation suite at opening and again without caching at final acceptance and before merge.
+     - For an ordinary edit, check every rule still applies and run mutants for affected invariants, including indirect callers.
+     - Changes to the oracle, harness, representation or invariants require the full affected suite.
+     - Indexing, overflow, parsing, raw buffers, aliasing, alignment and lifetime risks require full representative ASan/UBSan replay and boundary tests. Only low-risk edits qualify for a shorter run.
+     - Every mode requires concurrent tests under load and a separate TSan build or equivalent for concurrent changes.
 
-5. **Mean latency hides tail spikes**
-   - **Problem**: low-latency systems fail on the 0.1% slow path (occasional resize, batch risk release) jumping to hundreds of nanoseconds, which average time buries under 99% normal traffic.
-   - **Planned fix**: pair uninstrumented fast-path timing with **targeted slow-path replay and per-message P99 / P99.9 gates**.
+3. **Routine comparisons required a publication setup**
+   - **Problem.** Even a request for the overall gain required frozen exports, three equal-length worktrees, a `PreToolUse` hook and a full `v0..vk` re-measure.
+   - **Fix.** Choose the evidence needed for the claim up front.
+     - **Core** defaults to ordinary branches with isolated mutants and a fresh paired comparison of `v0` vs `v_final`.
+     - **Paper/Audit** freezes skill and blog exports, randomizes build layouts on both sides, accounts for multiple tests across the line and interleaves `v0..vk` for a convergence chart.
+     - The hook and three-worktree layout are optional in either mode. The runner enforces the rules.
 
-6. **Cross-core handoff lacks reusable contract templates**
-   - **Problem**: `perf c2c`, ThreadSanitizer (TSan), and core pinning currently exist only as general advice, not directly reusable gates.
-   - **Planned fix**: promote them into standard continuous-line contract templates.
+4. **One sample size for a 30% gain and a 0.5% gain**
+   - **Problem.** A plan sensitive to a half-percent change can spend far more pairs than a large structural gain needs.
+   - **Fix.** Before screening, freeze the detectable effects, pair counts and an exhaustive Fast/Fine selection rule. Calibrate each tier from the worst relevant A/A standard deviation and verify sensitivity with a known slowdown. Use Fast for qualifying large effects and Fine for small or ambiguous cases. Record the tier before confirmation. A valid Fast miss ends the candidate, with no extra rounds or retry at Fine. Size guards independently.
 
-7. **Code-layout drift creates apparent speedups that vanish on the next build**
-   - **Problem**: even when source edits remove zero real work, recompiling shifts instruction placement in memory and can create a repeatable apparent speedup; piling more rounds onto a single binary actually makes this false win look more significant.
-   - **Planned fix**: build multi-layout randomized variants on both sides with line-level multiple-testing accounting, tracked in [Promotion Gate: Statistical Modeling & Research Design](/projects/promotion-gate-modeling/).
+### 6.2 Finding hidden costs and testing latency claims
+
+5. **Test-only edits consumed about 13% of Line 3’s timing budget**
+   - **Problem.** An extra unit test could trigger another timing run even with identical benchmark binaries.
+   - **Fix.** Reuse a completed run only for the same candidate with a complete matching key. Record the original run ID. A missing field forces a rerun.
+     - Compare both binary hashes, baseline revision, inputs, seeds, pacing and reset.
+     - Match loaded dependencies, environment and observed host configuration.
+     - Match the harness, evaluator, stage and active contract.
+     - Reuse adds no fresh pairs. New candidates need fresh confirmation, final comparisons always use new data and correctness runs on the exact tree.
+
+6. **A flat list of symptoms hid larger costs**
+   - **Problem.** Going straight to assembly can miss blocking elsewhere. One change measured `+0.3 ns` before larger costs were removed and `-14.2 ± 6.9 ns` afterwards.
+   - **Fix.** Always validate the measurement at L0. Then investigate the first plausible constraint, skipping layers already ruled out.
+     - **L1** compares wall and CPU time for redundant work, OS scheduling and I/O.
+     - **L2** checks scaling, lock contention and cross-core transfers.
+     - **L3** uses [Roofline for streaming throughput and TMA for control flow and latency](/posts/roofline-tma-bottleneck-analysis/). Without hardware counters, use `C/D` probes on demand.
+     - **Compute probe.** Repeated branch history can make prediction easier and bias `C` down.
+     - **Data probe.** Removing address dependencies can increase memory-level parallelism (MLP) and bias `D` down.
+     - **Stopping.** Under `floors.md`, disable floor-based stopping if either assumption is doubtful.
+
+7. **Back-to-back replay hid latency under realistic arrivals**
+   - **Problem.** Adjacent messages can overlap in execution. A good mean on one thread says little about bursts, rare stalls or a queue between cores.
+   - **Fix.** Add **Low-Latency** to either mode for the relevant claims (`references/low-latency.md`).
+     - Compare paced arrivals and bursts against back-to-back replay. Verify cold-cache starts separately and track hot functions in bytes.
+     - Force slow paths separately. Compare paired run-level P99 and P99.9 with independent tolerances and intervals.
+     - For cross-core handoff, pin both ends, specify traffic and ordering, run TSan separately and use `perf c2c` where supported.
+
+**Two questions remain open in `KNOWN_GAPS.md`.**
+
+- [Layout drift and line-wide inference](/projects/promotion-gate-modeling/) remain under study in `promotion-gate-audit`. The audit plan alone cannot quantify false landings across an adaptive line.
+- Continuous and rotated sessions still need a matched comparison with the same workload, starting revision, model settings, budget and runner. Line 3 alone cannot isolate rotation.

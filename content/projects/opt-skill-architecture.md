@@ -1,13 +1,13 @@
 ---
 title: "Performance Optimization Skill: Architecture & Workflow"
-date: 2026-12-24
+date: 2026-12-28
 slug: "opt-skill-architecture"
-description: "An engineering framework for coding-agent performance work: repository layers, a five-stage workflow, diagnosis without hardware counters, correctness gates, the verdict rule, and how a continuous line runs and stops."
+description: "How vNext-lite runs a performance optimization line, from L0–L3 diagnosis and Fast/Fine confirmation to change-triggered checks, automatic recovery and a fresh final comparison."
 weight: 7
 toc: true
 ---
 
-This page describes the architecture and workflow of the performance optimization skill, as of commit `e4d041a` of the public repository [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill). The research overview, the decision-rule script and the frozen experiment data are in [promotion-gate-audit](https://github.com/Jasper-aa64/promotion-gate-audit). For how this workflow evolved step by step from naive AI loops to its current form, see [Performance Optimization Skill: Workflow Evolution](/projects/opt-skill-evolution/); for the statistical model behind the verdict rule, its error sources and the next experiments, see [Promotion Gate: Statistical Modeling & Research Design](/projects/promotion-gate-modeling/).
+This page describes vNext-lite of [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill). The skill defines the evidence required for a decision. Each project supplies the runner that collects it and enforces the rules. The [workflow history](/projects/opt-skill-evolution/) explains the changes. The [statistical model](/projects/promotion-gate-modeling/) and [audit data](https://github.com/Jasper-aa64/promotion-gate-audit) cover the limits of the verdict.
 
 ## 1. Problem and Design Boundary
 
@@ -33,7 +33,7 @@ This page describes the architecture and workflow of the performance optimizatio
 
 The repository is layered by when each part is read, so a task needs only a few small files:
 
-<svg viewBox="0 0 800 388" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Layered structure of the performance optimization skill. Left: the trigger description and the SKILL.md router. Middle: bottleneck cards, reference specs and the project adapter, read on condition. Right: the files of one optimization line on disk: a read-only contract, ledger.md rewritten after every step, append-only candidates.tsv, and raw records. SKILL.md routes to the middle column, whose rules govern the right column; after a context reset the line resumes from ledger.md." style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 800 388" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SKILL.md selects an evidence mode and L0–L3 checks. Project runners use the contract, state.json, append-only ledger.jsonl and raw logs." style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
     .osa-bg { fill: #fbfaf7; }
     .osa-c  { fill: #eef1f4; stroke: #b9c2cc; stroke-width: 1.3; }
@@ -62,15 +62,15 @@ The repository is layered by when each part is read, so a task needs only a few 
   <text class="osa-hd" x="20" y="28">Entry</text>
   <rect class="osa-o" x="20" y="42" width="190" height="62" rx="6"/>
   <text class="osa-hd" x="32" y="65">description</text>
-  <text class="osa-d" x="32" y="86">One sentence, always in context</text>
+  <text class="osa-d" x="32" y="86">Scope and trigger</text>
   <path class="osa-l" d="M115 104 L115 138" marker-end="url(#osam1)"/>
   <text class="osa-d" x="124" y="125">triggered</text>
   <rect class="osa-m" x="20" y="140" width="190" height="126" rx="8"/>
   <text class="osa-hd" x="32" y="164">SKILL.md</text>
-  <text class="osa-t" x="32" y="188">Symptom → first evidence</text>
-  <text class="osa-t" x="32" y="210">In hand → what to read</text>
-  <text class="osa-t" x="32" y="232">Contract, landing, stop rules</text>
-  <text class="osa-d" x="32" y="253">Routes only, no details</text>
+  <text class="osa-t" x="32" y="188">L0–L3 diagnostic funnel</text>
+  <text class="osa-t" x="32" y="210">Three evidence modes</text>
+  <text class="osa-t" x="32" y="232">Contract and stop rules</text>
+  <text class="osa-d" x="32" y="253">Checks before landing</text>
   <text class="osa-hd" x="290" y="28">Read on condition</text>
   <rect class="osa-s" x="290" y="42" width="220" height="98" rx="8"/>
   <text class="osa-hd" x="302" y="65">Bottleneck cards (blog)</text>
@@ -82,7 +82,7 @@ The repository is layered by when each part is read, so a task needs only a few 
   <text class="osa-t" x="302" y="199">floors · splitting-machines</text>
   <text class="osa-t" x="302" y="219">decision-rule · evidence</text>
   <text class="osa-t" x="302" y="239">continuous-line · convergence</text>
-  <text class="osa-d" x="302" y="260">Standalone, read when needed</text>
+  <text class="osa-d" x="302" y="260">low-latency · tail checks</text>
   <rect class="osa-c" x="290" y="286" width="220" height="82" rx="8"/>
   <text class="osa-hd" x="302" y="309">Project adapter</text>
   <text class="osa-t" x="302" y="331">Entrypoints, locks, labels, traps</text>
@@ -94,18 +94,18 @@ The repository is layered by when each part is read, so a task needs only a few 
   <path class="osa-l" d="M250 327 L288 327" marker-end="url(#osam1)"/>
   <text class="osa-hd" x="590" y="28">One line, on disk</text>
   <rect class="osa-o" x="590" y="42" width="190" height="82" rx="8"/>
-  <text class="osa-hd" x="602" y="65">Contract (read-only)</text>
+  <text class="osa-hd" x="602" y="65">Immutable contract</text>
   <text class="osa-t" x="602" y="87">Scope, rules, commits</text>
   <text class="osa-d" x="602" y="108">Changes: dated amendments</text>
   <rect class="osa-m" x="590" y="138" width="190" height="82" rx="8"/>
-  <text class="osa-hd" x="602" y="161">ledger.md</text>
-  <text class="osa-t" x="602" y="183">Landed chain, budget, next</text>
-  <text class="osa-d" x="602" y="204">Rewritten per step; resume here</text>
+  <text class="osa-hd" x="602" y="161">state.json</text>
+  <text class="osa-t" x="602" y="183">Stage, budget, next step</text>
+  <text class="osa-d" x="602" y="204">Atomic update · auto-reload</text>
   <rect class="osa-c" x="590" y="234" width="190" height="62" rx="8"/>
-  <text class="osa-hd" x="602" y="257">candidates.tsv</text>
-  <text class="osa-d" x="602" y="279">Append one row per candidate</text>
+  <text class="osa-hd" x="602" y="257">ledger.jsonl</text>
+  <text class="osa-d" x="602" y="279">Append-only event log</text>
   <rect class="osa-c" x="590" y="310" width="190" height="58" rx="8"/>
-  <text class="osa-hd" x="602" y="333">Raw records</text>
+  <text class="osa-hd" x="602" y="333">Raw logs</text>
   <text class="osa-d" x="602" y="354">One directory per run</text>
   <path class="osa-l" d="M510 213 L550 213"/>
   <path class="osa-l" d="M550 83 L550 339"/>
@@ -117,33 +117,33 @@ The repository is layered by when each part is read, so a task needs only a few 
 
 An optimization line moves through five stages and returns to stage 2 after each landing:
 
-<svg viewBox="0 0 800 342" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five-stage state machine. 1, contract and accepted measurement; 2, find the time; 3, match the bottleneck; 4, patch and judge; 5, stop and re-measure. A landing in stage 4 becomes the baseline and returns to stage 2; a candidate that does not land returns to stage 3 for the next hypothesis; a stop rule leads to stage 5. Stage 4 is expanded below: correctness, screening, confirmation and guards, ending in accepted, rejected or not confirmed." style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 800 342" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Contract, L0–L3 diagnosis, hypothesis, Fast/Fine confirmation and change-triggered checks, then a new baseline or final endpoint or full-chain comparison." style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <defs>
     <marker id="osam2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="osa-ah"/></marker>
   </defs>
   <rect class="osa-bg" width="800" height="342" rx="10"/>
   <path class="osa-l" d="M556 62 L556 34 L244 34 L244 60" marker-end="url(#osam2)"/>
-  <text class="osa-d" x="400" y="26" text-anchor="middle">Landed: becomes the new baseline, profile again</text>
+  <text class="osa-d" x="400" y="26" text-anchor="middle">Refresh hotspot evidence on the new baseline</text>
   <rect class="osa-o" x="20" y="62" width="136" height="76" rx="8"/>
   <text class="osa-hd" x="32" y="85">1 Contract</text>
   <text class="osa-t" x="32" y="107">Fix conditions</text>
   <text class="osa-d" x="32" y="126">Accept the timing</text>
   <rect class="osa-s" x="176" y="62" width="136" height="76" rx="8"/>
-  <text class="osa-hd" x="188" y="85">2 Find the time</text>
-  <text class="osa-t" x="188" y="107">Wall vs CPU time</text>
-  <text class="osa-d" x="188" y="126">perf / two floors</text>
+  <text class="osa-hd" x="188" y="85">2 Diagnose</text>
+  <text class="osa-t" x="188" y="107">L0–L3 funnel</text>
+  <text class="osa-d" x="188" y="126">C/D on demand</text>
   <rect class="osa-s" x="332" y="62" width="136" height="76" rx="8"/>
   <text class="osa-hd" x="344" y="85">3 Hypothesize</text>
   <text class="osa-t" x="344" y="107">Card or own idea</text>
-  <text class="osa-d" x="344" y="126">Distill new cards later</text>
+  <text class="osa-d" x="344" y="126">One idea at a time</text>
   <rect class="osa-m" x="488" y="62" width="136" height="76" rx="8"/>
   <text class="osa-hd" x="500" y="85">4 Patch, judge</text>
-  <text class="osa-t" x="500" y="107">One idea at a time</text>
-  <text class="osa-d" x="500" y="126">Expanded below</text>
+  <text class="osa-t" x="500" y="107">Fast/Fine confirm</text>
+  <text class="osa-d" x="500" y="126">Check by change</text>
   <rect class="osa-o" x="644" y="62" width="136" height="76" rx="8"/>
-  <text class="osa-hd" x="656" y="85">5 Stop</text>
-  <text class="osa-t" x="656" y="107">Re-measure all</text>
-  <text class="osa-d" x="656" y="126">Convergence chart</text>
+  <text class="osa-hd" x="656" y="85">5 Re-measure</text>
+  <text class="osa-t" x="656" y="107">Core: v0 vs v_final</text>
+  <text class="osa-d" x="656" y="126">Paper/Audit: v0..vk</text>
   <path class="osa-l" d="M156 100 L174 100" marker-end="url(#osam2)"/>
   <path class="osa-l" d="M312 100 L330 100" marker-end="url(#osam2)"/>
   <path class="osa-l" d="M468 100 L486 100" marker-end="url(#osam2)"/>
@@ -153,23 +153,23 @@ An optimization line moves through five stages and returns to stage 2 after each
   <path class="osa-l" d="M590 138 L590 196" stroke-dasharray="4 3"/>
   <text class="osa-d" x="600" y="168">Stage 5 when a stop rule fires</text>
   <rect class="osa-c" x="20" y="196" width="760" height="126" rx="8"/>
-  <text class="osa-hd" x="34" y="219">Inside stage 4</text>
+  <text class="osa-hd" x="34" y="219">Stage 4 · Run change-triggered checks on the exact tree after confirmation and before landing</text>
   <rect class="osa-m" x="34" y="234" width="136" height="72" rx="6"/>
   <text class="osa-hd" x="46" y="257">Correctness</text>
-  <text class="osa-d" x="46" y="276">Exact output, mutants</text>
-  <text class="osa-d" x="46" y="293">Sanitizer builds</text>
+  <text class="osa-d" x="46" y="276">Tests and replay</text>
+  <text class="osa-d" x="46" y="293">Post-timer hash</text>
   <rect class="osa-s" x="190" y="234" width="126" height="72" rx="6"/>
   <text class="osa-hd" x="202" y="257">Screen</text>
   <text class="osa-d" x="202" y="276">A few rounds</text>
   <text class="osa-d" x="202" y="293">Direction only</text>
   <rect class="osa-s" x="336" y="234" width="126" height="72" rx="6"/>
   <text class="osa-hd" x="348" y="257">Confirm</text>
-  <text class="osa-d" x="348" y="276">Fresh, fixed rounds</text>
+  <text class="osa-d" x="348" y="276">Fast/Fine · fixed n</text>
   <text class="osa-d" x="348" y="293">Whole interval</text>
   <rect class="osa-s" x="482" y="234" width="126" height="72" rx="6"/>
   <text class="osa-hd" x="494" y="257">Guards</text>
   <text class="osa-d" x="494" y="276">Memory, tails, etc.</text>
-  <text class="osa-d" x="494" y="293">Each has a tolerance</text>
+  <text class="osa-d" x="494" y="293">Own sample sizes</text>
   <text class="osa-hd" x="640" y="251">Accepted</text>
   <text class="osa-d" x="710" y="251">landed</text>
   <text class="osa-hd" x="640" y="275">Rejected</text>
@@ -182,7 +182,7 @@ An optimization line moves through five stages and returns to stage 2 after each
 
 1. **Layers by reading time**
    - **Always in context**: a one-sentence `description`, used to decide whether the skill applies.
-   - **Read when triggered**: `SKILL.md`, with the scope table, symptom routing, contract items and landing rules.
+   - **Read when triggered**: `SKILL.md`, with the scope, evidence modes, L0–L3 diagnosis, contract items and landing rules.
    - **Read on condition**: one reference spec, the project adapter, one section of the blog, or one bottleneck card.
    - **Rarely read**: the posts behind a card and the raw experiment records.
 
@@ -193,23 +193,29 @@ An optimization line moves through five stages and returns to stage 2 after each
    - **Constraint and escape hatch**: when a signal matches an existing card, read the card before editing instead of fixing from memory. **Cards do not need to cover every bottleneck**: an uncarded project-specific or novel idea may proceed directly from profile evidence (recorded as `card=none`) through the exact same correctness gate and fresh confirmation.
 
 3. **The five stages**
-   - **Stage 1, contract and acceptance**: before any run, write down the metric, workload, build configuration, host state, allowed changes, correctness checks, budget and stop conditions. No number supports a conclusion until the measurement entry passes acceptance.
-   - **Stage 2, find the time**: separate the symptoms with a cheap measurement, then choose a profiling tool.
-   - **Stage 3, form a hypothesis**: check the bottleneck lookup for a matching card; if none matches, write one testable hypothesis directly from the profile and source evidence.
-   - **Stage 4, patch and judge**: each candidate carries one hypothesis and passes correctness, screening, confirmation and guards in turn.
-   - **Stage 5, stop and re-measure**: when a stop rule fires, the original and every landed version are measured again in one session.
+   - **Contract and acceptance.** Fix the workload, metric, build, host, permitted changes, checks, budget and stop rules. Validate the measurement before using any numbers.
+   - **Diagnosis.** Start at L0 and use existing evidence to choose which of L1–L3 needs investigation.
+   - **Hypothesis.** Explain one avoidable cost using the profile, source and a matching card if available.
+   - **Decision.** Verify outputs, screen variants, confirm at most one on fresh pairs and check guards. Run the required checks on the exact tree before landing.
+   - **Stop and re-measure.** Each landing updates the baseline. At a stop, compare endpoints or interleave the full chain according to the contract.
+
+4. **Three evidence modes**
+   - **Core** is the default. It measures the total change between the initial and final versions.
+   - **Paper/Audit** adds frozen exports, randomized layouts on both sides, a plan for multiple tests across confirmations and full-chain attribution.
+   - **Low-Latency** adds checks to either mode. Choose it for production latency, tail or cross-core claims. Without those checks, limit conclusions to the measured fixture.
 
 ## 3. Diagnosis and the Two Floors
 
-1. **Classify the symptom before choosing a tool**
+1. **Use the L0–L3 adaptive diagnostic funnel**
 
-   | Symptom | First evidence |
-   |---|---|
-   | CPU-hot: samples concentrate in a few functions | Samples of the real workload, plus assembly of the actual binary |
-   | Waiting or I/O: wall time far above CPU time | Blocking points, events or service statistics |
-   | Lock contention | The wait chain and the shared structure |
-   | Poor scaling: throughput stops rising with cores | Throughput against core count |
-   | Unreliable measurement | Fix the measurement before optimizing |
+   L0 is mandatory. After that, start at the first plausible constraint and skip layers already ruled out. A high sample count inside a function can include time waiting for memory.
+
+   | Layer | Question | Evidence to collect |
+   |---|---|---|
+   | L0 · Validity | Did both arms do the intended work? | Timing boundary, build identity, reset, A/A noise, sensitivity, output parity and workload distance |
+   | L1 · Architecture, OS and I/O | Is work duplicated or blocked? | Wall vs CPU time by stage, system calls, network waits and scheduling jitter |
+   | L2 · Concurrency | What limits scaling across cores? | Queue depth, lock waits, false sharing and handoff cost |
+   | L3 · Single core | Is throughput or latency limiting progress? | [Roofline for streams, TMA for control flow and latency](/posts/roofline-tma-bottleneck-analysis/). Without a PMU, use C/D probes on demand. |
 
 2. **Drill down with `perf`**
    - **Order**: `perf stat` for the ratios, `perf report` for the functions, then `perf annotate` for any function with at least 20% of samples. Commands and readings are in the [perf guide](/posts/low-latency-perf-profiling/#commands).
@@ -217,19 +223,20 @@ An optimization line moves through five stages and returns to stage 2 after each
    - **Missing counters**: `<not supported>` or 0 means the counter is unavailable, not that the cost is zero. Sample with `cpu-clock` instead.
    - **Upper bound first**: work out the hotspot's share of the end-to-end metric, which is the most a patch can save.
 
-3. **Two floors stand in for missing hardware counters**
-   - **Compute floor C**: the same code path and the same work per item, with the data shrunk to fit in cache.
-   - **Data floor D**: the computation removed and the loads and stores kept, at the same addresses and in the same order. Loaded values go into a checksum that is written out, so the compiler cannot drop the loads.
-   - **Method**: the real version T, C and D run interleaved in one session with equal run counts, and again after every landing.
+3. **Measure C and D on demand**
+   - **When to measure.** Use the probes to choose a hypothesis, explain a loss or justify a contracted stop. Opening a line or landing a patch alone does not require a run.
+   - **Compute probe C.** Keep the work per item and shrink the working set into cache. Repetition can make branches easier to predict and bias C down. Vary the sequence while keeping the data resident.
+   - **Data probe D.** Preserve load and store addresses and order, folding reads into a checksum. Check the assembly. Removing address dependencies can increase memory-level parallelism (MLP), understating D.
+   - **Comparison.** Interleave the real version T with C and D in equal counts in one session. Include a short A/A check and report intervals.
 
-     | Reading | Meaning |
+     | Reading | Next check |
      |---|---|
-     | C well below T, D close to T | Mostly waiting for data |
-     | C close to T, D well below T | Mostly computation |
-     | T close to C + D | The two take turns; overlapping them is the headroom |
-     | C + D well below T | Time goes elsewhere, or D understates the waiting |
+     | C well below T, D near T | Data movement and dependent loads |
+     | C near T, D well below T | Computation and control flow |
+     | T near C + D | Opportunities to overlap computation and memory waits |
+     | C + D well below T | Synchronization, timing boundaries or dependencies lost in the probes |
 
-   - **Limit**: max(C, D) is a reference for the current design only. A change to the data layout, the bytes touched or the core count can go below it.
+   - **Validity.** `max(C, D)` is a reference for this version. Changes to layout, bytes touched or core count invalidate it. Disable floor-based stopping if estimates are stale, imprecise or confounded.
 
 4. **When one machine cannot do everything, split by capability**
 
@@ -251,14 +258,21 @@ An optimization line moves through five stages and returns to stage 2 after each
    - **Sensitivity**: a deliberate slowdown of a declared size must be detected.
    - **The timed path is the checked path**: a checksum of the final state, taken after the timer stops, must be equal across the checked run and every timed arm. Otherwise the check may cover code that was never timed.
 
-2. **The correctness gate is accepted too**
-   - **Compare contents, not counts**: hash every field of every output, compare accumulated state with an independently computed value, and compare extremes as well as final values.
-   - **Behavioral mutation checks**: keep a set of deliberately wrong versions, at least one per kind of risk, such as a lost update, a wrong boundary or a reordered sum.
-     - The unbroken version passes first; otherwise a rejection means nothing.
-     - Every mutation must be caught. One that no longer applies to the code is stale, and a stale mutation fails the check.
-     - The whole set runs again after each landing, because the landed patch may have moved the code a mutation targets.
-   - **Sanitizers**: ASan and UBSan builds, plus TSan where threads are involved. One extra fault, such as an out-of-bounds read, shows that the sanitizers are on.
-   - **What the gate cannot see**: such properties are recorded as gaps and checked by reading each landed patch.
+2. **Trigger correctness checks by change**
+
+   Compare ordered output fields, independent accumulated state, intermediate extrema and dropped updates. A transient error can disappear before the final hash. Use the strongest matching row.
+
+   | Trigger | Required checks |
+   |---|---|
+   | Opening | Pass the clean baseline first. Run every behavioral mutant and a deliberate fault that verifies sanitizer detection. |
+   | Before timing | Build, unit tests, applicable fuzz cases and replay against the oracle. Check the post-timer hash for every arm. |
+   | Ordinary edit after confirmation | Check every rule for applicability. Run mutants for affected invariants, indirect callers and shared state. |
+   | Oracle, harness, representation or invariant change | Run the full affected suite. Re-accept any changed measurement entry. |
+   | Final acceptance and pre-merge | Run all correctness, sanitizer and mutation checks without caching on the exact tree. |
+
+   - **Mutants.** Port stale rules. A compilation or infrastructure failure cannot count as detection. If a fault escaped, repair the checks and revisit affected landings.
+   - **Sanitizers.** After confirmation, test the exact tree once before landing. Only low-risk changes qualify for a short subset. Indexing, overflow, parsing, raw buffers, aliasing, alignment or lifetime risks require full representative ASan/UBSan replay and boundary tests.
+   - **Concurrency.** In every mode, concurrent changes require full replay with real threads under load and a separate TSan build or equivalent. A sanitizer report blocks landing. A repair needs fresh confirmation.
 
 3. **Screening and confirmation are separate**
    - **Screening**: starts at 6 rounds, looks only at direction and may be loose. Its data is never merged into confirmation.
@@ -272,6 +286,8 @@ An optimization line moves through five stages and returns to stage 2 after each
      $$n \approx \left(\frac{2.8\,s_d}{\delta}\right)^2$$
 
    - **$\delta$ is not a landing threshold**: it only sets the number of rounds, and no rounds are added because a result came close.
+   - **Fast / Fine.** If using two tiers, predeclare both detectable effects and a selection rule covering every case before screening. Fix both sample sizes from the worst relevant A/A standard deviation and verify each with a known slowdown. Fast covers qualifying large gains. Small and ambiguous cases use Fine. Lock the tier before the first fresh pair. A valid miss ends the candidate without extending, retrying or switching tiers.
+   - **Independent guard sizes.** Set each guard’s pair count from its own variability and the regression it must detect beyond tolerance. Collect those pairs in the same session even if Fast needs fewer.
 
 4. **Three outcomes**
    - **Accepted**: the whole interval lies on the faster side, and every check and guard holds.
@@ -280,7 +296,7 @@ An optimization line moves through five stages and returns to stage 2 after each
 
 5. **Several intervals in one decision**
    - **Any one can decide**: for example, an A/A check over four workloads fails if one interval excludes 0. Each of the $m$ intervals is widened to a confidence of $1 - 0.05/m$ (Bonferroni), which is 98.75% for $m = 4$. Uncorrected, four independent intervals raise a false alarm about 19% of the time.
-   - **All must hold**: for example, every target workload has to be faster. Each interval stays at 95%, and the chance of a false landing does not rise. Power multiplies instead: two independent workloads at 80% each pass together only 64% of the time, so plan more rounds or authorize one rerun in the contract.
+   - **All must hold**: for example, every target workload has to be faster. Each interval stays at 95%, and the chance of a false landing does not rise. Power multiplies instead: two independent workloads at 80% each pass together only 64% of the time, so budget extra pairs before screening.
 
 6. **Guard metrics carry a tolerance**
    - **Scope**: memory, startup time, CPU used by other threads, throughput, and the other tail of the distribution.
@@ -291,6 +307,11 @@ An optimization line moves through five stages and returns to stage 2 after each
    - **Workload distance is stated per major cost**: a test workload can be closer to production on one cost and further away on another, so it is never called "closer" overall.
    - **Layout attribution**: a gain smaller than the measured layout spread is reported as "faster for this binary", not credited to the source change. More runs of one binary do not reduce this bias; the derivation and simulation are in [Pillar 1](/projects/promotion-gate-modeling/#2-pillar-1-code-layout-confounding-and-why-more-runs-make-it-worse).
 
+8. **Low-Latency checks (`references/low-latency.md`)**
+   - **Arrival pattern.** Schedule paced and burst traffic independently of completion. Record lateness, queue depth and drops. Verify cache eviction separately from idle gaps and compare hot-symbol sizes in both release builds.
+   - **Tails.** Force rare paths separately. Include queueing from scheduled arrival for end-to-end claims. Compare paired run-level P99 and P99.9 with independently sized guards. Report intervals and leave unresolved tolerances open.
+   - **Handoff.** Pin both ends, record topology and traffic, verify payload and sequence under contention, run TSan separately and use `perf c2c` where available.
+
 ## 5. Continuous Lines and Version Governance
 
 1. **One opening authorization**
@@ -299,29 +320,38 @@ An optimization line moves through five stages and returns to stage 2 after each
 
 2. **The contract is its own file**
    - **Read-only**: it is never rewritten after signing. Later changes are appended as amendments with a date and source, and apply only to candidates opened afterwards.
-   - **Pinned versions**: it names the commit of the skill and of the blog that holds the cards. Both are read from frozen exports, so editing either repository does not change the rules of a running line.
+   - **Revisions.** Record the skill, evaluator and blog card revisions directly for routine work. Frozen skill and blog exports are optional in Core and required in Paper/Audit.
    - **Overriding defaults**: each difference from the default stop rules is named before the first candidate. Anything not named stays at the default.
 
-3. **State, session rotation and a unified runner (vnext)**
-   - **`state.json` and `ledger.jsonl`**: the runner writes a `<2 KB` `state.json` (base SHA, candidate ID, stage, verdicts and log paths) and appends to `ledger.jsonl` (queried with a 10-line cap). Human-readable `ledger.md` and `candidates.tsv` are rendered at checkpoints, avoiding repeated full-file reads. Reference helper: `scripts/line_state.py`.
-   - **One fresh session per candidate**: keep the default auto-compact window (e.g., 300k) as a backstop and rotate to a fresh session at candidate boundaries so typical candidates finish with zero compactions; if compaction still fires, a `SessionStart` (`compact`) hook injects `state.json`.
-   - **Single-entry runner and output caps**: wrap build, unit tests, replay, sanitizers, mutants, screen and confirm behind one entry point plus an audited `exec --reason` escape hatch, returning `PASS`, `FAIL` or `INFRA` (infrastructure failures never count as rejects or mutant kills). Cap PASS at 300 chars (1 line), FAIL at 3k chars (first error + log path), and ad-hoc commands at 6k chars; exclude `/runs/` via `.git/info/exclude`.
-   - **Gate timing and bypass control**: run sanitizers once after `confirm` passes on the exact tree to be landed (no `PASS` caching by default); run tiered mutations per landing and the full suite every 3rd landing and before checkpoint re-measurement; measure floors and callgrind on demand (marking them `stale` on layout changes). Once runner verbs cover common steps, block direct bypasses with a `PreToolUse` hook and optionally use three worktrees (`base`, `cand`, `mut`) to avoid checkout churn.
+3. **State, continuous sessions and one runner**
+   - **One continuous session is the default.** Use native auto-compaction. Before the next action after compaction or interruption, the runner reloads state and reconciles the contract, checkout, candidate diff, ledger tail, budget and unfinished artifacts. Stop on a mismatch. Charge incomplete runs and resume from the last verified stage.
+   - **The runner enforces four rules across hosts**, including for ad hoc commands.
+     - Verify the contract, baseline, candidate, workload and actual build identities.
+     - Enforce stage order, exclusive host lock, budget and final reserve.
+     - Persist verdicts, evidence paths and costs automatically. Replace `state.json` atomically and append each event to `ledger.jsonl`, including failed attempts.
+     - Reject stale or incomplete records before advancing or landing.
+   - **Output stays short.** Keep full logs on disk. Return `PASS`, `FAIL` or `INFRA` with the log path and first error on failure. Infrastructure costs count against budget but never as a rejected idea or detected mutant. No hard cap applies to state size or reading source, disassembly and history. Use `find --limit 0` in `scripts/line_state.py` for all matches.
+   - **Timing reuse requires a complete key.** After a test-only edit, reuse only a completed run of the same candidate, citing its run ID. Missing or changed fields force new timing.
+     - Both benchmark binary hashes, baseline revision, inputs, seeds, pacing and reset.
+     - Loaded runtime dependencies, environment and observed host configuration.
+     - Harness, evaluator, measurement stage and the complete active contract.
+   - **Fresh evidence.** Cached observations add no new pairs. They cannot confirm a different candidate, replace final timing or waive exact-tree correctness.
+   - **Optional setup.** A `PreToolUse` hook can redirect commands to the runner. Three equal-length worktrees (`base`, `cand`, `mut`) can isolate changes. Ordinary branches work too, provided mutants stay isolated and builds stay off the timing host during measurement.
 
 4. **The baseline moves with each landing**
-   - **Comparison**: each candidate is compared with the last landed version, not with the original.
-   - **After a landing**: profile again, re-measure the two floors and rerun the mutation checks. Screening results against the previous version are stale.
+   - **Before landing**, screen and confirm against the latest landed version. Run the change-triggered checks from Section 4 on the exact tree.
+   - **After landing**, refresh hotspot evidence. Use `callgrind` and C/D probes on demand. Drop candidates screened against the old baseline or rebase and screen them again as new candidates.
 
 5. **Stop rules**
    - **Budget**: normally the budget ends the line.
    - **N consecutive hypotheses without a landing**: hypotheses are counted, not patches, and variants of one idea count once.
-   - **Close to the floor**: allowed only when the layout, bytes touched and core count are frozen.
+   - **Close to the floor**: allowed only with fixed layout, bytes touched and core count, valid probe assumptions and precise current measurements.
    - **Closing a direction**: this takes a measured cost that the direction itself cannot avoid. One failed implementation closes only that implementation.
 
-6. **Final re-measure and convergence chart**
-   - **One interleaved session**: the original and every landed version are re-measured together, and the chart uses only those numbers. Confirmation results from different sessions are never joined into one line.
-   - **Steps that do not reproduce**: they stay on the chart, as a regression when the whole interval is on the slower side, or as unresolved when it contains 0.
-   - **Landed optimizations only**: all other candidates go in a table under the chart, which shows why the line stopped.
+6. **Final comparison and convergence charts**
+   - **Final acceptance.** Run full uncached checks on the final tree first. With no landings, report an unchanged baseline and no gain.
+   - **Routine.** Use the reserve for fresh randomized pairs of `v0` vs `v_final` on the same host and representative workload. Report aggregate intervals and guards. The comparison cannot attribute individual gains or exclude intermediate regressions.
+   - **Paper/Audit.** Interleave `v0..vk` in one session for attribution and the convergence chart. Keep all landed steps, including slower and unresolved ones. List other candidates separately. Never join confirmations from different sessions into a curve.
 
 ## 6. Case Studies
 
@@ -349,8 +379,13 @@ An optimization line moves through five stages and returns to stage 2 after each
    - **What it exposed**:
      - No version regressed, yet v4 (confirmed earlier at `−0.398 ± 0.123 ns` on `300750`) was unresolved across all four cells (serving mainly as scaffolding for v5's `−1.90 ns`), and v6 was unresolved on sparse `300750`; both remain in the chain and are reported honestly.
      - The mutation suite grew from 30 to **131 mutants per gate** (unit and replay, 0 stale, 100% killed), caught 2 mid-line `MUTANTS_FAIL`, and exposed a pre-existing fuzz bug where call auctions left the book crossed so hidden price-cage orders never released.
-     - Before-and-after telemetry observations: introducing a deterministic runner, tiered mutations and on-demand floors raised throughput from `1.1` to `3.9` hypotheses/hour; forcing `150k` auto-compact caused 18 compactions in 243 calls (27.5 min, `50.4%` of equiv. token cost in 2× cache writes), whereas a fresh `300k` wrap-up session with `/runs/` excluded ran 49 calls with 0 compactions and `31.2%` cache writes—directly motivating the vnext rules above.
+     - Throughput went from `1.1` to `3.9` hypotheses/hour after the runner, tiered mutations and on-demand probes were introduced together.
+     - At a forced `150k` context limit, 243 calls triggered 18 compactions (27.5 minutes). Cache writes at double cost accounted for `50.4%` of equivalent token cost.
+     - A fresh `300k` wrap-up session with `/runs/` excluded had no compactions in 49 calls. Cache writes accounted for `31.2%`. The sessions covered different work.
 
-5. **What these cases do not test**
-   - **Rule versions**: the first two cases ran in October 2026. The third case tested multi-interval correction, one variant per hypothesis, final-state checksums and tiered mutations in December, while `INFRA` verdicts, per-candidate session rotation and `PreToolUse` bypass hooks landed afterwards in `e4d041a`.
-   - **Scope of the conclusion**: these cases support the overall workflow but are not controlled tests of the newest vnext rules. Planned experiments are in the [next-phase experimental suite](/projects/promotion-gate-modeling/#6-next-phase-experimental-suite-v2--thesis-plan).
+5. **What these cases have not validated**
+   - **Timing reuse.** The runs predate vNext-lite. They cannot quantify how much time a complete-key cache would save after invalidation checks.
+   - **Recovery.** Counting compactions does not establish how often automatic reload resumes at the correct stage.
+   - **Confirmation.** Fast/Fine needs a controlled comparison of cost and missed effects against a single resolution.
+   - **Session policy.** Compare continuous and rotated sessions with matched workloads, starting revisions, model settings, budgets and runners. Line 3 alone cannot isolate rotation.
+   - **Research scope.** `KNOWN_GAPS.md` tracks that comparison and the open questions about layout and line-wide inference. See [promotion-gate modeling](/projects/promotion-gate-modeling/) for the research design.
