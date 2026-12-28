@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 450" width="1060" height="450" font-family="Inter, system-ui, -apple-system, sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker><marker id="arr-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker><marker id="arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#cf222e"/></marker><marker id="arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/></marker><style>.h{font-size:18px;font-weight:700;fill:#1f2328}.sub{font-size:13px;fill:#57606a}.sec{font-size:14.5px;font-weight:700;fill:#1f2328}.t{font-size:13.5px;font-weight:600;fill:#1f2328}.s{font-size:12px;fill:#57606a}.m{font-size:12px;fill:#1f2328;font-family:Menlo,Consolas,monospace}.mb{font-size:12px;font-weight:600;fill:#0969da;font-family:Menlo,Consolas,monospace}.mr{font-size:12px;font-weight:600;fill:#cf222e;font-family:Menlo,Consolas,monospace}.mg{font-size:12px;font-weight:600;fill:#1a7f37;font-family:Menlo,Consolas,monospace}.ln{stroke:#57606a;stroke-width:1.6;fill:none}.ln-b{stroke:#0969da;stroke-width:1.7;fill:none}.ln-r{stroke:#cf222e;stroke-width:1.7;fill:none}.ln-g{stroke:#1a7f37;stroke-width:1.7;fill:none}</style></defs>
+<rect x="0" y="0" width="1060" height="450" fill="#ffffff"/>
+<text x="24" y="34" class="h">Separate Compilation vs. LTO: When the Compiler Sees Across Files</text>
+<text x="24" y="56" class="sub">Separate compilation emits machine code per .cpp so the linker only stitches bytes; LTO defers codegen to link time for whole-program optimization.</text>
+
+<!-- Top Lane: Separate Compilation -->
+<rect x="24" y="76" width="1012" height="168" rx="10" fill="#fafbfc" stroke="#d0d7de" stroke-width="1.2"/>
+<text x="40" y="100" class="sec">Separate compilation: each .cpp is optimized alone; no cross-file inlining</text>
+
+<rect x="44" y="116" width="186" height="50" rx="6" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.3"/>
+<text x="137" y="137" text-anchor="middle" class="m">strategy.cpp</text>
+<text x="137" y="156" text-anchor="middle" class="s">sees only best_bid() decl</text>
+
+<rect x="44" y="180" width="186" height="50" rx="6" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.3"/>
+<text x="137" y="201" text-anchor="middle" class="m">book.cpp</text>
+<text x="137" y="220" text-anchor="middle" class="s">1-line body { return bid[0]; }</text>
+
+<line x1="230" y1="141" x2="294" y2="141" class="ln" marker-end="url(#arr)"/>
+<line x1="230" y1="205" x2="294" y2="205" class="ln" marker-end="url(#arr)"/>
+
+<rect x="300" y="116" width="196" height="50" rx="6" fill="#ffebe9" stroke="#cf222e" stroke-width="1.3"/>
+<text x="398" y="137" text-anchor="middle" class="t">strategy.o (machine code .o)</text>
+<text x="398" y="156" text-anchor="middle" class="mr">fixed call best_bid</text>
+
+<rect x="300" y="180" width="196" height="50" rx="6" fill="#ffebe9" stroke="#cf222e" stroke-width="1.3"/>
+<text x="398" y="201" text-anchor="middle" class="t">book.o (machine code .o)</text>
+<text x="398" y="220" text-anchor="middle" class="s">body already lowered</text>
+
+<!-- Wall between TUs -->
+<line x1="286" y1="173" x2="510" y2="173" stroke="#cf222e" stroke-width="1.5" stroke-dasharray="5,4"/>
+
+<path d="M496,141 L552,141 L552,165 L588,165" class="ln" marker-end="url(#arr)"/>
+<path d="M496,205 L552,205 L552,181 L588,181" class="ln" marker-end="url(#arr)"/>
+
+<rect x="594" y="142" width="176" height="62" rx="6" fill="#fff8c5" stroke="#bf8700" stroke-width="1.3"/>
+<text x="682" y="168" text-anchor="middle" class="t">Linker (ld)</text>
+<text x="682" y="189" text-anchor="middle" class="s">relocates addresses only</text>
+
+<line x1="770" y1="173" x2="824" y2="173" class="ln-r" marker-end="url(#arr-r)"/>
+
+<rect x="830" y="142" width="186" height="62" rx="6" fill="#ffebe9" stroke="#cf222e" stroke-width="1.5"/>
+<text x="923" y="168" text-anchor="middle" class="t">Final binary</text>
+<text x="923" y="189" text-anchor="middle" class="mr">call remains; blocks LICM</text>
+
+<!-- Bottom Lane: LTO -->
+<rect x="24" y="262" width="1012" height="168" rx="10" fill="#f3fbf6" stroke="#82c99b" stroke-width="1.2"/>
+<text x="40" y="286" class="sec">With LTO (-flto): .o holds IR; the linker hands the whole program back to the optimizer</text>
+
+<rect x="44" y="302" width="186" height="50" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.3"/>
+<text x="137" y="323" text-anchor="middle" class="m">strategy.cpp</text>
+<text x="137" y="342" text-anchor="middle" class="s">g++ -O2 -flto -c</text>
+
+<rect x="44" y="366" width="186" height="50" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.3"/>
+<text x="137" y="387" text-anchor="middle" class="m">book.cpp</text>
+<text x="137" y="406" text-anchor="middle" class="s">g++ -O2 -flto -c</text>
+
+<line x1="230" y1="327" x2="294" y2="327" class="ln-b" marker-end="url(#arr-b)"/>
+<line x1="230" y1="391" x2="294" y2="391" class="ln-b" marker-end="url(#arr-b)"/>
+
+<rect x="300" y="302" width="196" height="50" rx="6" fill="#ddf4ff" stroke="#0969da" stroke-width="1.3"/>
+<text x="398" y="323" text-anchor="middle" class="t">strategy.o (IR bitcode .o)</text>
+<text x="398" y="342" text-anchor="middle" class="mb">GIMPLE / LLVM IR</text>
+
+<rect x="300" y="366" width="196" height="50" rx="6" fill="#ddf4ff" stroke="#0969da" stroke-width="1.3"/>
+<text x="398" y="387" text-anchor="middle" class="t">book.o (IR bitcode .o)</text>
+<text x="398" y="406" text-anchor="middle" class="mb">keeps full body in IR</text>
+
+<path d="M496,327 L552,327 L552,351 L588,351" class="ln-b" marker-end="url(#arr-b)"/>
+<path d="M496,391 L552,391 L552,367 L588,367" class="ln-b" marker-end="url(#arr-b)"/>
+
+<rect x="594" y="320" width="176" height="78" rx="6" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="682" y="344" text-anchor="middle" class="t">Whole-Program Opt</text>
+<text x="682" y="364" text-anchor="middle" class="mb">cross-file inlining</text>
+<text x="682" y="383" text-anchor="middle" class="s">devirt / dead-code elim</text>
+
+<line x1="770" y1="359" x2="824" y2="359" class="ln-g" marker-end="url(#arr-g)"/>
+
+<rect x="830" y="328" width="186" height="62" rx="6" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="923" y="354" text-anchor="middle" class="t">Parallel codegen binary</text>
+<text x="923" y="375" text-anchor="middle" class="mg">call gone; const prop</text>
+</svg>
