@@ -310,8 +310,20 @@ The [perf special](/posts/low-latency-perf-profiling/) tells you which function 
 2. **The fix: take the handler out on its own and measure it on a replay benchmark**
    - **Replay recorded market data**: a loop calls the handler back to back, and only that stretch is measured, so roofline and TMA both measure the real handling logic.
    - **Or count only during handling**: `perf stat --control` lets the program itself turn counting on when handling starts and off when it ends.
-3. **Separate "compute vs. memory" from "roofline vs. TMA" along two axes**
-   - **Vertical axis (code shape — picks the tool)**: can the code keep the memory bus or execution units continuously full? Streaming **throughput** batch code starts with roofline; per-event **latency / control-flow** code goes straight to TMA.
+3. **Distinguish the two code shapes first: Streaming / Throughput-bound vs. Control-flow / Latency-bound**
+   - **The fundamental difference is hardware overlap (parallelism vs. serial dependency)**: streaming throughput code feeds many independent loads and operations into the hardware at once (high memory-level parallelism and high execution-unit occupancy), so it slows down when it hits a bandwidth or compute ceiling; control-flow latency code chains each step onto the previous step's result (data/control dependencies), leaving hardware concurrency low so it slows down on single-operation waiting time while bandwidth and compute remain far from saturated.
+   - **Streaming / Throughput-bound**:
+     - **Code shape**: scans contiguous arrays end to end, applies nearly identical math to every element, has few `if / switch` branches inside the loop, and rarely uses one step's output to index randomly into another table.
+     - **Hardware behavior**: predictable addresses let the hardware prefetcher stream data ahead, and SIMD plus multiple accumulators keep execution units full; the target metric is **throughput (GB/s or GFLOPS)**.
+     - **Example**: whole-market tick scans computing `RollingVol`, moving averages, or VWAP.
+     - **Example**: blocked matrix multiplication, multi-asset covariance matrices, and vectorized backtest scans.
+   - **Control-flow / Latency-bound**:
+     - **Code shape**: processes discrete events one at a time (one order, one market-data frame), filled with `if / switch` protocol dispatch, validation checks, and chained lookups (decode instrument and sequence number, look up the order table, then update a price level).
+     - **Hardware behavior**: the next load address or branch outcome depends on the previous step, leaving very few memory requests in flight, and branch mispredictions flush the pipeline; the target metric is **per-event latency (ns/event)**.
+     - **Example**: order-book construction and cancel lookups, or market-data binary decoding and gap sequencing.
+     - **Example**: network protocol parsers and database B-tree or hash index lookups.
+4. **Separate "compute vs. memory" from "roofline vs. TMA" along two axes**
+   - **Vertical axis (code shape — picks the tool)**: classify by point 3 — **Streaming / Throughput-bound** starts with roofline, while **Control-flow / Latency-bound** goes straight to TMA.
    - **Horizontal axis (bottleneck location — what the tool answers)**: whether the code is stuck on **computing** or on **moving data**.
 
    | Code shape \ Bottleneck | Stuck on compute | Stuck on moving data | Start with |
@@ -438,7 +450,7 @@ The [perf special](/posts/low-latency-perf-profiling/) tells you which function 
    - **Under the slope (bandwidth-bound)**: move the point **right** off the slope by reading fewer bytes (SoA, narrower types), fusing several factors into one scan, or blocking for cache reuse; adding SIMD alone cannot cross the bandwidth slope.
    - **Under the flat top (compute-bound)**: push the point **up** toward the compute roof with SIMD / FMA, multiple accumulators to break dependency chains, and cheaper arithmetic; raising arithmetic intensity further will not help.
    - **Far below both roofs (latency / control-flow)**: sparse order-book lookups stall on single cache-miss latency while the bus sits mostly idle, and binary decoding stalls on integer dependency chains and branch mispredictions while vector units sit mostly idle; switch directly to **TMA** (or compute/data floors plus `callgrind` when hardware counters are unavailable).
-4. **Two concrete workflows**
+5. **Two concrete workflows**
    - **Batch throughput code**: `perf` finds the hot loop → **roofline** separates slope (cut bytes) from flat top (fill execution units); if the point sits far below both roofs, move to TMA.
    - **Latency hot path**: `perf` finds the hot function → **TMA** splits the four slot categories → sample the matching precise event (`:pp`) to locate the line → fix from the bottleneck card and re-measure the latency distribution ([#21](/posts/trading-system-latency-metrics/) 1.2).
 
