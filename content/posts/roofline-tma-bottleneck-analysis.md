@@ -136,6 +136,7 @@ This post introduces the two core **complementary analysis models** in performan
    - **A point under the slope**: bound by bandwidth. Either move fewer bytes, or do more work on the same bytes (raise the intensity, which moves the point right).
    - **A point under the flat roof**: bound by compute. Raising the intensity won't help; keep the execution units full (vectorization, FMA, multiple accumulators).
    - **A point far below both roofs**: it touches neither limit, and the problem is elsewhere (1.5). The scalar sum with one accumulator in the chart is such a case: it does one add every 4 cycles (the add latency), about 1 GFLOPS, an order of magnitude below the bandwidth roof.
+   - **Usable even without hardware counters**: you do not need a PMU to draw a practical roofline — measure the bandwidth slope with a STREAM copy microbenchmark and the compute flat top with a dense FMA loop, then divide source-derived FLOPs and minimum bytes moved by measured wall time to plot the program.
 
 ### 1.3 Roofs per Level: Data in a Given Level Gets That Level's Bandwidth {#hierarchical}
 
@@ -169,11 +170,23 @@ This post introduces the two core **complementary analysis models** in performan
    - **Dependency chains, branch mispredictions and instruction-cache misses all leave the point below both roofs**: roofline tells you only "still far from the limit", not where it is stuck.
 3. **Most of an HFT hot path is exactly this case**
    - **Each market-data message touches only a few cache lines and does little arithmetic**: bandwidth and compute are nowhere near full, and the latency goes into cache misses and dependencies ([cache case study special](/posts/low-latency-cache-case-study/)).
-   - **So roofline suits batch computation better**: backtests, factor computation, market-data replay; the hot path needs the next part's TMA to break it down.
+   - **So roofline suits batch numeric computation better**: whole-market batch factor scans, vectorized backtests, and matrix or covariance kernels; per-event trading hot paths belong to TMA in the next part (selection rules in 3.2–3.3).
 
 ## 2. Where the Pipeline Stalls: TMA Charges Every Slot to One of Four Categories {#tma}
 
-### 2.1 The Unit of Account Is the Pipeline Slot: 4–6 per Cycle, and a Slot Has Only Four Fates {#slots}
+### 2.1 Why Raw perf stat Miss Rates Are Not Enough: Three Pain Points and TMA's Fix {#why-tma}
+
+1. **Reading raw `perf stat` counters directly hits three pain points**
+   - **Example**: suppose `perf stat` prints `branch-misses: 3%`, `L3 cache-misses: 8%`, `iTLB-misses: 0.5%`, and `IPC: 0.9` — staring at those four numbers still does not tell you what to fix first:
+   - **Pain point 1 (different denominators and penalties cannot be compared)**: 3% is out of branches, 8% is out of L3 accesses, and 0.5% is out of instruction fetches, while penalties differ by an order of magnitude (~15–20 cycles per branch mispredict vs. ~200 cycles per DRAM miss), so you cannot tell which one dominates wall time.
+   - **Pain point 2 (out-of-order execution hides some misses, so high counts need not mean slow time)**: raw counters only report how often a miss happened; independent misses overlapped inside the out-of-order window barely slow the program down, whereas a smaller number of misses on a critical dependency chain can stall the whole pipeline.
+   - **Pain point 3 (hundreds of raw events do not sum to 100%, so true causes slip through)**: when branch and cache misses look modest yet IPC stays at 0.9, the stall may sit in frontend decode, execution-port pressure, store-forwarding stalls, or cross-core Machine Clears; guessing across hundreds of event names is slow and error-prone.
+2. **TMA eliminates all three by using total pipeline slots per cycle (100%) as the single denominator**
+   - **Direct ranking by wall-time impact**: instead of counting how often an event occurred, TMA bills only pipeline slots that actually stalled or got flushed — e.g. `Memory Bound 55%`, `Bad Speculation 20%`, `Retiring 20%`, `Frontend 5%` — so you fix the 55% bucket first.
+   - **Automatic filtering of overlapped misses**: a miss hidden by out-of-order parallelism does not stall slots and does not inflate `Memory Bound`; a large bucket is a real bottleneck.
+   - **Strict 100% accounting with no blind spots**: even rare bottlenecks land inside one of the four buckets, so drilling only into the largest bucket at each level never misses the dominant cost.
+
+### 2.2 The Unit of Account Is the Pipeline Slot: 4–6 per Cycle, and a Slot Has Only Four Fates {#slots}
 
 1. **A pipeline slot is one place for the front end to hand a µop to the back end**
    - **µop (micro-op)**: one of the one-to-several internal operations the CPU splits an x86 instruction into.
@@ -252,7 +265,7 @@ This post introduces the two core **complementary analysis models** in performan
   <text class="tmsm" x="583" y="294">very long instructions</text>
 </svg>
 
-### 2.2 Drilling Down: Each Category Splits into Two or Three, Level by Level, Down to the Hardware {#drill-down}
+### 2.3 Drilling Down: Each Category Splits into Two or Three, Level by Level, Down to the Hardware {#drill-down}
 
 1. **The first level only gives the direction; the second level tells you what to change**
 
@@ -267,11 +280,11 @@ This post introduces the two core **complementary analysis models** in performan
    | Heavy operations | One instruction is split into many µops | Microcoded instructions, some string instructions, division |
 
 2. **High Retiring doesn't mean there's nothing to do**
-   - **It only says the slots weren't wasted**: if the work itself is unnecessary (scalar code, repeated computation), Retiring is high too. Then go back to roofline and ask whether to vectorize or do less work.
+   - **It only says the current instruction stream ran smoothly, not that the work is minimal**: redundant copies, repeated conversions, or scalar loops still produce high Retiring; for batch numeric kernels go back to roofline to check vectorization and algorithm, and for latency code audit instruction counts and redundant work.
 3. **At each level, drill only into the largest category**
    - **If Backend Bound is largest at level 1, look only at its Memory Bound and Core Bound**; only if Memory Bound is large do you look at which cache level. Leave the other branches alone for now.
 
-### 2.3 How to Measure: perf stat's Topdown Metric Groups {#measure}
+### 2.4 How to Measure: perf stat's Topdown Metric Groups {#measure}
 
 1. **On Intel machines**
    - **Level 1**: `perf stat -M TopdownL1 -- ./bench` prints the four ratios directly.
@@ -280,9 +293,9 @@ This post introduces the two core **complementary analysis models** in performan
 2. **On AMD machines**
    - **Zen 4 and later have similar metric groups**: `perf stat -M PipelineL1`, `PipelineL2`. The category names differ somewhat from Intel's; the idea is the same.
 3. **You need hardware counters**
-   - **Every TMA ratio is computed from hardware events**: many virtual machines don't pass the counters through to the guest, and then `-M` reports it as unsupported (the machine in the [perf special](/posts/low-latency-perf-profiling/) 4.2 is one).
+   - **Every TMA ratio is computed from hardware events**: many virtual machines don't pass the counters through to the guest (and WSL1 does not expose `perf_event_open`), so `-M` reports unsupported (the machine in the [perf special](/posts/low-latency-perf-profiling/) 4.2 is one); on such hosts fall back to `cpu-clock` sampling, `callgrind` instruction counts, and compute/data floors to separate computation from waiting for data.
 
-### 2.4 Once You Know the Category, Find the Code: Sample That Category's Precise Event {#locate}
+### 2.5 Once You Know the Category, Find the Code: Sample That Category's Precise Event {#locate}
 
 1. **The problem: TMA tells you "Memory Bound is 60%", not which line**
 2. **The fix: sample with the event that matches the category, and the samples land on the offending instruction**
@@ -299,7 +312,7 @@ This post introduces the two core **complementary analysis models** in performan
    - **`:pp` asks for precise sampling**: an ordinary sample records an instruction address that slides a few instructions late (skid), so the sample lands after the offending instruction; `:pp` makes Intel's PEBS hardware record that instruction's own address.
    - **Then fix it from the bottleneck cards**: each card says what you see in perf, how to change it and how to verify (the In Practice section).
 
-### 2.5 Two Preconditions: No Gross Problem in the Code, No Interference from the Environment {#preconditions}
+### 2.6 Two Preconditions: No Gross Problem in the Code, No Interference from the Environment {#preconditions}
 
 1. **Fix the obvious problems before using TMA**
    - **Examples**: an $O(n^2)$ algorithm, a debug build with optimization off, logging inside the hot loop. TMA's ratios still come out, but they lead you into microarchitectural detail while the real problem is a level above.
@@ -307,7 +320,7 @@ This post introduces the two core **complementary analysis models** in performan
    - **Pinned cores, fixed frequency, nothing else running on the machine**: otherwise other processes' cache pollution and frequency drops are counted into the ratios ([#1](/posts/cpu-affinity-core-isolation-numa/), [#19](/posts/scheduling-priority-inversion-kernel-tuning/)).
    - **Run long enough**: the counters are multiplexed (several groups of events take turns), and ratios from a short run jitter.
 
-## 3. Using It on a Trading System: The Hot Path Spends Most of Its Time Spinning {#in-trading}
+## 3. Using It on a Trading System: Avoid Spin-Polling, Then Pick Along Two Axes {#in-trading}
 
 ### 3.1 Measure the Handler Without Spinning: Use a Replay Benchmark {#replay-bench}
 
@@ -465,6 +478,10 @@ This post introduces the two core **complementary analysis models** in performan
 2. **Two concrete workflows**
    - **Batch throughput code**: `perf` finds the hot loop → **roofline** separates slope (cut bytes) from flat top (fill execution units); if the point sits far below both roofs, move to TMA.
    - **Latency hot path**: `perf` finds the hot function → **TMA** splits the four slot categories → sample the matching precise event (`:pp`) to locate the line → fix from the bottleneck card and re-measure the latency distribution ([#21](/posts/trading-system-latency-metrics/) 1.2).
+3. **Shared boundary of both models: single-core user-space on-CPU code only**
+   - **System / kernel / I/O bottlenecks sit outside**: system calls, kernel network stack overhead, interrupts, and scheduling tail jitter need `strace`, off-CPU profiling, and `sched:sched_switch` first.
+   - **Multi-core synchronization and handoff sit outside**: lock contention, cross-core queue handoff, and false sharing need `perf c2c` and core-scaling curves first.
+   - **Architecture and algorithm cuts come before microarchitecture tuning**: first check whether the work should happen at all (filtering by subscribed symbols, moving bookkeeping off the hot path), then use the single-core 2×2 models to tune hardware execution.
 
 ## In Practice {#in-practice}
 
