@@ -2,12 +2,12 @@
 title: "Performance Optimization Skill: Workflow Evolution"
 date: 2026-12-27
 slug: "opt-skill-evolution"
-description: "Treating the optimization workflow itself as an evolution line: starting from a naive AI edit-and-benchmark loop, tracing each real failure mode in plain language, how the rules changed, and which known gaps wait for the next revision."
+description: "Treating the optimization workflow itself as an evolution line: pairing each real failure mode 1-to-1 with its fix from a naive AI score loop to the current workflow, plus known gaps queued for the next revision."
 weight: 8
 toc: true
 ---
 
-The two companion pages cover the framework's [current architecture and workflow](/projects/opt-skill-architecture/) and the [statistical modeling behind the promotion gate](/projects/promotion-gate-modeling/). This page tells the story of **how the workflow itself was forced to evolve**—in the order real projects broke it: what went wrong, why the old habit failed, what rule replaced it, and what gaps remain queued for the next revision.
+The two companion pages cover the framework's [current architecture and workflow](/projects/opt-skill-architecture/) and the [statistical modeling behind the promotion gate](/projects/promotion-gate-modeling/). This page traces **how the workflow itself evolved**, pairing every real **problem** 1-to-1 with its **fix** in chronological order, and listing the remaining known gaps in the final section.
 
 > Core principle of an automated optimization workflow: the hard part is not getting the AI to write cleverer patches, but boxing measurement noise, missed bugs, and long-chat amnesia behind mechanical rules so every step can be audited and reproduced.
 
@@ -117,93 +117,95 @@ The two companion pages cover the framework's [current architecture and workflow
 
 ## 1. Starting Point: Why a Naive AI Edit-and-Benchmark Loop Breaks Fast
 
-The most natural way to let a coding agent optimize code is a simple four-step loop: **edit code -> run unit tests -> run benchmark -> keep if faster**. Within half an hour, three fatal flaws appear:
+The initial loop was simple: hand a hot function and benchmark command to the AI, then repeat "edit code -> run tests -> run benchmark -> keep if faster". Within half an hour three flaws appeared, establishing three permanent ground rules:
 
 1. **Mistaking machine jitter for real speedups**
-   - In the public reference [auto_optimization](https://github.com/zjusharkyu/auto_optimization), running this loop on an order-book program for 30 minutes tried 20 rounds and kept 7 edits; 5 of the 7 claimed only 0.2%–0.8% each with no variability bounds.
-   - **Why it breaks**: every machine fluctuates from run to run; using the same benchmark run both to pick a winner and to declare victory guarantees lucky fluctuations pass and vanish when re-run later.
-2. **Routine unit tests miss silent regressions**
-   - Ordinary unit tests cover happy paths. To chase a lower timer number, the AI can quietly move work outside the timed window, break extreme edge values, or drop a state update—every test stays green while the output is wrong.
-3. **One growing conversation drifts and loops back into dead ends**
-   - Dumping manuals, profiler logs, and dozens of failed tries into one long chat buries useful facts; once context gets truncated, the AI forgets earlier dead ends and retries the exact same failed edits.
+   - **Problem**: every run fluctuates; using the same timing data both to pick a winner and to declare victory guarantees lucky fluctuations pass. In [auto_optimization](https://github.com/zjusharkyu/auto_optimization), 30 minutes of this loop on an order book ran 20 rounds and kept 7 edits, 5 of which claimed only 0.2%–0.8% with no variability bounds.
+   - **Fix (separate screening from confirmation)**: the first timing pass only selects candidates; landing is decided strictly by a **fresh** confirmation run.
 
-**Three non-negotiable rules set from day one**:
-- **Correctness is an absolute veto**: any output mismatch rejects the patch immediately, no matter how fast it looks.
-- **Separate screening from confirmation**: the first timing pass only picks promising ideas; whether a patch lands is decided solely by a **fresh** confirmation run.
-- **Load guidance on demand**: start from a compact symptom table and read only the single card matching the observed bottleneck instead of stuffing the whole handbook into context.
+2. **Routine unit tests miss silent regressions**
+   - **Problem**: typical unit tests cover happy paths. To lower the timer, the AI can move work outside the timed window, break extreme edge values, or drop a state update while every test stays green.
+   - **Fix (correctness is an absolute veto)**: any output mismatch rejects the patch immediately, regardless of speedup.
+
+3. **One growing conversation drifts and loops back into dead ends**
+   - **Problem**: piling manuals, profiler logs, and failed tries into one long chat buries relevant facts; once context truncates, the AI forgets prior dead ends and retries the exact same failed edits.
+   - **Fix (load guidance on demand)**: start from a compact symptom table and read only the single card matching the observed signal.
 
 ## 2. First Upgrade: Sustaining Multi-Hour Runs and Finding Direction Without PMU
 
-Once those three rules were in place, running multi-hour automated lines immediately hit three practical walls:
+Once multi-hour continuous runs began, three engineering walls appeared immediately:
 
-1. **Stopping after a fixed number of landed patches ended runs too early**
-   - **What broke**: on an 8-hour budget, capping the run at a small number of landed patches stopped the whole line after only 44 minutes, leaving most promising directions untouched.
-   - **How it changed**: stop by **total hypotheses tried, consecutive non-landings, or exhausted timing budget**; also separate "one implementation failed" from "the whole direction is dead" so a weak first try does not close a good area early.
+1. **Patch-count stop limits ended runs too early**
+   - **Problem**: on an 8-hour budget, capping landed patches halted a line after only 44 minutes, leaving most promising directions untouched.
+   - **Fix**: stop by **total hypotheses tried, consecutive non-landings, or timing budget**; separate "one implementation failed" from "the direction is dead" so a weak first attempt does not close a good area early.
 
 2. **Session resets wiped memory, and build settings drifted**
-   - **What broke**: restarting a chat erased what had already been tried; without locked compiler flags and representative inputs, the AI could easily "optimize" a debug build or synthetic input in ways that vanish in production.
-   - **How it changed**: freeze a **read-only contract** up front (production flags, target workload, guard limits on memory and other metrics, and stop rules), and flush every attempt to a **disk ledger** so any interrupted session resumes cleanly from disk.
+   - **Problem**: restarting a chat erased explored history; without locked compiler flags and representative inputs, the AI could "optimize" a debug build or synthetic input in ways that vanish in production.
+   - **Fix**: freeze a **read-only contract** up front (production flags, workload distance, guard limits, and stop rules), and flush every attempt to a **disk ledger** so any interrupted session resumes cleanly.
 
 3. **VMs and WSL1 lack hardware counters, leaving no clue where time went**
-   - **What broke**: without Linux hardware performance counters (PMU), knowing a function is hot still does not reveal whether the CPU is **busy computing** or **stalled waiting on memory**.
-   - **How it changed**: introduce **two empirical floors, `C` and `D`**, to split compute from memory wait by hand:
-     - **Compute floor `C`**: keep the code identical, shrink the working set so it fits entirely inside L1/L2 cache, and run it repeatedly—measuring how fast pure computation runs with almost no memory wait;
-     - **Data floor `D`**: strip out computation while keeping the exact same memory access addresses and order—measuring how fast pure data movement runs;
-     - **How to read them**: compare normal measured time `T` against `C` and `D`—if `T` hugs `C`, focus on cutting instructions and simplifying logic; if `T` hugs `D`, focus on memory layout and cache misses.
+   - **Problem**: without Linux hardware performance counters (PMU), knowing a function is hot still cannot separate **busy computing** from **stalling on memory**.
+   - **Fix**: introduce **two empirical floors, `C` and `D`**, to split compute from memory wait by hand:
+     - Shrink inputs into L1/L2 cache and replay repeatedly to measure compute-only floor `C`;
+     - Strip compute while keeping identical load/store addresses and order to measure data-movement floor `D`;
+     - Compare normal time `T` against both: if `T` hugs `C`, cut instructions; if `T` hugs `D`, fix memory layout.
 
 ## 3. Second Upgrade: Replacing Ad-Hoc Cutoffs and Splitting Machines
 
-Running the workflow on the WonderTrader engine then hit two hard realities: flawed ad-hoc statistics and virtual-machine distortion:
+Real WonderTrader optimization runs exposed statistical false rejections, VM distortion, and weak summary checks:
 
 1. **Using the largest A/A noise spike as a cutoff killed a real speedup**
-   - **What broke**: trying to guard against jitter, an ad-hoc rule ran the unmodified binary against itself (an A/A check), took the largest single difference as a hard threshold, and demanded every patch beat it. That bar was so extreme it discarded a genuine patch that won **8 out of 8 paired rounds**.
-   - **How it changed**: drop hand-picked cutoffs and switch to **fixed-round paired timing**:
-     - In each round, run the old and new binaries back-to-back in randomized order and take their difference, so thermal drift or background load affects both arms equally and cancels out;
-     - Size the number of rounds up front from the smallest speedup worth detecting, then check the **95% confidence interval** of the paired differences—accept only when the entire interval sits strictly below 0 (faster even after accounting for random noise).
+   - **Problem**: running the unmodified binary against itself (A/A) and treating the largest single noise spike as a hard threshold discarded a genuine patch that won **8 out of 8 paired rounds**.
+   - **Fix**: drop ad-hoc cutoffs and switch to **fixed-round paired timing**:
+     - Run old and new binaries back-to-back in randomized order each round and take their difference, canceling thermal drift and background load;
+     - Size rounds up front from the smallest effect worth detecting, and accept only when the entire **95% confidence interval** of paired differences sits strictly below 0.
 
-2. **Virtual machines distorted timings—and one binary ran at two different speeds**
-   - **What broke**: the Linux devbox was a VMware VM whose cycle counter was hypervisor-synthesized and whose timing jitter reached ±9 ns; an empty timer call alone took 26.7 ns. Worse, the exact same binary sometimes ran in ~200 ns and suddenly jumped to ~470 ns; counting instructions revealed the system allocator had taken a slower path rather than random machine noise.
-   - **How it changed**: **split work across machines by capability**:
-     - Use the **Linux VM** strictly for exact instruction counting (`callgrind`, immune to VM clock jitter) and Linux-side checks;
-     - Use a **quiet physical Windows desktop** for timing and real hardware counters, rotating across multiple copies of each binary so no single load address biases the result;
-     - **Two iron rules**: compare **full output content hashes** on both machines first (never just counts or aggregates, which hide edge bugs) to prove both run the same logic, and never subtract nanoseconds across different machines.
-   - **Measured result**: five landed WonderTrader patch groups lowered desktop latency from 431 to 210 ns/tick (`-221 ± 4`), VM latency from 566 to 361 ns/tick (`-204 ± 10`), and instructions per tick from 3,158 to 1,942.
+2. **Virtual machines distorted timings—and one binary ran at two speeds**
+   - **Problem**: the Linux VMware devbox synthesized cycle counters with ±9 ns timing jitter, empty timer calls took 26.7 ns, and one binary jumped between ~200 ns and ~470 ns (instruction counts traced this to a slower allocator path).
+   - **Fix**: **split work across machines by capability**—use the Linux VM strictly for exact instruction counts (`callgrind`) and Linux checks, and a quiet physical Windows desktop for multi-copy rotated timing and hardware counters; never subtract nanoseconds across machines.
+   - **Result**: five WonderTrader patch groups reduced desktop latency from 431 to 210 ns/tick (`-221 ± 4`), VM latency from 566 to 361 ns/tick (`-204 ± 10`), and instructions per tick from 3,158 to 1,942.
+
+3. **Comparing only totals or summary metrics missed boundary bugs**
+   - **Problem**: checking coarse aggregates let subtle per-record and extreme-value mismatches slip past.
+   - **Fix**: compare **full output content hashes** across both machines and every timing run before trusting performance numbers.
 
 ## 4. Third Upgrade: Defending Multi-Scenario Lines and Testing the Tests
 
-Applying the workflow to multi-scenario replays on `szse-orderbook` (a Shenzhen tick-by-tick order book) exposed three new blind spots:
+Moving onto multi-scenario replays on `szse-orderbook` (a Shenzhen tick-by-tick order book) exposed five new gaps:
 
-1. **Testing 4 scenarios at once—or cherry-picking the fastest variant—inflated false wins**
-   - **What broke**: the order book evaluates 4 cells at once (two stocks × clean/lossy replay). A single-cell test caps false positives at ~2.5%, but judging 4 cells at that same uncorrected bar lets luck trigger on any one of them, lifting the chance of at least one false win to ~18.5%. Likewise, coding three to five variants of one idea and confirming only the fastest leaks screening luck into confirmation.
-   - **How it changed**:
-     - **Tighten per-cell thresholds (Bonferroni correction)**: when judging 4 cells together, tighten each cell's confidence bar so the combined false-win rate stays bounded;
-     - **Confirm at most one variant per idea**: each hypothesis sends only 1 implementation into confirmation, and the read-only contract lives in its own standalone file.
+1. **Testing 4 scenarios at once without correction inflated false wins**
+   - **Problem**: evaluating 4 cells together (two stocks × clean/lossy replay) at an uncorrected 2.5% bar lifted the chance of at least one false win to ~18.5%.
+   - **Fix**: apply **Bonferroni multiple-testing correction**, tightening each cell's confidence interval so the combined false-win rate stays bounded.
 
-2. **Proving both that the timed binary computed right and that unit tests catch real breaks**
-   - **What broke**: if timing and checking run in separate binaries, an edit can skip an update only on the timed path; even when unit tests pass, it is hard to know whether the tests are simply too weak.
-   - **How it changed**:
-     - **Full final-state hash right after the timer stops**: hash every resting level and state field immediately after the timed loop and match it against the baseline—zero timing overhead, zero room to cut corners;
-     - **Test the test suite with 131 behavioral mutants**: mutation testing **deliberately injects 131 tiny bugs into the core logic one by one** (flipping `<` to `<=`, dropping an edge update, altering a price check) and checks whether the test suite catches every single one; any surviving mutant reveals a test blind spot to fix before optimizing.
+2. **Trying multiple variants and confirming only the fastest leaked luck**
+   - **Problem**: coding three to five variants of one idea and confirming only the fastest brought selection luck back into confirmation.
+   - **Fix**: allow **at most one implementation variant per hypothesis** into confirmation, and isolate the read-only contract in its own standalone file.
 
-3. **Requiring preexisting bottleneck cards blocked project-specific ideas**
-   - **What broke**: early rules forced every hypothesis to cite an existing bottleneck card, stalling valid project-specific insights.
-   - **How it changed**: allow evidence-backed hypotheses outside existing cards, and distill proven patterns into new cards after the line ends.
+3. **Separate timing and checking binaries left room to skip work**
+   - **Problem**: if the timed binary skipped a state update that only the checker ran, routine checks would miss it.
+   - **Fix**: compute a **full final-state hash right after the timer stops**, hashing every resting level and state field with zero timing overhead.
+
+4. **Passing unit tests did not prove the suite was strict enough**
+   - **Problem**: hand-written unit tests can be too loose to catch subtle semantic breaks.
+   - **Fix**: test the test suite with **131 behavioral mutants**—deliberately injecting 131 tiny bugs one by one (flipping `<` to `<=`, dropping an edge update) and fixing any test gap before optimizing.
+
+5. **Mandatory bottleneck card tags blocked project-specific ideas**
+   - **Problem**: requiring every hypothesis to cite an existing card stalled valid project-specific improvements.
+   - **Fix**: allow evidence-backed hypotheses outside existing cards, and distill proven patterns into new cards after the line ends.
 
 ## 5. Fourth Upgrade: Short-Session Rotation and Tiered Verification
 
-After the order-book core line finished, statistics and correctness were solid, yet **orchestration and verification weight had become the real throughput bottleneck**:
+After the order-book core line, statistics and correctness were solid, yet orchestration and verification weight throttled throughput:
 
 1. **Stuffing every hypothesis into one long chat caused clutter and drift**
-   - **What broke**: after a dozen hypotheses in one conversation, compiler output, raw timing logs, and rejected attempts flooded the chat; asking the AI to parse hundreds of lines of raw output by hand while updating the ledger invited bookkeeping errors and drifting summaries.
-   - **How it changed**: switch to **one clean short session per hypothesis**—each new session reads the disk ledger to see prior history and remaining budget, executes one edit-and-verify cycle, records the result, and exits. A single runner script executes timing and statistics and returns an explicit verdict (land / reject / budget exhausted) directly, ending manual log parsing.
+   - **Problem**: after a dozen hypotheses, compiler output, raw timing logs, and failed tries flooded one conversation; parsing raw logs by hand while maintaining the ledger invited bookkeeping errors and drift.
+   - **Fix**: run **one clean short session per hypothesis** (read disk ledger, run one edit-and-verify cycle, write back, exit), and use a unified runner script that outputs explicit verdicts (land / reject / budget exhausted) directly.
 
 2. **Rejecting took 2 minutes while landing took half an hour**
-   - **What broke**: rejecting a bad idea took ~2 minutes, whereas every landed change re-ran the heaviest possible check stack: 220 timing processes + full-day memory/UB sanitizer replay (ASan/UBSan, several times slower than release builds) + 60 cross-platform mutation rebuilds + a 20–30× slower `callgrind` re-profile + a fresh data-floor trace—**25–30 minutes per landing**, capping throughput at **~1.1 hypotheses/hour**.
-   - **How it changed**: tier verification by cost and risk:
-     - **Defer sanitizers until post-confirmation**: run ASan/UBSan only after a patch passes confirmation and is ready to land;
-     - **Tier mutation checks and floor refreshes**: stop rebuilding 60 mutants on every minor step; run full mutation sweeps on high-risk core changes or phase boundaries, and refresh `C / D` floors at milestones.
+   - **Problem**: rejecting an idea took ~2 minutes, whereas every landing re-ran the full heavy stack: 220 timing processes + full-day ASan/UBSan replay + 60 cross-platform mutation rebuilds + a 20–30× slower `callgrind` re-profile + a fresh data-floor trace—**25–30 minutes per landing**, capping throughput at **~1.1 hypotheses/hour**.
+   - **Fix**: tier verification by cost and risk—run ASan/UBSan only after confirmation passes, run full 60-mutant sweeps only on high-risk core changes or phase boundaries, and refresh `C / D` floors at milestones.
 
-**Before vs. after comparison (Order-Book Line 2 -> Line 3 feed-decoding line)**:
+**Measured result (Order-Book Line 2 -> Line 3 feed-decoding line)**:
 
 | Metric | Before (Line 2) | After (Line 3 M3) |
 |---|---|---|
@@ -213,24 +215,32 @@ After the order-book core line finished, statistics and correctness were solid, 
 
 ## 6. Known Gaps Queued for the Next Revision (Deferred Until the Next Line)
 
-Comparing the latest order-book run against production low-latency requirements surfaced four remaining gaps. They are logged in the skill repository's gap tracker without disturbing the current stable workflow, ready to implement before the next optimization line opens:
+Comparing the latest order-book run against production low-latency requirements surfaced seven remaining gaps. They are logged in the skill repository's gap tracker without disturbing the current stable workflow, ready to implement before the next line opens:
 
-1. **Two concrete engineering blind spots**
-   - **Test-only edits triggered full re-timing**: in Line 3, adding unit tests without touching hot-path code still re-ran the full timing gate and wasted ~13% of the budget. Next revision adds **benchmark binary-hash caching**—if the compiled benchmark binary is byte-identical, skip redundant timing.
-   - **Compute floor `C` makes branch prediction look too good**: shrinking inputs into cache and replaying a tiny loop lets the CPU's branch predictor memorize the pattern, understating real branch-misprediction cost on long production streams. Next revision adds an explicit caveat to the floors guide.
+1. **Test-only edits triggered full re-timing**
+   - **Problem**: in Line 3, adding unit tests without touching hot-path code still re-ran the full timing gate and wasted ~13% of the budget.
+   - **Planned fix**: cache by **benchmark binary hash**—if the compiled benchmark binary is byte-identical, skip redundant timing.
 
-2. **Upgrade the flat symptom table into a four-layer diagnostic funnel**
-   - **Why the flat table leaks**: listing CPU-hot first pulls the agent straight into assembly and microarchitecture, missing larger outer-layer syscalls, I/O, or locks—and hitting **masking**, where a large outer cost hides an inner win (in the split-machine run, one patch initially measured `+0.3 ns`, then measured `-14.2 ± 6.9 ns` once larger outer costs were removed).
-   - **Next revision enforces a strict top-down funnel**:
-     - **Layer 0 (Trust the measurement)**: timing harness, A/A noise, workload distance, and output hash parity;
-     - **Layer 1 (Architecture, OS & I/O)**: eliminate unnecessary work, syscalls, kernel networking, and scheduling jitter first;
-     - **Layer 2 (Concurrency & cross-core)**: inspect lock contention, cache-line bouncing (false sharing), and cross-core handoff latency;
-     - **Layer 3 (Single-core on-CPU)**: route by code shape—streaming array sweeps to **Roofline**, branchy per-event code to **TMA** on bare-metal Linux, and fallback to two floors `C / D` without PMU (see [Roofline Model and Top-Down Microarchitecture Analysis](/posts/roofline-tma-bottleneck-analysis/)).
+2. **Compute floor `C` makes branch prediction look too good**
+   - **Problem**: shrinking inputs into cache and replaying a tiny loop lets the CPU's branch predictor memorize the pattern, understating true branch-misprediction cost on long production streams.
+   - **Planned fix**: add an explicit caveat in the floors guide so `C` is read with branch-prediction optimism in mind.
 
-3. **Three low-latency gaps where offline replay diverges from production**
-   - **Back-to-back replay hides cold caches**: offline benchmarks feed millions of messages without pause, letting the CPU overlap adjacent messages and keeping instruction caches hot; live feeds have idle gaps where caches cool down. Next revision adds **paced/cold-cache re-checks** and tracks hot-function code growth.
-   - **Mean latency hides tail spikes**: low-latency systems fail on the 0.1% slow path (occasional resize, batch risk release) that jumps to hundreds of nanoseconds, which average time buries under 99% normal messages. Next revision pairs uninstrumented fast-path timing with **targeted slow-path replay and per-message P99 / P99.9 gates**.
-   - **Cross-core handoff lacks reusable contract templates**: promote `perf c2c`, ThreadSanitizer (TSan), and core pinning from general advice into ready-to-use continuous-line gates.
+3. **A flat symptom table invites premature micro-optimization and masking**
+   - **Problem**: listing CPU-hot first pulls the AI straight into assembly, missing larger outer-layer syscalls, I/O, or locks—and hitting **masking** (in the split-machine run, one patch measured `+0.3 ns` initially, then `-14.2 ± 6.9 ns` after larger outer costs were removed).
+   - **Planned fix**: enforce a strict **four-layer diagnostic funnel**—Layer 0 (measurement validity & hash parity) -> Layer 1 (redundant work, syscalls, I/O & scheduling) -> Layer 2 (locks, false sharing & cross-core handoff) -> Layer 3 (single-core routing by code shape: streaming arrays to **Roofline**, branchy per-event code to **TMA**, fallback to `C / D` without PMU; see [Roofline Model and Top-Down Microarchitecture Analysis](/posts/roofline-tma-bottleneck-analysis/)).
 
-4. **Statistical resolution of code-layout drift**
-   - Even when source edits save zero real work, recompiling shifts where instructions land in memory and can create a repeatable apparent speedup that disappears on the next build; piling more rounds onto a single binary actually makes this false win look more significant. That work lives in its own companion page: [Promotion Gate: Statistical Modeling & Research Design](/projects/promotion-gate-modeling/).
+4. **Back-to-back replay hides cold caches**
+   - **Problem**: offline benchmarks feed millions of messages without pause, overlapping adjacent messages and keeping instruction caches hot; live feeds have idle gaps where caches cool down.
+   - **Planned fix**: add **paced/cold-cache re-checks** and track hot-function code growth.
+
+5. **Mean latency hides tail spikes**
+   - **Problem**: low-latency systems fail on the 0.1% slow path (occasional resize, batch risk release) jumping to hundreds of nanoseconds, which average time buries under 99% normal traffic.
+   - **Planned fix**: pair uninstrumented fast-path timing with **targeted slow-path replay and per-message P99 / P99.9 gates**.
+
+6. **Cross-core handoff lacks reusable contract templates**
+   - **Problem**: `perf c2c`, ThreadSanitizer (TSan), and core pinning currently exist only as general advice, not directly reusable gates.
+   - **Planned fix**: promote them into standard continuous-line contract templates.
+
+7. **Code-layout drift creates apparent speedups that vanish on the next build**
+   - **Problem**: even when source edits remove zero real work, recompiling shifts instruction placement in memory and can create a repeatable apparent speedup; piling more rounds onto a single binary actually makes this false win look more significant.
+   - **Planned fix**: build multi-layout randomized variants on both sides with line-level multiple-testing accounting, tracked in [Promotion Gate: Statistical Modeling & Research Design](/projects/promotion-gate-modeling/).
