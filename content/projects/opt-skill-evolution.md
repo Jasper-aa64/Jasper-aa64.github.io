@@ -84,12 +84,12 @@ The two companion pages cover the framework's [current architecture and workflow
   <text class="ose-hd" x="28" y="278">S3 Gates</text>
   <text class="ose-mut" x="28" y="298">Multi-CI &amp; mutants</text>
   <rect class="ose-box" x="162" y="254" width="302" height="60" rx="6"/>
-  <text class="ose-t" x="172" y="278">4-cell FWER ~18.5%; multi-variant luck;</text>
+  <text class="ose-t" x="172" y="278">4 one-sided cells ~9.6% FWER; multi-confirm;</text>
   <text class="ose-t" x="172" y="298">checked path diverged from timed path</text>
   <path class="ose-arr" d="M464 284H480"/>
   <polygon class="ose-ah" points="486,284 478,280 478,288"/>
   <rect class="ose-s2" x="486" y="254" width="298" height="60" rx="6"/>
-  <text class="ose-t" x="496" y="278">Multi-cell correction, 1 variant/hyp,</text>
+  <text class="ose-t" x="496" y="278">Multi-cell correction, 1 fresh confirm/hyp,</text>
   <text class="ose-t" x="496" y="298">post-timer hash, 131 mutants, card-free path</text>
   <rect class="ose-s3" x="18" y="324" width="132" height="60" rx="7"/>
   <text class="ose-hd" x="28" y="348">S4 Scale</text>
@@ -139,11 +139,15 @@ Once multi-hour continuous runs began, three engineering walls appeared immediat
    - **Problem**: on an 8-hour budget, capping landed patches halted a line after only 44 minutes, leaving most promising directions untouched.
    - **Fix**: stop by **total hypotheses tried, consecutive non-landings, or timing budget**; separate "one implementation failed" from "the direction is dead" so a weak first attempt does not close a good area early.
 
-2. **Session resets wiped memory, and build settings drifted**
-   - **Problem**: restarting a chat erased explored history; without locked compiler flags and representative inputs, the AI could "optimize" a debug build or synthetic input in ways that vanish in production.
-   - **Fix**: freeze a **read-only contract** up front (production flags, workload distance, guard limits, and stop rules), and flush every attempt to a **disk ledger** so any interrupted session resumes cleanly.
+2. **State lived only in chat context, breaking whenever a long run paused or compressed**
+   - **Problem**: early versions did not persist progress to disk; the current baseline, tried ideas, rejection reasons, and remaining budget lived only inside one conversation, so multi-hour runs lost continuity after context compaction or 5-hour quota pauses.
+   - **Fix (disk ledger)**: flush the baseline version, outcome, and remaining budget to a disk ledger after every step so any reset or fresh session resumes cleanly.
 
-3. **VMs and WSL1 lack hardware counters, leaving no clue where time went**
+3. **Unlocked rules let compiler flags and workloads drift mid-line**
+   - **Problem**: without fixing build settings and representative inputs ahead of time, the AI could easily optimize a debug build or synthetic input in ways that vanish in production.
+   - **Fix (read-only contract)**: freeze a read-only contract before the first run covering production flags, workload distance, guard limits, and stop rules.
+
+4. **VMs and WSL1 lack hardware counters, leaving no clue where time went**
    - **Problem**: without Linux hardware performance counters (PMU), knowing a function is hot still cannot separate **busy computing** from **stalling on memory**.
    - **Fix**: introduce **two empirical floors, `C` and `D`**, to split compute from memory wait by hand:
      - Shrink inputs into L1/L2 cache and replay repeatedly to measure compute-only floor `C`;
@@ -155,14 +159,14 @@ Once multi-hour continuous runs began, three engineering walls appeared immediat
 Real WonderTrader optimization runs exposed statistical false rejections, VM distortion, and weak summary checks:
 
 1. **Using the largest A/A noise spike as a cutoff killed a real speedup**
-   - **Problem**: running the unmodified binary against itself (A/A) and treating the largest single noise spike as a hard threshold discarded a genuine patch that won **8 out of 8 paired rounds**.
+   - **Problem**: running the unmodified binary against itself (A/A) and treating the largest single noise spike as a hard threshold discarded a genuine patch that won directionally in **8 out of 8 paired rounds**.
    - **Fix**: drop ad-hoc cutoffs and switch to **fixed-round paired timing**:
-     - Run old and new binaries back-to-back in randomized order each round and take their difference, canceling thermal drift and background load;
-     - Size rounds up front from the smallest effect worth detecting, and accept only when the entire **95% confidence interval** of paired differences sits strictly below 0.
+     - Run old and new binaries back-to-back in randomized order each round and take their difference, substantially reducing sensitivity to thermal drift and background load;
+     - Size rounds up front from the smallest effect worth detecting, and accept only when the entire **95% confidence interval** of paired differences sits strictly below 0 (directional consistency across 8/8 rounds alone is not enough without excluding 0).
 
-2. **Virtual machines distorted timings—and one binary ran at two speeds**
-   - **Problem**: the Linux VMware devbox synthesized cycle counters with ±9 ns timing jitter, empty timer calls took 26.7 ns, and one binary jumped between ~200 ns and ~470 ns (instruction counts traced this to a slower allocator path).
-   - **Fix**: **split work across machines by capability**—use the Linux VM strictly for exact instruction counts (`callgrind`) and Linux checks, and a quiet physical Windows desktop for multi-copy rotated timing and hardware counters; never subtract nanoseconds across machines.
+2. **VM counters were synthesized and noisy—yet a personal Windows PC is not inherently quiet either**
+   - **Problem**: the Linux VMware devbox synthesized cycle counters with ~±9 ns timing jitter and 26.7 ns empty timer calls; meanwhile, a physical Windows PC used for daily work also varies by day—two 32-round A/A checks on the same desktop ranged from **±3 ns to ±8 ns**, and fresh builds jumped between ~200 ns and ~470 ns due to a slower allocator path.
+   - **Fix**: **split work across machines by capability**—use the Linux VM strictly for jitter-immune instruction counts (`callgrind`) and Linux checks; use the physical Windows PC for real hardware counters (ETW) and timing only under **dedicated quiet windows, core pinning, raised priority, and multi-copy rotation**, re-accepting A/A before every line (and never letting Windows stand in for Linux syscalls or tail latency, nor subtracting nanoseconds across machines).
    - **Result**: five WonderTrader patch groups reduced desktop latency from 431 to 210 ns/tick (`-221 ± 4`), VM latency from 566 to 361 ns/tick (`-204 ± 10`), and instructions per tick from 3,158 to 1,942.
 
 3. **Comparing only totals or summary metrics missed boundary bugs**
@@ -174,12 +178,12 @@ Real WonderTrader optimization runs exposed statistical false rejections, VM dis
 Moving onto multi-scenario replays on `szse-orderbook` (a Shenzhen tick-by-tick order book) exposed five new gaps:
 
 1. **Testing 4 scenarios at once without correction inflated false wins**
-   - **Problem**: evaluating 4 cells together (two stocks × clean/lossy replay) at an uncorrected 2.5% bar lifted the chance of at least one false win to ~18.5%.
+   - **Problem**: evaluating 4 independent cells together (two stocks × clean/lossy replay) at an uncorrected one-sided 2.5% bar lifts the chance of at least one false win to **~9.6%** ($1 - 0.975^4$; or ~18.5% under two-sided 5% false alarms).
    - **Fix**: apply **Bonferroni multiple-testing correction**, tightening each cell's confidence interval so the combined false-win rate stays bounded.
 
-2. **Trying multiple variants and confirming only the fastest leaked luck**
-   - **Problem**: coding three to five variants of one idea and confirming only the fastest brought selection luck back into confirmation.
-   - **Fix**: allow **at most one implementation variant per hypothesis** into confirmation, and isolate the read-only contract in its own standalone file.
+2. **Confirming multiple variants—or reusing screening data—leaked selection luck**
+   - **Problem**: screening several variants of one idea is fine, but sending multiple variants into confirmation or reusing the best screening score as final evidence leaks selection luck into the verdict.
+   - **Fix**: send **at most one best-screened variant per hypothesis into independent fresh confirmation**, and isolate the read-only contract in its own standalone file.
 
 3. **Separate timing and checking binaries left room to skip work**
    - **Problem**: if the timed binary skipped a state update that only the checker ran, routine checks would miss it.
@@ -207,11 +211,11 @@ After the order-book core line, statistics and correctness were solid, yet orche
 
 **Measured result (Order-Book Line 2 -> Line 3 feed-decoding line)**:
 
-| Metric | Before (Line 2) | After (Line 3 M3) |
+| Metric | Before (Line 2, core book) | After (Line 3 M3, feed decoding) |
 |---|---|---|
 | Session & log handling | Single growing chat; manual log parsing | **1 fresh short session/hyp**; script verdicts |
-| Hypothesis throughput | ~1.1 / hour (25–30m per landing) | **~5.2 / hour** (~4.7× faster) |
-| Measured line outcome | Core wins landed, throughput-limited | 12/18 landed; clean replay **-64.7% / -64.2%**; 48 adjacent re-checks: **47 faster, 1 unresolved, 0 regressions** |
+| Observed throughput | ~1.1 / hour (rose to ~3.9 / hour after runner & tiered gates) | **~5.2 / hour** (observed cross-line ratio; different workloads) |
+| Measured line outcome | Core wins landed, throughput-limited | 12/18 landed; clean replay medians **-64.5% / -64.2%**; 48 adjacent re-checks: **47 faster, 1 unresolved, 0 regressions** |
 
 ## 6. Known Gaps Queued for the Next Revision (Deferred Until the Next Line)
 
@@ -219,7 +223,7 @@ Comparing the latest order-book run against production low-latency requirements 
 
 1. **Test-only edits triggered full re-timing**
    - **Problem**: in Line 3, adding unit tests without touching hot-path code still re-ran the full timing gate and wasted ~13% of the budget.
-   - **Planned fix**: cache by **benchmark binary hash**—if the compiled benchmark binary is byte-identical, skip redundant timing.
+   - **Planned fix**: cache by a **complete cache key (benchmark binary hash + workload + runtime dependencies + baseline version + measurement contract)**—skipping re-timing only when everything matches, and never bypassing fresh confirmation for a distinct candidate.
 
 2. **Compute floor `C` makes branch prediction look too good**
    - **Problem**: shrinking inputs into cache and replaying a tiny loop lets the CPU's branch predictor memorize the pattern, understating true branch-misprediction cost on long production streams.
