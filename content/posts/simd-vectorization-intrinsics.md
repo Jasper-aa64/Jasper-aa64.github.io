@@ -15,6 +15,11 @@ Vectorization means one instruction computing a row of numbers at once: one AVX2
 
 ## 1. How Wide the Registers Are: Without an Instruction-Set Flag, Only 128 Bits
 
+> **The essence of SIMD: it solves insufficient compute throughput and excessive instruction count, without reducing the bytes that must move from memory or raising memory bandwidth**.
+
+- **Effective when compute-bound**: when data already sits in cache or each byte goes through many operations, wider vector registers raise compute throughput and cut instruction count.
+- **Ineffective when bandwidth-bound**: when a loop already hits the memory-bandwidth roof, wider SIMD still moves the same number of bytes from memory and yields little gain ([#23, section 1.4](/posts/roofline-tma-bottleneck-analysis/#what-to-do)).
+
 x86 vector registers get wider with each instruction set:
 
 | Instruction set | Register | Width | Floats at once | Doubles at once |

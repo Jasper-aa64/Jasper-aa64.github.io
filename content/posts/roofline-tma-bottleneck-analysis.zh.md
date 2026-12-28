@@ -150,7 +150,7 @@ math: true
    - **多个核一起读**：一个核吃不满内存带宽（1.1）。
    - **全市场逐笔数据跑因子就在这一类**：每读几十字节的一条记录只做几次运算，强度远低于 1。具体做法见[因子生产第 3 节](/zh/ref/factor-production/#batch)。
 2. **受算力限制（compute-bound）：把执行单元用满**
-   - **向量化**：一条指令处理 8 个 `float`（[#15](/zh/posts/simd-vectorization-intrinsics/)）。
+   - **向量化**：一条指令处理 8 个 `float`（[#15](/zh/posts/simd-vectorization-intrinsics/)）。SIMD 解决的是计算吞吐和指令数，不减少必须从内存搬运的字节数，也不能提高内存带宽，因此落在带宽斜坡下时堆向量化没用。
    - **拆依赖链**：多个累加器，让几次运算同时在执行单元里（[#9](/zh/posts/loop-optimization/)）。
    - **换便宜的运算**：除法换乘倒数、乘常数换移位（[#12](/zh/posts/strength-reduction-arithmetic/)）。
    - **少做运算**：增量更新代替每次重算整个窗口。
