@@ -1660,14 +1660,14 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
 
 /* ---------- Prose ---------- */
 .prose {
-  font-size: 1.04rem;
+  font-size: .95rem;
   line-height: 1.84;
   color: var(--ink-2);
   overflow-wrap: break-word;
 }
 :lang(zh) .prose { line-height: 1.9; letter-spacing: .012em; }
-/* Chinese glyphs fill the em box and read larger than Latin at the same size: 15px above the phone breakpoint. */
-@media (min-width: 761px) { :lang(zh) .prose { font-size: .94rem; } }
+/* Chinese glyphs fill the em box and read larger than Latin at the same size: 14px above the phone breakpoint. */
+@media (min-width: 761px) { :lang(zh) .prose { font-size: .875rem; } }
 .prose > :first-child { margin-top: 0; }
 .prose p, .prose ul, .prose ol, .prose blockquote, .prose dl { margin: 0 0 1.25em; }
 .prose h1, .prose h2, .prose h3, .prose h4, .prose h5 { color: var(--ink); scroll-margin-top: calc(var(--header-h) + 24px); text-wrap: balance; }
@@ -1678,24 +1678,24 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   line-height: 1.15;
   letter-spacing: -.012em;
 }
-.prose h1 { font-size: 26px; }
-.prose h2 { font-size: 22px; }
+.prose h1 { font-size: 24px; }
+.prose h2 { font-size: 20px; }
 .prose h1 + h2 { margin-top: .7em; }
 :lang(zh) .prose h1, :lang(zh) .prose h2 { line-height: 1.3; letter-spacing: 0; }
 .prose h3 {
   margin: 1.35em 0 .4em;
-  font-size: 17.5px;
+  font-size: 16px;
   font-weight: 640;
   line-height: 1.35;
   letter-spacing: -.012em;
 }
 .prose h4 {
   margin: 1.2em 0 .35em;
-  font-size: 15.5px;
+  font-size: 14.5px;
   font-weight: 640;
   line-height: 1.4;
 }
-.prose h5 { margin: 1.6em 0 .4em; font-size: 15px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.prose h5 { margin: 1.6em 0 .4em; font-size: 14px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 /* The outline number in front of a heading ("2.1", "1.", "1.1.1") is split off by layouts/_default/_markup/render-heading.html. */
 .prose .h-num { color: var(--accent-ink); }
 .prose a {
@@ -1789,7 +1789,7 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   border-radius: 14px;
   background: var(--code-bg);
   color: #24292f;
-  font-size: 13.6px;
+  font-size: 13px;
   line-height: 1.68;
   tab-size: 4;
   scrollbar-width: thin;
@@ -1883,7 +1883,7 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   border-collapse: separate;
   border-spacing: 0;
   background: var(--card);
-  font-size: 15px;
+  font-size: 13.5px;
   line-height: 1.7;
   font-variant-numeric: tabular-nums;
 }
@@ -1899,7 +1899,7 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   padding-block: 11px;
   background: var(--table-head);
   border-bottom: 2px solid var(--table-frame);
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 700;
   letter-spacing: .02em;
   line-height: 1.5;
@@ -1928,9 +1928,9 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
 .prose tbody tr:hover > td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .prose td code { font-size: .86em; }
 @media (max-width: 760px) {
-  .prose table { font-size: 14.2px; line-height: 1.62; }
+  .prose table { font-size: 13.2px; line-height: 1.62; }
   .prose th, .prose td { padding: 10px 13px; }
-  .prose th { font-size: 12.8px; }
+  .prose th { font-size: 12px; }
 }
 
 /* Grouped tables ({{< grouped-table >}}): each group is a <tbody> headed by a full-width band, and its rows carry
@@ -2207,19 +2207,19 @@ sup { font-size: .62em; vertical-align: super; line-height: 0; }
   .entry__link:hover { padding-left: 4px; }
   .post-nav { grid-template-columns: minmax(0, 1fr); }
   .post-nav__item--next { grid-column: 1; }
-  /* Phones: a 12px margin each side and no left pad, so the text runs nearly edge to edge; Chinese at 15px. */
+  /* Phones: a 12px margin each side and no left pad, so the text runs nearly edge to edge; Chinese at 14px. */
   .post-frame { width: calc(100% - 24px); padding-left: 0; }
-  .prose { font-size: 15.5px; line-height: 1.72; }
-  :lang(zh) .prose { font-size: 15px; line-height: 1.78; letter-spacing: 0; }
+  .prose { font-size: 14.5px; line-height: 1.72; }
+  :lang(zh) .prose { font-size: 14px; line-height: 1.78; letter-spacing: 0; }
   /* First-level lists: just room for the marker, so the text is not pushed right; nested lists indent a little. */
   .prose ul { padding-left: .95em; }
   .prose ol { padding-left: 1.35em; }
   .prose li ul, .prose li ol { padding-left: 1.05em; }
   .post-head__dek { font-size: 15px; line-height: 1.6; margin-top: 10px; }
   .post-head__title { font-size: 1.85rem; }
-  .prose h1 { font-size: 25px; }
-  .prose h2 { font-size: 22px; }
-  .prose h3 { font-size: 17px; }
+  .prose h1 { font-size: 23px; }
+  .prose h2 { font-size: 20px; }
+  .prose h3 { font-size: 16px; }
   .prose pre { margin-inline: -6px; border-radius: 10px; padding: 14px; font-size: 12.5px; }
   .code-block, .prose .highlight { margin-inline: -6px; }
   .code-block pre, .prose .highlight pre { margin-inline: 0; }
