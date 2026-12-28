@@ -54,7 +54,7 @@ AI 一个下午能把同一段热路径重构好几轮。这时最容易让人�
 
 <div class="dc-loop">
 <style>
-.dc-loop{--dc-ink:#183047;--dc-line:#576e85;--dc-box:#f3f6fa;--dc-ok:#dbf5ec;--dc-rule:#ffefd6;--dc-test:#e5ecff;max-width:590px;margin:1.6em auto}
+.dc-loop{--dc-ink:#183047;--dc-line:#576e85;--dc-box:#f3f6fa;--dc-ok:#dbf5ec;--dc-rule:#ffefd6;--dc-test:#e5ecff;max-width:400px;margin:1.3em auto}
 :root:is([data-theme="dark"], [data-theme="black"]) .dc-loop{--dc-ink:#eef5ff;--dc-line:#a2b5ca;--dc-box:#202e40;--dc-ok:#12463e;--dc-rule:#523917;--dc-test:#283b68}
 .dc-loop svg{display:block;width:100%;height:auto}
 .dc-loop rect{fill:var(--dc-box);stroke:var(--dc-line)}
