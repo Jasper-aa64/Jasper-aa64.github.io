@@ -1,13 +1,13 @@
 ---
-title: "Performance Optimization Skill: Architecture & Workflow"
+title: "PerfHone 0.0: Architecture & Workflow"
 date: 2026-12-28
 slug: "opt-skill-architecture"
-description: "How vNext-lite runs a performance optimization line, from L0–L3 diagnosis and Fast/Fine confirmation to change-triggered checks, automatic recovery and a fresh final comparison."
+description: "How PerfHone 0.0 (perf-hone) runs a performance optimization line, from L0–L3 diagnosis and Fast/Fine confirmation to change-triggered checks, automatic recovery and a fresh final comparison."
 weight: 7
 toc: true
 ---
 
-This page describes vNext-lite of [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill). The skill defines the evidence required for a decision. Each project supplies the runner that collects it and enforces the rules. The [workflow history](/projects/opt-skill-evolution/) explains the changes. The [statistical model](/projects/promotion-gate-modeling/) and [audit data](https://github.com/Jasper-aa64/promotion-gate-audit) cover the limits of the verdict.
+This page describes **PerfHone 0.0** (`perf-hone`) of [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill). The skill defines the evidence required for a decision. Each project supplies the runner that collects it and enforces the rules. The [workflow history](/projects/opt-skill-evolution/) explains the changes. The [statistical model](/projects/promotion-gate-modeling/) and [audit data](https://github.com/Jasper-aa64/promotion-gate-audit) cover the limits of the verdict.
 
 ## 1. Problem and Design Boundary
 
@@ -301,7 +301,7 @@ An optimization line moves through five stages and returns to stage 2 after each
 6. **Guard metrics carry a tolerance**
    - **Scope**: memory, startup time, CPU used by other threads, throughput, and the other tail of the distribution.
    - **Judgment**: a guard fails only when its whole interval is beyond the tolerance on the worse side.
-   - **No tolerance**: the guard is reported and does not affect the verdict.
+   - **No tolerance**: the guard is reported and does not affect the verdict. Peak RSS is reported by default rather than enforced via a hardcoded cutoff (anti-example: Line 4b's zero-tolerance RSS gate false-killed 12 candidates—including confirmed wins—on 4–8 KB of OS page jitter); set a hard memory ceiling only when the project explicitly requires one.
 
 7. **Two limits on interpretation**
    - **Workload distance is stated per major cost**: a test workload can be closer to production on one cost and further away on another, so it is never called "closer" overall.
@@ -384,7 +384,7 @@ An optimization line moves through five stages and returns to stage 2 after each
      - A fresh `300k` wrap-up session with `/runs/` excluded had no compactions in 49 calls. Cache writes accounted for `31.2%`. The sessions covered different work.
 
 5. **What these cases have not validated**
-   - **Timing reuse.** The runs predate vNext-lite. They cannot quantify how much time a complete-key cache would save after invalidation checks.
+   - **Timing reuse.** The runs predate PerfHone 0.0. They cannot quantify how much time a complete-key cache would save after invalidation checks.
    - **Recovery.** Counting compactions does not establish how often automatic reload resumes at the correct stage.
    - **Confirmation.** Fast/Fine needs a controlled comparison of cost and missed effects against a single resolution.
    - **Session policy.** Compare continuous and rotated sessions with matched workloads, starting revisions, model settings, budgets and runners. Line 3 alone cannot isolate rotation.

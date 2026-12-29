@@ -1,85 +1,85 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" width="1000" height="470" font-family="'Inter','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif">
-<rect x="0.5" y="0.5" width="999" height="469" rx="6" fill="#ffffff" stroke="#e5e7eb"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="1000" height="620" font-family="'Inter','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif">
+<rect x="0.5" y="0.5" width="999" height="619" rx="6" fill="#ffffff" stroke="#e5e7eb"/>
 <text x="78" y="34" font-size="16" font-weight="700" fill="#1f2328">000001 · Lossy (guard)</text>
 <text x="916" y="34" font-size="15" font-weight="600" fill="#0969da" text-anchor="end">43.82 → 17.34 ns/frame (-60.4%)</text>
-<line x1="78" y1="400.0" x2="916" y2="400.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="68" y="404.0" font-size="12" fill="#57606a" text-anchor="end">0</text>
-<line x1="78" y1="332.0" x2="916" y2="332.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="68" y="336.0" font-size="12" fill="#57606a" text-anchor="end">13</text>
-<line x1="78" y1="264.0" x2="916" y2="264.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="68" y="268.0" font-size="12" fill="#57606a" text-anchor="end">26</text>
-<line x1="78" y1="196.0" x2="916" y2="196.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="68" y="200.0" font-size="12" fill="#57606a" text-anchor="end">39</text>
-<line x1="78" y1="128.0" x2="916" y2="128.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="68" y="132.0" font-size="12" fill="#57606a" text-anchor="end">52</text>
-<line x1="78" y1="128" x2="78" y2="400" stroke="#57606a" stroke-width="1.2"/>
-<line x1="78" y1="400" x2="916" y2="400" stroke="#57606a" stroke-width="1.2"/>
-<polyline points="78.0,170.8 147.8,185.2 217.7,197.6 287.5,218.7 357.3,245.9 427.2,247.3 497.0,256.6 566.8,274.3 636.7,276.4 706.5,297.0 776.3,304.1 846.2,307.5 916.0,309.3" fill="none" stroke="#0969da" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
-<line x1="78.0" y1="400" x2="78.0" y2="405" stroke="#57606a" stroke-width="1"/>
-<text x="78.0" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v0</text>
-<circle cx="78.0" cy="170.8" r="4.8" fill="#57606a" stroke="#ffffff" stroke-width="1.5"/>
-<text x="78.0" y="188.8" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">43.82</text>
-<text x="82.0" y="159.8" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 82.0 159.8)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v0 base</text>
-<line x1="147.8" y1="400" x2="147.8" y2="405" stroke="#57606a" stroke-width="1"/>
-<text x="147.8" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v1</text>
-<circle cx="147.8" cy="185.2" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
-<text x="147.8" y="203.2" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">41.07</text>
-<text x="151.8" y="174.2" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 151.8 174.2)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v1 SIMD sum</text>
-<line x1="217.7" y1="400" x2="217.7" y2="405" stroke="#57606a" stroke-width="1"/>
-<text x="217.7" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v2</text>
-<circle cx="217.7" cy="197.6" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
-<text x="217.7" y="215.6" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">38.69</text>
-<text x="221.7" y="186.6" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 221.7 186.6)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v2 direct pass</text>
-<line x1="287.5" y1="400" x2="287.5" y2="405" stroke="#57606a" stroke-width="1"/>
-<text x="287.5" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v3</text>
-<circle cx="287.5" cy="218.7" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
-<text x="287.5" y="236.7" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">34.66</text>
-<text x="291.5" y="207.7" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 291.5 207.7)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v3 skip gap</text>
-<line x1="357.3" y1="400" x2="357.3" y2="405" stroke="#57606a" stroke-width="1"/>
-<text x="357.3" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v4</text>
-<circle cx="357.3" cy="245.9" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
-<text x="357.3" y="263.9" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">29.45</text>
-<text x="361.3" y="234.9" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 361.3 234.9)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v4 fixed read</text>
-<line x1="427.2" y1="400" x2="427.2" y2="405" stroke="#57606a" stroke-width="1"/>
-<text x="427.2" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v5</text>
-<circle cx="427.2" cy="247.3" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
-<text x="427.2" y="265.3" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">29.19</text>
-<text x="431.2" y="236.3" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 431.2 236.3)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v5 one branch</text>
-<line x1="497.0" y1="400" x2="497.0" y2="405" stroke="#57606a" stroke-width="1"/>
-<text x="497.0" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v6</text>
-<circle cx="497.0" cy="256.6" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
-<text x="497.0" y="274.6" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">27.41</text>
-<text x="501.0" y="245.6" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 501.0 245.6)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v6 branchless</text>
-<line x1="566.8" y1="400" x2="566.8" y2="405" stroke="#57606a" stroke-width="1"/>
-<text x="566.8" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v7</text>
-<circle cx="566.8" cy="274.3" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
-<text x="566.8" y="292.3" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">24.03</text>
-<text x="570.8" y="263.3" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 570.8 263.3)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v7 unroll sum</text>
-<line x1="636.7" y1="400" x2="636.7" y2="405" stroke="#57606a" stroke-width="1"/>
-<text x="636.7" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v8</text>
-<circle cx="636.7" cy="276.4" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
-<text x="636.7" y="294.4" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">23.63</text>
-<text x="640.7" y="265.4" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 640.7 265.4)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v8 fewer copies</text>
-<line x1="706.5" y1="400" x2="706.5" y2="405" stroke="#57606a" stroke-width="1"/>
-<text x="706.5" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v9</text>
-<circle cx="706.5" cy="297.0" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
-<text x="706.5" y="315.0" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">19.69</text>
-<text x="710.5" y="286.0" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 710.5 286.0)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v9 in registers</text>
-<line x1="776.3" y1="400" x2="776.3" y2="405" stroke="#57606a" stroke-width="1"/>
-<text x="776.3" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v10</text>
-<circle cx="776.3" cy="304.1" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
-<text x="776.3" y="322.1" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">18.34</text>
-<text x="780.3" y="293.1" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 780.3 293.1)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v10 lazy skip</text>
-<line x1="846.2" y1="400" x2="846.2" y2="405" stroke="#57606a" stroke-width="1"/>
-<text x="846.2" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v11</text>
-<circle cx="846.2" cy="307.5" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
-<text x="846.2" y="325.5" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">17.69</text>
-<text x="850.2" y="296.5" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 850.2 296.5)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v11 8B header</text>
-<line x1="916.0" y1="400" x2="916.0" y2="405" stroke="#57606a" stroke-width="1"/>
-<text x="916.0" y="419" font-size="11.5" fill="#57606a" text-anchor="middle">v12</text>
-<circle cx="916.0" cy="309.3" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
-<text x="916.0" y="327.3" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">17.34</text>
-<text x="920.0" y="298.3" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 920.0 298.3)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v12 dup first</text>
-<text x="24" y="264.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="middle" transform="rotate(-90 24 264.0)">Median latency (ns/frame)</text>
-<text x="916" y="456" font-size="11" fill="#6e7781" text-anchor="end">WSL1 Linux · 10-round interleaved median · 91x2 mutants + ASan/UBSan</text>
+<line x1="78" y1="546.0" x2="916" y2="546.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="550.0" font-size="12" fill="#57606a" text-anchor="end">0</text>
+<line x1="78" y1="443.5" x2="916" y2="443.5" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="447.5" font-size="12" fill="#57606a" text-anchor="end">13</text>
+<line x1="78" y1="341.0" x2="916" y2="341.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="345.0" font-size="12" fill="#57606a" text-anchor="end">26</text>
+<line x1="78" y1="238.5" x2="916" y2="238.5" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="242.5" font-size="12" fill="#57606a" text-anchor="end">39</text>
+<line x1="78" y1="136.0" x2="916" y2="136.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="140.0" font-size="12" fill="#57606a" text-anchor="end">52</text>
+<line x1="78" y1="136" x2="78" y2="546" stroke="#57606a" stroke-width="1.2"/>
+<line x1="78" y1="546" x2="916" y2="546" stroke="#57606a" stroke-width="1.2"/>
+<polyline points="78.0,200.5 147.8,222.2 217.7,240.9 287.5,272.7 357.3,313.7 427.2,315.8 497.0,329.8 566.8,356.5 636.7,359.7 706.5,390.7 776.3,401.4 846.2,406.6 916.0,409.3" fill="none" stroke="#0969da" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="78.0" y1="546" x2="78.0" y2="551" stroke="#57606a" stroke-width="1"/>
+<text x="78.0" y="565" font-size="11.5" fill="#57606a" text-anchor="middle">v0</text>
+<circle cx="78.0" cy="200.5" r="4.8" fill="#57606a" stroke="#ffffff" stroke-width="1.5"/>
+<text x="78.0" y="218.5" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">43.82</text>
+<text x="82.0" y="189.5" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 82.0 189.5)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v0 base</text>
+<line x1="147.8" y1="546" x2="147.8" y2="551" stroke="#57606a" stroke-width="1"/>
+<text x="147.8" y="565" font-size="11.5" fill="#57606a" text-anchor="middle">v1</text>
+<circle cx="147.8" cy="222.2" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="147.8" y="240.2" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">41.07</text>
+<text x="151.8" y="211.2" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 151.8 211.2)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v1 SIMD sum</text>
+<line x1="217.7" y1="546" x2="217.7" y2="551" stroke="#57606a" stroke-width="1"/>
+<text x="217.7" y="565" font-size="11.5" fill="#57606a" text-anchor="middle">v2</text>
+<circle cx="217.7" cy="240.9" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="217.7" y="258.9" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">38.69</text>
+<text x="221.7" y="229.9" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 221.7 229.9)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v2 direct pass</text>
+<line x1="287.5" y1="546" x2="287.5" y2="551" stroke="#57606a" stroke-width="1"/>
+<text x="287.5" y="565" font-size="11.5" fill="#57606a" text-anchor="middle">v3</text>
+<circle cx="287.5" cy="272.7" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="287.5" y="290.7" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">34.66</text>
+<text x="291.5" y="261.7" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 291.5 261.7)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v3 skip gap</text>
+<line x1="357.3" y1="546" x2="357.3" y2="551" stroke="#57606a" stroke-width="1"/>
+<text x="357.3" y="565" font-size="11.5" fill="#57606a" text-anchor="middle">v4</text>
+<circle cx="357.3" cy="313.7" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="357.3" y="331.7" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">29.45</text>
+<text x="361.3" y="302.7" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 361.3 302.7)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v4 fixed read</text>
+<line x1="427.2" y1="546" x2="427.2" y2="551" stroke="#57606a" stroke-width="1"/>
+<text x="427.2" y="565" font-size="11.5" fill="#57606a" text-anchor="middle">v5</text>
+<circle cx="427.2" cy="315.8" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="427.2" y="333.8" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">29.19</text>
+<text x="431.2" y="304.8" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 431.2 304.8)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v5 one branch</text>
+<line x1="497.0" y1="546" x2="497.0" y2="551" stroke="#57606a" stroke-width="1"/>
+<text x="497.0" y="565" font-size="11.5" fill="#57606a" text-anchor="middle">v6</text>
+<circle cx="497.0" cy="329.8" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="497.0" y="347.8" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">27.41</text>
+<text x="501.0" y="318.8" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 501.0 318.8)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v6 branchless</text>
+<line x1="566.8" y1="546" x2="566.8" y2="551" stroke="#57606a" stroke-width="1"/>
+<text x="566.8" y="565" font-size="11.5" fill="#57606a" text-anchor="middle">v7</text>
+<circle cx="566.8" cy="356.5" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="566.8" y="374.5" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">24.03</text>
+<text x="570.8" y="345.5" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 570.8 345.5)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v7 unroll sum</text>
+<line x1="636.7" y1="546" x2="636.7" y2="551" stroke="#57606a" stroke-width="1"/>
+<text x="636.7" y="565" font-size="11.5" fill="#57606a" text-anchor="middle">v8</text>
+<circle cx="636.7" cy="359.7" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="636.7" y="377.7" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">23.63</text>
+<text x="640.7" y="348.7" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 640.7 348.7)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v8 fewer copies</text>
+<line x1="706.5" y1="546" x2="706.5" y2="551" stroke="#57606a" stroke-width="1"/>
+<text x="706.5" y="565" font-size="11.5" fill="#57606a" text-anchor="middle">v9</text>
+<circle cx="706.5" cy="390.7" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="706.5" y="408.7" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">19.69</text>
+<text x="710.5" y="379.7" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 710.5 379.7)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v9 in registers</text>
+<line x1="776.3" y1="546" x2="776.3" y2="551" stroke="#57606a" stroke-width="1"/>
+<text x="776.3" y="565" font-size="11.5" fill="#57606a" text-anchor="middle">v10</text>
+<circle cx="776.3" cy="401.4" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="776.3" y="419.4" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">18.34</text>
+<text x="780.3" y="390.4" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 780.3 390.4)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v10 lazy skip</text>
+<line x1="846.2" y1="546" x2="846.2" y2="551" stroke="#57606a" stroke-width="1"/>
+<text x="846.2" y="565" font-size="11.5" fill="#57606a" text-anchor="middle">v11</text>
+<circle cx="846.2" cy="406.6" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="846.2" y="424.6" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">17.69</text>
+<text x="850.2" y="395.6" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 850.2 395.6)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v11 8B header</text>
+<line x1="916.0" y1="546" x2="916.0" y2="551" stroke="#57606a" stroke-width="1"/>
+<text x="916.0" y="565" font-size="11.5" fill="#57606a" text-anchor="middle">v12</text>
+<circle cx="916.0" cy="409.3" r="4.8" fill="#0969da" stroke="#ffffff" stroke-width="1.5"/>
+<text x="916.0" y="427.3" font-size="11.5" font-weight="700" fill="#1f2328" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round">17.34</text>
+<text x="920.0" y="398.3" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" transform="rotate(-38 920.0 398.3)" paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round">v12 dup first</text>
+<text x="24" y="341.0" font-size="12.5" font-weight="600" fill="#1f2328" text-anchor="middle" transform="rotate(-90 24 341.0)">Median latency (ns/frame)</text>
+<text x="916" y="604" font-size="11" fill="#6e7781" text-anchor="end">WSL1 Linux · 10-round interleaved median · 91x2 mutants + ASan/UBSan</text>
 </svg>

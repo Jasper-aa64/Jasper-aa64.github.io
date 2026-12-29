@@ -1,13 +1,13 @@
 ---
-title: "性能优化 Skill：架构与工作流"
+title: "PerfHone 0.0：架构与工作流"
 date: 2026-12-28
 slug: "opt-skill-architecture"
-description: "vNext-lite 如何按 L0–L3 定位瓶颈，选择 Fast/Fine 确认档位，按改动验证正确性，并在连续优化中恢复状态、复用计时和重测收益。"
+description: "PerfHone 0.0（perf-hone）如何按 L0–L3 定位瓶颈，选择 Fast/Fine 确认档位，按改动验证正确性，并在连续优化中恢复状态、复用计时和重测收益。"
 weight: 7
 toc: true
 ---
 
-本文对应 [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill) 的 vNext-lite 版。Skill 规定每一步需要哪些证据，各项目的执行器负责采集和校验。历次改动见[流程演进](/zh/projects/opt-skill-evolution/)，裁决的适用范围见[统计建模](/zh/projects/promotion-gate-modeling/)和[审计数据](https://github.com/Jasper-aa64/promotion-gate-audit)。
+本文对应 [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill) 的 **PerfHone 0.0**（`perf-hone`）版。Skill 规定每一步需要哪些证据，各项目的执行器负责采集和校验。历次改动见[流程演进](/zh/projects/opt-skill-evolution/)，裁决的适用范围见[统计建模](/zh/projects/promotion-gate-modeling/)和[审计数据](https://github.com/Jasper-aa64/promotion-gate-audit)。
 
 ## 1. 问题与设计边界
 
@@ -303,7 +303,7 @@ toc: true
 6. **护栏指标带容差**
    - **范围**：内存、启动时间、其他线程的 CPU、吞吐、分布的另一侧尾部。
    - **判定**：整个区间都超出容差、落在更差一侧，才算不通过。
-   - **没有容差**：只报告，不参与裁决。
+   - **没有容差**：只报告，不参与裁决。峰值内存（RSS）默认只测量汇报、不设硬编码淘汰门禁（反例：Line 4b 设零容差后因 4–8 KB 系统页抖动误杀了 12 个候选，含多笔已确认提速）；只有项目明确给出内存上限时才设硬红线。
 
 7. **两条解释上的限制**
    - **负载距离按主要成本分别写**：测试负载可能在一项上更接近生产、在另一项上更远，所以不笼统地写“更接近生产”。
@@ -386,7 +386,7 @@ toc: true
      - 收尾换用 `300k` 新会话并排除 `/runs/` 后，49 次调用未触发压缩，缓存写入占比为 `31.2%`。两段会话执行的任务不同。
 
 5. **这些案例还没有验证什么**
-   - **计时复用。** 这些实验早于 vNext-lite，无法量化完整键校验和失效重测之后能省多少时间。
+   - **计时复用。** 这些实验早于 PerfHone 0.0，无法量化完整键校验和失效重测之后能省多少时间。
    - **状态恢复。** 只统计压缩次数，无法判断自动重载后有多少次从正确阶段恢复。
    - **确认分档。** Fast/Fine 还要和单档确认做对照，比较成本和漏检的提升。
    - **会话策略。** 连续会话和轮换会话要匹配负载、起始版本、模型设置、预算和执行器。仅凭 Line 3 分不出轮换的作用。

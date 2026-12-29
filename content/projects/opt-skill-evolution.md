@@ -1,8 +1,8 @@
 ---
-title: "Performance Optimization Skill: Workflow Evolution"
+title: "PerfHone 0.0: Workflow Evolution"
 date: 2026-12-28
 slug: "opt-skill-evolution"
-description: "Six stages of performance-optimization-skill, from noisy benchmark wins to vNext-lite. How the runner, change-triggered tests, L0–L3 diagnosis and low-latency checks evolved across real optimization runs."
+description: "Six stages of performance-optimization-skill, from noisy benchmark wins to PerfHone 0.0. How the runner, change-triggered tests, RSS guard lessons, L0–L3 diagnosis and low-latency checks evolved across real optimization runs."
 weight: 8
 toc: true
 ---
@@ -11,7 +11,7 @@ On the order book, rejecting an idea took two minutes. Verifying a successful ch
 
 > Every reported speedup needs a reproducible comparison and a test that detects the failure at risk.
 
-<svg viewBox="0 0 800 476" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Six stages from an AI benchmark loop to a unified runner and tiered checks, then vNext-lite with continuous sessions, L0–L3 diagnosis and low-latency checks." style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:ui-sans-serif,system-ui,'Segoe UI',sans-serif">
+<svg viewBox="0 0 800 476" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Six stages from an AI benchmark loop to a unified runner and tiered checks, then PerfHone 0.0 with continuous sessions, L0–L3 diagnosis and low-latency checks." style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:ui-sans-serif,system-ui,'Segoe UI',sans-serif">
   <style>
     .ose-bg  { fill: #fbfaf7; }
     .ose-hdr { fill: #6b6558; font-size: 11.5px; font-weight: 700; }
@@ -101,7 +101,7 @@ On the order book, rejecting an idea took two minutes. Verifying a successful ch
   <text class="ose-t" x="496" y="348">Unified verdict runner and tiered checks</text>
   <text class="ose-t" x="496" y="368">Observed 1.1 → 3.9 → ~5.2 hypotheses/h</text>
   <rect class="ose-s3" x="18" y="394" width="132" height="60" rx="7"/>
-  <text class="ose-hd" x="28" y="411">S5 vNext-lite</text>
+  <text class="ose-hd" x="28" y="411">S5 PerfHone 0.0</text>
   <text class="ose-hd" x="28" y="429">Lean workflow</text>
   <text class="ose-mut" x="28" y="445">Funnel &amp; low latency</text>
   <rect class="ose-box" x="162" y="394" width="302" height="60" rx="6"/>
@@ -218,9 +218,9 @@ Moving onto multi-scenario replays on `szse-orderbook` (a Shenzhen tick-by-tick 
 
 After an earlier context overflow we also tried a fresh session for every candidate and hard reading limits of 200/120/10 lines. The workloads and verification costs changed between lines. Those rates cannot isolate the effect of rotating sessions. Stage 5 revisited that precaution.
 
-## 6. Stage 5 — A Leaner Workflow, Diagnostic Funnel and Low Latency in vNext-lite
+## 6. Stage 5 — PerfHone 0.0: A Leaner Workflow, Diagnostic Funnel and Low Latency
 
-The vNext-lite revision reduced `SKILL.md` from **382 to 258 lines (−32.5%)**. The skill defines the checks and their triggers. Each project implements them in its runner.
+Named **PerfHone 0.0** (`perf-hone`), this release cut `SKILL.md` from **382 to ~260 lines (about −30%)**. The skill defines the checks and their triggers. Each project implements them in its runner.
 
 ### 6.1 Less overhead per candidate
 
@@ -248,9 +248,13 @@ The vNext-lite revision reduced `SKILL.md` from **382 to 258 lines (−32.5%)**.
    - **Problem.** A plan sensitive to a half-percent change can spend far more pairs than a large structural gain needs.
    - **Fix.** Before screening, freeze the detectable effects, pair counts and an exhaustive Fast/Fine selection rule. Calibrate each tier from the worst relevant A/A standard deviation and verify sensitivity with a known slowdown. Use Fast for qualifying large effects and Fine for small or ambiguous cases. Record the tier before confirmation. A valid Fast miss ends the candidate, with no extra rounds or retry at Fine. Size guards independently.
 
+5. **Hardcoding a zero-tolerance RSS cutoff turned 4 KB page jitter into false kills**
+   - **Anti-example.** In `szse-orderbook` Line 4b, tightening the peak-RSS guard to strict `cand <= base` (`0%` tolerance) killed **12 of 17** failed candidates on `+2 KB` to `+8 KB` (`+0.001%–0.0039%`, 1–2 Windows 4 KB pages of allocator jitter), including confirmed latency wins (`-0.18` to `-0.50 ns`).
+   - **Fix.** Drop the default hardcoded RSS kill-switch: measure and report peak RSS on every run so space-time tradeoffs stay visible, and set a hard memory ceiling only when the project explicitly requires one (with headroom well above OS page granularity). In addition, dry-run all mutation rules before spending timing budget (classifying stale rules as `INFRA`) and inspect `nm -C` / `objdump -dC` hot call sites when accidental out-of-line regressions are suspected.
+
 ### 6.2 Finding hidden costs and testing latency claims
 
-5. **Test-only edits consumed about 13% of Line 3’s timing budget**
+6. **Test-only edits consumed about 13% of Line 3’s timing budget**
    - **Problem.** An extra unit test could trigger another timing run even with identical benchmark binaries.
    - **Fix.** Reuse a completed run only for the same candidate with a complete matching key. Record the original run ID. A missing field forces a rerun.
      - Compare both binary hashes, baseline revision, inputs, seeds, pacing and reset.
@@ -258,7 +262,7 @@ The vNext-lite revision reduced `SKILL.md` from **382 to 258 lines (−32.5%)**.
      - Match the harness, evaluator, stage and active contract.
      - Reuse adds no fresh pairs. New candidates need fresh confirmation, final comparisons always use new data and correctness runs on the exact tree.
 
-6. **A flat list of symptoms hid larger costs**
+7. **A flat list of symptoms hid larger costs**
    - **Problem.** Going straight to assembly can miss blocking elsewhere. One change measured `+0.3 ns` before larger costs were removed and `-14.2 ± 6.9 ns` afterwards.
    - **Fix.** Always validate the measurement at L0. Then investigate the first plausible constraint, skipping layers already ruled out.
      - **L1** compares wall and CPU time for redundant work, OS scheduling and I/O.
@@ -268,7 +272,7 @@ The vNext-lite revision reduced `SKILL.md` from **382 to 258 lines (−32.5%)**.
      - **Data probe.** Removing address dependencies can increase memory-level parallelism (MLP) and bias `D` down.
      - **Stopping.** Under `floors.md`, disable floor-based stopping if either assumption is doubtful.
 
-7. **Back-to-back replay hid latency under realistic arrivals**
+8. **Back-to-back replay hid latency under realistic arrivals**
    - **Problem.** Adjacent messages can overlap in execution. A good mean on one thread says little about bursts, rare stalls or a queue between cores.
    - **Fix.** Add **Low-Latency** to either mode for the relevant claims (`references/low-latency.md`).
      - Compare paced arrivals and bursts against back-to-back replay. Verify cold-cache starts separately and track hot functions in bytes.
