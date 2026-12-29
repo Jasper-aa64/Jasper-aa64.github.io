@@ -83,9 +83,9 @@ Suppose a buy order stays hidden when `price > upper_limit` (100 ticks), and the
 | Differential fuzzing | First step where old and new versions diverge on random sequences | Unreachable generator states, bugs shared by both versions | One build; replaying many seeds is cheap |
 | Mutation testing | Whether existing checks catch a deliberate fault | Logic without targeted mutants | Rebuilds, reruns, triaging survivors |
 
-**For behavior-preserving optimization, differential fuzzing offers the highest return per build.** The original version (`v0`) acts as a free oracle: feed identical random sequences to both binaries and compare book state after every message. It catches multi-step state bugs (such as stale indices after partial fills and cancellations) in seconds, and new seeds need no recompilation.
+**For behavior-preserving optimization, differential fuzzing offers the highest return per build.** The original version (`v0`) acts as a ready-made behavioral baseline: feed identical random sequences to both binaries and compare book state after every message. It catches multi-step state bugs (such as stale indices after partial fills and cancellations) in seconds, and new seeds need no recompilation.
 
-Its two limits show why it cannot stand alone:
+Historical diffing checks whether behavior stayed the same; an independent reference model checks whether the implementation matches the specification. That leaves differential fuzzing with two clear limits:
 
 - **It cannot catch bugs already present in `v0`**: When both versions are equally wrong, differential checks stay green—independent unit assertions must pin down the specification.
 - **It cannot test states the generator never creates**: If the generator is biased, running ten times more seeds still leaves the blind spot untouched.
@@ -117,16 +117,16 @@ By v12, both unit tests and replay independently caught all 131 mutants. The sha
 
 Maintaining 131 static `sed` rules has two real costs: editing a C++ header forces a rebuild per mutant, and every major refactor leaves broken rules to migrate. (General tools like [Mull](https://mull.readthedocs.io/en/latest/HowMullWorks.html) and [PIT](https://pitest.org/quickstart/mutators/) remove hand-written rules, but generate thousands of survivors that are just as expensive to triage.)
 
-Instead of copying a 131-rule static list everywhere, push 80% of the protection into cheaper checks and keep mutations narrow:
+Instead of copying a 131-rule static list everywhere, **push high-frequency verification into cheaper checks, keep a small permanent set of critical behavioral mutants, and run incremental mutations on the current change**:
 
-1. **Block generator bias at near-zero cost with event-hit thresholds**
-   - Assert at the end of fuzz and integration runs that key states actually occurred (e.g., `cage_release_count > 0`, `held_sell_count > 0`, `pool_full_reject_count > 0`).
-   - With zero extra builds, this permanently catches silent generator blind spots like v12 / H19.
-2. **Run cheap checks often, and know where `v0` diffing stops applying**
+1. **Prevent zero-trigger blind spots at near-zero cost with event-hit thresholds**
+   - Assert at the end of fixed-seed fuzz and integration runs that key states actually occurred (e.g., `cage_release_count > 0`, `held_sell_count > 0`, `pool_full_reject_count > 0`), paired with state assertions (a hit proves the path ran, not that assertions are strict).
+   - With zero extra builds, this catches silent generator blind spots like v12 / H19 on targeted scenarios.
+2. **Run cheap checks often, and distinguish a historical baseline from a reference model**
    - Run unit tests, new-code branch coverage (so new fast paths cannot go unexecuted), differential fuzzing, and post-timer hashes on routine edits, with risk-based sanitizers.
-   - Remember that **`v0` differential fuzzing is free only for behavior-preserving optimization**; for greenfield feature development with no reference implementation, rely on property-based invariants and sharp boundary unit tests instead.
+   - **`v0` differential fuzzing is free only for behavior-preserving optimization**; for new features without a prior version, a small, naive independent reference model is still well worth writing whenever the core rules fit in dozens of clear lines—only duplicating complex production logic should be avoided in favor of invariants and sharp boundary tests.
 3. **Shrink mutation testing to a tiny anchor set plus ephemeral diff mutations**
-   - **Tiny core anchors (10–15 rules)**: Keep a small permanent set only for the most critical invariants (side symmetry, cage boundaries/release, priority rules, full-pool rejection). Maintenance cost is minimal, yet it catches silent test decay across multi-round refactors.
-   - **Pre-merge ephemeral diff mutations**: On `git diff` hunks touching core logic, run 5–10 targeted boundary mutations (preferring mechanical operator/condition flips over letting the coding agent pick only faults it already imagined), confirm they fail, and discard them afterward.
+   - **Tiny core anchors (sized by risk)**: Keep a small permanent set of critical **fault semantics** (side symmetry, cage boundaries/release, priority rules, full-pool rejection). Their injection rules still require migration after refactors, but the small count keeps maintenance bounded while catching silent test decay across rounds.
+   - **Pre-merge ephemeral diff mutations**: On `git diff` hunks touching core conditions, run 5–10 targeted boundary mutations (preferring mechanical operator/condition flips over letting the coding agent pick only faults it already imagined), triage survivors into uncovered/weak-assertion/equivalent cases, and discard the temporary rules afterward.
 
 Green tests are only the floor; repeatedly proving at low cost that deliberate faults actually turn red is what keeps a test suite evolving alongside the code.
