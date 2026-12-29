@@ -2,55 +2,36 @@
 title: "Keeping Test Suites Sharp with Mutation Testing"
 date: 2026-12-28
 slug: "ai-native-dynamic-correctness"
-description: "All 150 unit tests passed after a change that lost the side of a held sell order. Four examples from szse-orderbook show how targeted mutations keep assertions, fuzz inputs and replay checks useful as AI refactors the code."
-summary: "Change one rule on purpose and see which test fails. When nothing fails, the next change may belong in an assertion, a generator or the mutation rule itself."
+description: "Under frequent AI refactoring, a green test run can silently stop catching bugs. Four cases from szse-orderbook explain what mutation testing actually does and how to cut its maintenance cost."
+summary: "Mutation testing does not test business logic directly; it audits whether your tests still catch faults. See how it keeps unit and fuzz suites evolving with code, and how to make it lightweight."
 categories: [AI, Workflow]
 tags: [ai-native, ai-coding, agent-workflow, testing, mutation-testing, differential-fuzzing]
 toc: true
 ---
 
-“All unit tests passed” is the easiest result to overtrust when AI can refactor a hot path several times in an afternoon. Each change gets a fresh test run. The developer and the agent can both forget to ask when anyone last checked that a wrong answer would fail.
+An AI agent can refactor the same hot path several times in an afternoon. After every pass, the unit tests and fuzzers run again and stay green.
 
-On `szse-orderbook` I deliberately broke the code that remembers which side a held order belongs to. All 150 tests passed. Every held order in the unit tests was a buy.
+The real danger is not a failing test—failures get fixed right away—it is **a suite that stays green after it has stopped catching bugs**. On `szse-orderbook`, I deliberately broke the code that stores the side of a held order. All 150 unit tests still passed because every held order in the suite happened to be a buy.
 
-**Mutation testing makes that second question repeatable.** Introduce one plausible mistake in a temporary copy, run the checks, then keep the mistake as a test of the checks themselves. The useful part comes after the next refactor, when the same mistake can slip through somewhere else.
+## 1. Why a green test suite silently goes dull
 
-## 1. Four ways to check a price limit
+During continuous refactoring, test suites rarely break loudly. They go dull quietly in three ways:
 
-Suppose a buy order must stay hidden if `price > upper_limit`. Set the limit to 100 ticks. Test 99 and 101 and check both results. That gives this little decision 100% line and branch coverage. Now change `>` to `>=`. Both tests still pass.
+- **Shared blind spots**: When AI writes both the code and the tests, both often share the same default assumptions (only testing buy-side holds, missing exact boundary values, never filling a fixed pool). Asking it to add tests mostly covers paths it already thought of.
+- **Weak assertions or bypassed paths**: After adding a fast path, old tests can still pass while checking only that an order ID exists rather than its visible quantity on the book, or the new path can bypass the branch an old test exercised.
+- **Biased fuzz generators**: A fuzzer can replay thousands of messages cleanly while a critical state—such as releasing a hidden order from a price cage—triggers **zero times** across every seed.
 
-- **The inputs can miss the distinction.** Only 100 changes the answer. Both versions agree on every other integer price.
-- **The assertion can miss it too.** Add 100 and check only that the order was stored. A hidden order is also stored. Check that its quantity actually appears at the visible bid level.
+## 2. What mutation testing actually does
 
-| Check | What you learn | What can slip through | Main cost |
-| --- | --- | --- | --- |
-| Unit tests | Whether a chosen input produces the specified result | Missing cases or weak assertions | Writing cases, cheap reruns |
-| Code coverage | Which lines and branch outcomes ran | An executed branch can return the wrong result | Instrumentation and a separate run |
-| Differential fuzzing | Where two versions disagree on generated sequences | States the generator skips, bugs both versions share | Build both once, replay many inputs |
-| Mutation testing | Which deliberate faults the checks detect | Faults outside the chosen set | Rebuilds, reruns and investigating survivors |
+> The essence of mutation testing: it does not verify that production code is correct; it injects a known fault to verify whether the existing test suite can detect it.
 
-**For a behavior-preserving optimization, differential fuzzing gives me the most evidence per build.** The old version (`v0`) is a ready-made oracle for what should stay the same. Feed both binaries the same messages and compare observable state after each step. A new seed costs another run, with no new compilation.
+Put alongside ordinary checks, the division of labor is straightforward:
 
-Consider a six-message sequence. Add a bid at 100, add another at 98, submit a larger sell at 99, fill it against the entire bid at 100, cancel the bid at 98, then cancel the rest of the sell. A stale order index might first become visible on that last cancel. With a per-step comparison, you can save the shortest failing prefix and turn it into a regression test.
+- **Ordinary checks catch bugs in production code**: Unit tests pin down business rules, differential fuzzing uses the previous version (`v0`) as an oracle for multi-step state transitions, a post-timer final-state hash verifies the exact timed path, and sanitizers (ASan / UBSan / TSan) catch out-of-bounds memory accesses, undefined behavior, and data races.
+- **Coverage only proves code ran, not that faults fail**: A line or branch can show 100% coverage even when the boundary case is missing or the assertion is too weak.
+- **Mutation testing audits the checks themselves**: Introduce one deliberate mistake in a temporary copy (a mutant) and rerun the suite. If everything stays green, the suite has a concrete gap.
 
-Two limits matter. If the generator never produces the partial fill, more seeds may do nothing. If `v0` already mishandles the cancel and both versions agree, you need an independent rule, such as “canceling the remaining quantity removes the order.”
-
-## 2. What actually detects a defect
-
-**A mutation is a controlled fault. It supplies no expected answer.** Change the comparison to `>=` and something else still has to report that the bid at 100 disappeared.
-
-- **Unit tests and differential fuzzing check behavior.** An explicit assertion can catch a mistake shared with `v0`. Comparing versions can expose a sequence nobody thought to write down.
-- **A final-state hash checks the path that was timed.** Stop the timer, hash the resulting price levels and compare with the checked replay. This keeps the scan out of the measurement. A transient error can disappear before the end, so keep the intermediate checks too.
-- **Sanitizers check execution.** Even matching books can hide an invalid memory access. Pick the build for the risk.
-  - ASan detects memory errors such as an out-of-bounds access.
-  - UBSan detects selected forms of undefined behavior such as signed overflow.
-  - TSan detects data races in concurrent runs.
-
-Mutation testing audits whichever checks you actually run on the altered copy. Here the two mutation runs exercise unit tests and replay, with fuzzing first in the replay run. Sanitizers run separately. A mutation result says nothing about a sanitizer build that never ran that mutant.
-
-## 3. Keeping the tests current through a refactor
-
-**Start with a passing, unmodified build.** Otherwise a pre-existing failure can make a useless test look effective. Copy the headers, apply one named `sed` edit and rerun the selected checks. Each such copy is a mutant.
+**In continuous AI refactoring, its real value is turning test maintenance into an executable feedback loop.** When tests are green, neither humans nor agents reliably question whether the checks are still strict enough. Mutation testing adds explicit red lights: verify the unmodified build passes, then inject faults and inspect what slips through.
 
 <div class="dc-loop">
 <style>
@@ -77,52 +58,75 @@ Mutation testing audits whichever checks you actually run on the altered copy. H
 </svg>
 </div>
 
-A refactor can break the audit in two different ways. The distinction determines what to edit next.
+A refactor produces two distinct signals, and each tells you exactly what to fix next:
 
-1. **`BROKEN` means the experiment failed.**
-   - A renamed field can leave the substitution matching nothing. A changed type can make the edited copy fail to compile. Inspect the diff and move the rule to the equivalent operation.
-   - **An agent may never silently delete a broken rule.** If the operation really disappeared, record what removed it and why the fault no longer applies.
-2. **`MISSED` means the checks passed on the altered copy.**
-   - First find a valid input that distinguishes the two versions. An edit that changes no observable behavior is an equivalent mutant. Replace it with a meaningful fault and document why.
-   - For a real difference, add a focused assertion or change the generator to reach the missing state. Rerun both copies. The clean one must pass and the mutant must fail for the expected reason.
+1. **`BROKEN` (rule failed to match or compile)**: The refactor moved or reshaped the original code, so the fault injection did not run.
+   - Inspect the diff and migrate the rule to the equivalent operation so the old safeguard stays intact.
+   - **Never let an agent silently delete a broken rule to pass the check.** Delete it only when the underlying behavior is genuinely gone, and record why the fault no longer applies.
+2. **`MISSED` (the suite stayed green on the faulty copy)**: Existing checks failed to catch the injected fault.
+   - First check whether any valid input can distinguish the two versions; if not, it is an equivalent mutant—document why and replace it with a behavior-changing edit.
+   - For a real behavioral difference, add a focused assertion or fix the fuzz generator, then re-verify: **unmodified passes, mutant fails**.
 
-The rule names describe mistakes worth repeating. When a new fast path skips a scan after a cancel, add a rule that skips it even when the best price moved. If the scan moves into a helper, follow it there. This preserves the question “would we notice a stranded order?” across several implementations.
+Keep in mind that mutation testing audits only the checks actually run against the altered copy. In this project, unit tests and replay (including fuzzing) run on mutants, while sanitizers run separately—so mutation results say nothing about sanitizer coverage.
 
-General tools such as [Mull](https://mull.readthedocs.io/en/latest/HowMullWorks.html) for LLVM bitcode and [PIT](https://pitest.org/quickstart/mutators/) for JVM bytecode can generate thousands of candidates across a large project. Reviewing every survivor can be expensive. A short list of behavioral edits keeps the review focused, at the cost of maintaining the list by hand.
+## 3. One price limit, four distinct checks
 
-## 4. Four gaps in the order book tests
+Suppose a buy order stays hidden when `price > upper_limit` (100 ticks), and the tests only check 99 and 101. Line and branch coverage are already 100%. Change `>` to `>=`, and both tests still pass:
 
-On the second `szse-orderbook` optimization line, the list grew from **30 to 131 behavioral mutants** and the unit suite from **148 to 175 tests**. These four findings concerned the checks themselves. The version numbers below identify accepted changes, and H numbers identify the optimization experiments.
+- **The inputs miss the boundary**: Only `price == 100` changes the outcome; 99 and 101 look identical.
+- **Weak assertions miss it too**: Adding a bid at 100 and checking only that the order ID exists (a hidden order exists too) still passes; the test must verify visible bid quantity at level 100.
 
-1. **v12 / H19 uncovered a generator that never released a hidden order.**
-   - A price cage temporarily hides orders outside an allowed range. When the reference price moves, an order can become eligible again. The first full replay run missed three mutants. Investigating the cage checks exposed an older problem in `fuzz_builder`.
-   - The random opening auction left the best bid above the best ask for the rest of the session. Across every seed examined, the number of hidden orders released in that random scenario was **zero**. The test could run thousands of messages without ever checking a successful release.
-   - Half the seeds now skip the auction. After each continuous-trading message, the test tries another release on a copy of the cage. If that succeeds, the original left an eligible order hidden. The preceding version, v11, passed this check too.
-2. **v3 / H4 exposed a missing sell-side case.**
-   - `hold_side_lost` dropped the side when saving a crossing order. The default side happened to be buy, so all 150 unit tests passed.
-   - `HeldSellRestsOnTheSellSide` starts with a bid for 40 at 1000. A sell for 100 at 999 crosses it. After 40 trade, the test checks all three fields of the resting order. It must be a **sell at 999 for 60**.
-3. **v4 / H5 exposed different gaps in the two runs.**
-   - Of 11 new price-cage mutants, the unit tests missed eight. Sell-side behavior and exact boundaries were missing. Three new `PriceCageTest` cases cover inclusive edges, the opposite quote as a stopping point and release with the cage disabled.
-   - The replay run missed two of the 11. The fuzzer never hid an order with the cage disabled. Varying an `enabled` flag made that combination reachable.
-4. **H8 exposed a pool that was never full in tests.**
-   - `pool_never_full` bypassed the capacity check. No test tried to allocate one more slot after the last one was taken.
-   - `FullPoolThrowsAndLeavesTheBookAlone` fills three slots. A fourth order must throw `std::length_error` and leave the original three orders intact. After one cancellation the fourth order must succeed. The fuzzer gained `check_full_pool` as well.
+| Check | What it verifies | What can still slip through | Main cost |
+| --- | --- | --- | --- |
+| Unit tests | Chosen inputs match specified business rules | Unwritten scenarios, weak assertions | Writing cases; reruns are cheap |
+| Code coverage | Which lines and branches executed | Executed branches with wrong results or loose assertions | Instrumentation + separate run |
+| Differential fuzzing | First step where old and new versions diverge on random sequences | Unreachable generator states, bugs shared by both versions | One build; replaying many seeds is cheap |
+| Mutation testing | Whether existing checks catch a deliberate fault | Logic without targeted mutants | Rebuilds, reruns, triaging survivors |
 
-At v12 both runs independently detected all 131 mutants. The more useful number for the next change was **17**. That many of the 108 existing rules had gone stale in H19 alone. All 17 were migrated and 23 new rules were added.
+**For behavior-preserving optimization, differential fuzzing offers the highest return per build.** The original version (`v0`) acts as a free oracle: feed identical random sequences to both binaries and compare book state after every message. It catches multi-step state bugs (such as stale indices after partial fills and cancellations) in seconds, and new seeds need no recompilation.
 
-## 5. When to pay for a full mutation run
+Its two limits show why it cannot stand alone:
 
-In this setup each edited C++ header forces a fresh build of the affected test program. Repeating that for 131 mutants on every small edit would make quick feedback impractical. I schedule the work around what changed.
+- **It cannot catch bugs already present in `v0`**: When both versions are equally wrong, differential checks stay green—independent unit assertions must pin down the specification.
+- **It cannot test states the generator never creates**: If the generator is biased, running ten times more seeds still leaves the blind spot untouched.
 
-- **At the start of an optimization line**, run the full set against the baseline. Record any existing misses before changing production code.
-- **On ordinary edits**, first apply every rule to a scratch copy and check that it changes the intended code. This cheap pass needs no compiler. Then build and run the mutants for the affected modules, including callers of a changed shared helper.
-- **Before merging**, rerun the full set on the exact candidate, through both unit tests and replay. Resolve each broken rule and unexplained survivor.
+## 4. Four test gaps uncovered on the order book
 
-**Review coverage of new code alongside the mutation list.** A newly added fast path can have zero rules aimed at it while every old mutant is caught. If the path never ran, add an input. If it ran, identify a plausible wrong result and add a mutation that would produce it.
+On the second `szse-orderbook` optimization line, the behavioral mutant list grew from **30 to 131** and unit tests grew from **148 to 175**. Each finding below exposed a blind spot in the tests themselves rather than a new production regression (`v` denotes a landed version, `H` an experiment):
 
-## 6. What a passing run establishes
+1. **v12 / H19: Zero hidden-order releases ever happened in the fuzzer**
+   - **Injected fault**: Three mutants breaking price-cage hidden-order release.
+   - **Why everything stayed green**: Replay passed all three; digging into `fuzz_builder` revealed that random opening auctions left the book crossed until close, so actual cage releases across every seed were **zero**.
+   - **Safeguard added**: Half the seeds now skip the opening auction, and after every continuous-trading message a copied cage attempts an extra release to catch missed releases.
+2. **v3 / H4: 150 unit tests had never held a sell order**
+   - **Injected fault**: `hold_side_lost` dropped the side when storing a crossing order.
+   - **Why everything stayed green**: The default side happened to be buy, and every held order in the 150 unit tests was a buy.
+   - **Safeguard added**: `HeldSellRestsOnTheSellSide` (bid 40 at 1000, sell 100 at 999, fill 40, then assert the resting order is **sell, price 999, qty 60**).
+3. **v4 / H5: Unit tests missed boundaries; replay missed a state toggle**
+   - **Injected fault**: 11 new price-cage mutants.
+   - **Why everything stayed green**: Unit tests missed 8 (sell side and exact inclusive edges); replay missed 2 (the fuzzer never hid orders while the cage was disabled).
+   - **Safeguard added**: Three `PriceCageTest` cases for inclusive edges, opposite-quote stops, and disabled-cage release; an `enabled` toggle in the fuzzer.
+4. **H8: No test had ever filled the order pool**
+   - **Injected fault**: `pool_never_full` bypassed the capacity check.
+   - **Why everything stayed green**: Neither unit tests nor the fuzzer ever allocated past pool capacity.
+   - **Safeguard added**: `FullPoolThrowsAndLeavesTheBookAlone` (fill 3 slots, verify the 4th throws `std::length_error` without mutating the 3 orders, cancel one, then verify the 4th succeeds) plus `check_full_pool` in the fuzzer.
 
-- **Unit tests** pin down the rules that must hold even if the old implementation is wrong.
-- **Coverage and differential fuzzing** show which paths ran and where the versions disagree on the sequences exercised.
-- **Post-timer hashes and sanitizers** check the measured result and selected execution errors independently.
-- **Mutation testing** records which deliberate mistakes these checks can detect. Keep that evidence current by migrating the rules and rerunning the failing examples after each relevant change.
+By v12, both unit tests and replay independently caught all 131 mutants. The sharper warning was **17**: H19 alone broke 17 of the 108 existing rules, all of which had to be migrated alongside 23 new rules.
+
+## 5. Cutting the cost: making mutation testing practical
+
+Maintaining 131 static `sed` rules has two real costs: editing a C++ header forces a rebuild per mutant, and every major refactor leaves broken rules to migrate. (General tools like [Mull](https://mull.readthedocs.io/en/latest/HowMullWorks.html) and [PIT](https://pitest.org/quickstart/mutators/) remove hand-written rules, but generate thousands of survivors that are just as expensive to triage.)
+
+Instead of copying a 131-rule static list everywhere, push 80% of the protection into cheaper checks and keep mutations narrow:
+
+1. **Block generator bias at near-zero cost with event-hit thresholds**
+   - Assert at the end of fuzz and integration runs that key states actually occurred (e.g., `cage_release_count > 0`, `held_sell_count > 0`, `pool_full_reject_count > 0`).
+   - With zero extra builds, this permanently catches silent generator blind spots like v12 / H19.
+2. **Run cheap checks often, and know where `v0` diffing stops applying**
+   - Run unit tests, new-code branch coverage (so new fast paths cannot go unexecuted), differential fuzzing, and post-timer hashes on routine edits, with risk-based sanitizers.
+   - Remember that **`v0` differential fuzzing is free only for behavior-preserving optimization**; for greenfield feature development with no reference implementation, rely on property-based invariants and sharp boundary unit tests instead.
+3. **Shrink mutation testing to a tiny anchor set plus ephemeral diff mutations**
+   - **Tiny core anchors (10–15 rules)**: Keep a small permanent set only for the most critical invariants (side symmetry, cage boundaries/release, priority rules, full-pool rejection). Maintenance cost is minimal, yet it catches silent test decay across multi-round refactors.
+   - **Pre-merge ephemeral diff mutations**: On `git diff` hunks touching core logic, run 5–10 targeted boundary mutations (preferring mechanical operator/condition flips over letting the coding agent pick only faults it already imagined), confirm they fail, and discard them afterward.
+
+Green tests are only the floor; repeatedly proving at low cost that deliberate faults actually turn red is what keeps a test suite evolving alongside the code.
