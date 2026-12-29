@@ -460,12 +460,77 @@ toc: true
 
 ### 5.4 冷热线程分离与无锁队列（`spsc_queue.h` / `tcp_retransmit.h`）
 
+<svg viewBox="0 0 800 442" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="RetransmitWorker 单对象双线程按成员分地盘示意：内存里只有 1 个 RetransmitWorker 对象，热核构造时通过 worker_ = std::thread([this]{ run_cold_loop(); }) 把同一个 this 交给冷线程。上方蓝色区为热核独占（submit/drain 与 alignas(64) inflight_reqs_ 等非原子计数）；中间绿色区为两线程唯一共享的无锁交接桥（req_q_、resp_q_ 两条 SPSC 队列与少量原子标志）；下方暖色区为冷核独占（client_ 非阻塞 TCP、run_cold_loop 栈上的 cold_inflight/pending_out，以及持有 self=*this 的 ColdHandler 静态回调）。" style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+  <defs>
+    <marker id="rwm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="obs-ah"/></marker>
+  </defs>
+  <rect class="obs-bg" x="1" y="1" width="798" height="440" rx="10"/>
+  <rect fill="none" stroke="#8a8f98" stroke-width="1.4" stroke-dasharray="6 4" x="14" y="12" width="772" height="418" rx="10"/>
+  <text class="obs-hd" x="28" y="34">同一个 RetransmitWorker 对象（内存里只有 1 份，由热核启动时构造）</text>
+  <text class="obs-d" x="28" y="52">构造时执行：worker_ = std::thread([this]() { run_cold_loop(); });  →  把同一个 this 交给后台冷线程</text>
+
+  <!-- 热核独占区 -->
+  <rect class="obs-s" x="28" y="64" width="744" height="100" rx="8"/>
+  <text class="obs-hd" x="42" y="84">热核线程地盘（只由热核调用和读写，无锁、零系统调用）</text>
+  <rect class="obs-c" x="42" y="94" width="332" height="58" rx="6"/>
+  <text class="obs-hd" x="54" y="113">对外入口函数</text>
+  <text class="obs-t" x="54" y="131">submit(ch, beg, end)  /  has_inflight()  /  drain(...)</text>
+  <text class="obs-d" x="54" y="146">热核主循环每圈调用；不碰 socket，也不碰冷核成员</text>
+  <rect class="obs-c" x="392" y="94" width="366" height="58" rx="6"/>
+  <text class="obs-hd" x="404" y="113">热核私有成员（alignas(64) 独立缓存行，非原子）</text>
+  <text class="obs-t" x="404" y="131">inflight_reqs_ · requests_submitted_ · frames_received_</text>
+  <text class="obs-d" x="404" y="146">99.99% 无丢包时 inflight_reqs_ == 0，drain() 直接返回</text>
+
+  <!-- 上方空白间隙里的桥接箭头（y=164..202，不碰任何框内文字） -->
+  <path class="obs-l" d="M160 164 V200" marker-end="url(#rwm)"/>
+  <text class="obs-d" x="170" y="187">submit 写 req_q_（inflight_reqs_++）</text>
+  <path class="obs-l" d="M415 202 V166" marker-end="url(#rwm)"/>
+  <text class="obs-d" x="425" y="187">drain 读 resp_q_（见 Done 时 --）</text>
+
+  <!-- 跨线程无锁交接桥 -->
+  <rect class="obs-m" x="28" y="202" width="744" height="74" rx="8"/>
+  <text class="obs-hd" x="42" y="222">跨核交接桥（两线程唯一共同访问的成员，全部无锁）</text>
+  <rect class="obs-c" x="42" y="230" width="236" height="36" rx="5"/>
+  <text class="obs-t" x="54" y="246">req_q_（SPSC, 1024）</text>
+  <text class="obs-d" x="54" y="260">热核写 head_ → 冷核读 tail_</text>
+  <rect class="obs-c" x="292" y="230" width="246" height="36" rx="5"/>
+  <text class="obs-t" x="304" y="246">resp_q_（SPSC, 16384）</text>
+  <text class="obs-d" x="304" y="260">冷核写 head_ → 热核读 tail_</text>
+  <rect class="obs-c" x="552" y="230" width="206" height="36" rx="5"/>
+  <text class="obs-t" x="564" y="246">原子状态标志</text>
+  <text class="obs-d" x="564" y="260">stop_ · connected_ · timeouts_</text>
+
+  <!-- 下方空白间隙里的桥接箭头（y=276..314，不碰任何框内文字） -->
+  <path class="obs-l" d="M160 276 V312" marker-end="url(#rwm)"/>
+  <text class="obs-d" x="170" y="299">冷核 pop 请求 → client_.request()</text>
+  <path class="obs-l" d="M415 314 V278" marker-end="url(#rwm)"/>
+  <text class="obs-d" x="425" y="299">ColdHandler 经 self.push_to_hot 塞回补包</text>
+
+  <!-- 冷核独占区 -->
+  <rect class="obs-o" x="28" y="314" width="744" height="102" rx="8"/>
+  <text class="obs-hd" x="42" y="334">冷核线程地盘（worker_ 跑 this-&gt;run_cold_loop()，exclude_cpu 避开热核）</text>
+  <rect class="obs-c" x="42" y="344" width="224" height="60" rx="6"/>
+  <text class="obs-hd" x="54" y="362">冷核私有成员：client_</text>
+  <text class="obs-t" x="54" y="379">TcpRetransmitClient</text>
+  <text class="obs-d" x="54" y="395">非阻塞 fd_ · NonBlockTxBuffer · rx_buf_</text>
+  <rect class="obs-c" x="280" y="344" width="224" height="60" rx="6"/>
+  <text class="obs-hd" x="292" y="362">run_cold_loop() 栈局部状态</text>
+  <text class="obs-t" x="292" y="379">cold_inflight · pending_out</text>
+  <text class="obs-d" x="292" y="395">last_progress_at · conn_useful</text>
+  <rect class="obs-c" x="518" y="344" width="240" height="60" rx="6"/>
+  <text class="obs-hd" x="530" y="362">ColdHandler{ self = *this }</text>
+  <text class="obs-t" x="530" y="379">on_order / on_exec / on_resend</text>
+  <text class="obs-d" x="530" y="395">decode_one_frame 按类型静态回调</text>
+</svg>
+
 1. **`SpscQueue<T, Capacity>` 的内存布局**
    - 容量编译期强制为 2 的幂次（`idx & (Capacity - 1)` 零取模），用单调递增无符号下标 `head - tail == Capacity` 判满，不浪费哨兵槽位。
    - 三条独立 64B 缓存行：生产者独占 `alignas(64) head_` + `cached_tail_`，消费者独占 `alignas(64) tail_` + `cached_head_`，数据区 `alignas(64) buf_`。仅在本地缓存判定满/空时才 `memory_order_acquire` 读对端原子下标，大幅减少跨核缓存行乒乓。
-2. **`RetransmitWorker` 冷热协作协议**
-   - **热核侧（`submit` / `has_inflight` / `drain`）**：发现真缺口时 `submit` 往 `req_q_` 写 24B 请求并把热核私有普通变量 `inflight_reqs_++`（零系统调用）；99.99% 无丢包时段 `inflight_reqs_ == 0`，主循环连 `resp_q_` 的缓存行都不碰；一旦有在途请求，即使后来 B 路先补平了缺口（`has_gap()` 变 `false`），仍靠 `inflight_reqs_ > 0` 把迟到的 TCP 帧全部排空，直到消费到 `RetransmitDone` 才 `inflight_reqs_--`。
-   - **冷核侧（`run_cold_loop`）**：
+2. **`RetransmitWorker` 单对象双线程分地盘与协作协议**
+   - **同一个对象，按成员切出三块地盘**：内存里自始至终只有 **1 个** `RetransmitWorker` 对象。热核启动时构造它，构造函数顺手起了一条后台线程 `worker_ = std::thread([this]() { run_cold_loop(); });`，把同一个 `this` 交给冷线程。两线程绝不互相碰对方的私有成员，只在中间的无锁 `SpscQueue` 与原子状态处交接，从而零锁且无缓存行争抢。
+   - **热核侧（`submit` / `has_inflight` / `drain`）**：发现真缺口时 `submit` 往 `req_q_` 写 24B 请求并把热核私有普通变量 `inflight_reqs_++`（`alignas(64)` 独立缓存行，零系统调用）；99.99% 无丢包时段 `inflight_reqs_ == 0`，主循环连 `resp_q_` 的缓存行都不碰；一旦有在途请求，即使后来 B 路先补平了缺口（`has_gap()` 变 `false`），仍靠 `inflight_reqs_ > 0` 把迟到的 TCP 帧全部排空，直到消费到 `RetransmitDone` 才 `inflight_reqs_--`。
+   - **冷核侧（`run_cold_loop` 与 `ColdHandler`）**：
+     - `decode_one_frame` 一次可能解出 5 种不同结构体（`OrderMsgSZ` / `ExecMsgSZ` / `SkippedTickSZ` / `HeartbeatMsgSZ` / `ResendMsgSZ`），因此不靠单一返回值返回，而是按帧类型静态回调 `ColdHandler` 的 `on_order` / `on_exec` / `on_skipped` / `on_heartbeat` / `on_resend`；`ColdHandler` 内部持有 `RetransmitWorker& self`（即同一个 `*this`），在回调里直接调 `self.push_to_hot(...)` 把补发帧与 `RetransmitDone` 塞回 `resp_q_`（心跳直接忽略）；
      - 启动时若指定 `exclude_cpu`（如 `dpdk_sub` 在 `rte_eal_init` 前传入 `exclude_cpu = 0`），主动清掉热核亲和位，防止真机 Linux 下和 DPDK 抢核；
      - 底层 `TcpRetransmitClient` 全程非阻塞收发（写缓冲用 `NonBlockTxBuffer` 遇 `EAGAIN` 暂存，无 `usleep`），空闲时也持续读走并解码到达的字节（心跳读掉后才能看到排在后面的 EOF），断线立即发现并自动重连；重连默认按退避间隔（100 ms）进行，只有完成过补发且无未答请求的连接断开后才免退避重连一次，防止“接受即关闭”的服务端引发重连风暴；对端发完完整响应后顺手关闭连接时，先解码完已读入 `rx_buf_` 的合法帧再清理连接；
      - 收到补发帧经 `decode_one_frame` 推入 `resp_q_`（`resp_q_` 满时先暂存冷线程本地 `pending_out`，永不阻塞热核）；
