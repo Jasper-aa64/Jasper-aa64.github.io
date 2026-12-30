@@ -1,0 +1,101 @@
+{{- /* Prepend milestones in display order, including ties. Internal URLs are
+       language-relative paths (no leading slash) or same-page fragments. */ -}}
+{{- $items := index hugo.Data.timelines (.Get 0) -}}
+{{- if not $items }}{{ errorf "Missing timeline %q at %s" (.Get 0) .Position }}{{ end -}}
+{{- $lang := site.Language.Lang -}}
+{{- $zh := eq $lang "zh" -}}
+{{- $labels := dict "done" (cond $zh "已完成" "Done") "active" (cond $zh "进行中" "Active")
+    "rejected" (cond $zh "已证伪" "Falsified") "pivoted" (cond $zh "已调整" "Revised") -}}
+<div class="tl-track">
+  <div class="tl-info">
+    <span role="status"><span class="tl-count">{{ len $items }}</span> {{ cond $zh "个里程碑" "milestones" }}</span>
+    <span>{{ cond $zh "按时间倒序 · 最新在上" "Newest first" }}</span>
+  </div>
+  <div class="tl-tools" hidden>
+    <div class="tl-filters" role="group" aria-label="{{ cond $zh "按状态筛选" "Filter by status" }}">
+      <button type="button" data-filter="all" aria-pressed="true">{{ cond $zh "全部" "All" }}</button>
+      {{- range $key := slice "done" "active" "rejected" "pivoted" }}
+        {{- if where $items "status" $key }}
+          <button type="button" data-filter="{{ $key }}" aria-pressed="false">{{ index $labels $key }}</button>
+        {{- end }}
+      {{- end }}
+    </div>
+    <button type="button" class="tl-toggle" data-expand="{{ cond $zh "展开全部" "Expand all" }}"
+      data-collapse="{{ cond $zh "收起全部" "Collapse all" }}">{{ cond $zh "展开全部" "Expand all" }}</button>
+  </div>
+  <div class="tl-rail">
+    {{- range $items }}
+      {{- $copy := index . $lang -}}
+      {{- if not (and $copy.title $copy.summary $copy.stage $copy.status_label .date (index $labels .status)) }}
+        {{- errorf "Incomplete %s milestone on %s at %s" $lang .date $.Position }}
+      {{- end }}
+      <article class="tl-card" data-status="{{ .status }}">
+        <div class="tl-meta">
+          <span class="tl-date"><time datetime="{{ .date }}">{{ .date }}</time>{{ with .end }} – <time datetime="{{ . }}">{{ . }}</time>{{ end }}</span>
+          <span class="tl-stage">{{ $copy.stage }}</span>
+          <span class="tl-status">{{ $copy.status_label }}</span>
+        </div>
+        <h3 class="tl-title">{{ $copy.title }}</h3>
+        <p class="tl-summary">{{ $copy.summary }}</p>
+        {{- with $copy.metrics }}
+          <div class="tl-metrics">{{ range . }}<span>{{ . }}</span>{{ end }}</div>
+        {{- end }}
+        {{- with $copy.details }}
+          <details class="tl-details">
+            <summary>{{ cond $zh "展开复盘细节" "Details & evidence" }}</summary>
+            <ul>{{ range . }}<li>{{ . }}</li>{{ end }}</ul>
+          </details>
+        {{- end }}
+        {{- with .links }}
+          <div class="tl-links">
+            {{- range . }}
+              {{- $url := .url }}
+              {{- if not (or (urls.Parse $url).IsAbs (hasPrefix $url "#")) }}
+                {{- $url = relLangURL $url }}
+              {{- end }}
+              <a href="{{ $url }}">{{ index .label $lang }}</a>
+            {{- end }}
+          </div>
+        {{- end }}
+      </article>
+    {{- end }}
+  </div>
+  <script>
+    (() => {
+      const root = document.currentScript.parentElement;
+      const tools = root.querySelector('.tl-tools');
+      const filters = tools.querySelectorAll('[data-filter]');
+      const toggle = tools.querySelector('.tl-toggle');
+      const count = root.querySelector('.tl-count');
+      const cards = [...root.querySelectorAll('.tl-card')];
+      const panels = () => [...root.querySelectorAll('.tl-card:not([hidden]) details')];
+
+      function sync() {
+        const visible = panels();
+        toggle.hidden = !visible.length;
+        toggle.textContent = visible.every(panel => panel.open)
+          ? toggle.dataset.collapse : toggle.dataset.expand;
+      }
+
+      filters.forEach(button => button.addEventListener('click', () => {
+        const status = button.dataset.filter;
+        filters.forEach(option => option.setAttribute('aria-pressed', option === button));
+        cards.forEach(card => {
+          card.hidden = status !== 'all' && status !== card.dataset.status;
+        });
+        const shown = cards.filter(card => !card.hidden).length;
+        count.textContent = shown === cards.length ? shown : shown + ' / ' + cards.length;
+        sync();
+      }));
+      toggle.addEventListener('click', () => {
+        const visible = panels();
+        const expand = visible.some(panel => !panel.open);
+        visible.forEach(panel => { panel.open = expand; });
+        sync();
+      });
+      root.addEventListener('toggle', sync, true);
+      sync();
+      tools.hidden = false;
+    })();
+  </script>
+</div>

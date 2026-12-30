@@ -2,14 +2,29 @@
 title: "Paper Exploration Track: Overall Progress"
 date: 2026-12-30
 slug: "track-paper"
-description: "Waves 1–5 are archived. Targeted prior-art checks across 38 verified works finished for all four fresh candidates (none outright killed), re-ranking same-final-state performance sign flips to #1 for immediate falsification probing."
+description: "The performance reversal and shared-buffer copying probes both fell short. The next test asks how C++ type changes slow down unchanged hot code."
 weight: 3
 toc: true
 ---
 
 I’m looking for a new question worth taking to a top systems, programming languages or software engineering venue. I check prior work and try to disprove the key assumption with a small experiment before spending months on a full implementation.
 
-## Phase 1 archived (Waves 1–5)
+## Milestones {#milestones}
+
+{{< track-timeline "paper" >}}
+
+## Phase 2 research decisions {#directions}
+
+**D1 is next. The topic remains open.** The review prioritized ideas that could be tested in a week. D3 and D2 have concluded. The IDs below retain their original numbering.
+
+| Direction and target venues | Closest prior work | Decision and evidence |
+|---|---|---|
+| D1 · C++ type-property propagation<br>PLDI / OOPSLA / ICSE / FSE | Baráth and Porkoláb (2015), abicheck, clang-tidy, CopySanitizer RFC, Perspect | **Next.** Trace a regression in unchanged hot code to the smallest upstream edits that restore performance. Pause without at least two real cases spanning two dependency layers. |
+| D3 · Same-state performance reversals<br>ASPLOS / EuroSys / ICSE / FSE | PerfSyn synthesized two-way differences. Geriatrix showed ranking reversals after aging. | **Stopped.** Across 2,340 blocks, none of four candidates passed the sign reversal, undo and restore checks. |
+| D2 · Joint copying from shared buffers<br>ASPLOS / EuroSys / OSDI | Arrow #12184 and #12888, Polars #31605, DataFusion #25800, Copier | **Stopped.** The offline optimum saved less than 10% over online TailPaced in all 64 cases. Selecting long-lived references remains useful in practice. |
+| D4 · Stalled delivery in lock-free queues<br>ASPLOS / EuroSys / OOPSLA | *Ode to a Vyukov Queue* (2017), Lincheck, Fray | **Deferred.** Revisit if a real contract violation escapes existing progress classifications. |
+
+## Phase 1 archived (Waves 1–5) {#archive}
 
 | Direction | Decision | Evidence |
 |---|---|---|
@@ -18,17 +33,6 @@ I’m looking for a new question worth taking to a top systems, programming lang
 | II. Maintaining fault-revealing test sequences (witnesses) across refactors | PIVOT | Wave 5 compared equal budgets across four domains. After Holm correction, witness maintenance had 0/40 significant wins over cheap fixed stratification. On synthetic deep chains, it had 0/400 wins once the static generator reused the same key throughout. |
 
 **One empirical question remains as a backup.** Can domain knowledge in the generator change how verification methods rank? Answering that requires blind tests on real defects in independent projects.
-
-## Phase 2: prior-art collision verdicts (38 verified works)
-
-All four candidates passed targeted web prior-art checks with `PARTIAL_OVERLAP` verdicts (strong neighbors exist, none fully covers the narrowed delta). Re-ranked by one-week falsifiability against strong baselines to **#3 → #2 → #1 → #4**; the Stage 1 falsification probe on #3 is now underway (no topic locked yet):
-
-| Re-ranked order and target venues | Closest killer prior art | Defensible delta and one-week kill rule |
-|---|---|---|
-| 1 (was #3). Same-final-state histories that flip a patch’s speedup sign<br>ASPLOS / EuroSys / ICSE / FSE | PerfSyn (CGO'18) synthesizes two-way diffs; Geriatrix (ATC'18) shows aging rank reversals | Lock identical final logical state and read-only query batch, synthesize sign-flipping history pairs, and run reversible structural interventions. One-week probe on real hash-table/tree patches (**in progress**); stop without ≥2 verified undo/restore witnesses or if simple two-way search matches it. |
-| 2 (was #2). Joint copy-out and early release in shared zero-copy buffers<br>ASPLOS / EuroSys / OSDI | Arrow PR #12184 / #12888, Polars #31605, DataFusion #25800, SOSP'25 Copier | With known single-buffer lifetimes, sorting suffixes suffices; value lies in online prediction of long-lived tails across shared consumers. Stop if the offline optimistic upper bound adds <10% byte-time gain over 2× density baselines. |
-| 3 (was #1). C++ type-property propagation and performance regressions<br>PLDI / OOPSLA / ICSE / FSE | Baráth & Porkoláb (2015), abicheck (2026), clang-tidy, CopySanitizer RFC, OSDI'23 Perspect | Trait-flip reporting exists; remaining gap is tracing from an unchanged hot instantiation back to a minimal compilable upstream edit set that restores performance. Pause without ≥2 real cross-layer cases. |
-| 4 (was #4). Effective progress vulnerabilities in lock-free queues<br>ASPLOS / EuroSys / OOPSLA | 2017 *Ode to a Vyukov Queue* already demonstrates the core stall; CAV'23 Lincheck, OOPSLA'25 Fray | Heaviest overlap; deferred unless a real strong-contract counterexample surfaces that existing progress classifications miss. |
 
 ## Related research and repositories
 

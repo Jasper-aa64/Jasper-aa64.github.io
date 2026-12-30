@@ -2,29 +2,20 @@
 title: "PerfHone & Thesis Track: Overall Progress"
 date: 2026-12-30
 slug: "track-perfhone"
-description: "Universal PerfHone 0.1 is released (2cedea6). Next come live runs to verify that generalizing the skill does not weaken results on low-latency C++ tasks, plus focused checks on code layout and branching search."
+description: "PerfHone 0.1 passed its first order book field test. All five helpers worked and all 444 processes passed final-state checks. Next comes a comparison of beam search and a single chain."
 weight: 1
 toc: true
 ---
 
 Does a speedup survive a rebuild? I’m building a general-purpose performance optimization skill that gives projects a common way to locate bottlenecks, check correctness and decide which changes to keep based on independent measurements. The workflow and experiment records form the basis of my thesis.
 
-## From PerfHone 0.0 to Universal PerfHone 0.1
+## Milestones {#milestones}
 
-| Component | Released milestone (`2cedea6`) |
-|---|---|
-| Workflow | Universal PerfHone 0.1 is live. `SKILL.md` has 284 lines. |
-| Rule checks | `scripts/decision_check.py` provides 10 helpers that use only the Python standard library. |
-| Unit tests | 53/53 passed across three scripts. |
-| References | 29 entries, including the BOLT and Propeller papers. |
-| Bottleneck cards | The new B16 card explains how to tell when code layout limits instruction fetch. |
+{{< track-timeline "perfhone" >}}
 
-## Live validation and focused experiments
+## How to compare search strategies
 
-PerfHone 0.1 is now published in the skill repository. The next step is running live optimizations with 0.1 to confirm that **making the workflow general-purpose does not dilute performance gains on low-latency C++ tasks**, while keeping experiments small and focused on open questions:
-
-- **First live Phase B run complete (order book `51e5e20`).** Ran 444 timed and verification processes calling `decision_check.py` directly; all 5 invoked helpers worked cleanly and 444/444 state checksums passed. Field testing surfaced one small API gap (`summarize_attempts` lacks a null/none `failure_scope` option for successful entries).
-- **Does keeping several candidates help?** Pick non-exhausted C++ tasks with several promising paths left. Give beam search and a single chain equal budgets, remeasure final correct versions, and verify that generalizing the skill preserves full effectiveness on low-latency C++ tasks.
+Choose low-latency C++ tasks with several promising paths left. Give beam search and a single chain equal budgets, then independently remeasure the final correct versions to see how much extra speed comes from keeping more candidates.
 
 ## Articles and repositories
 

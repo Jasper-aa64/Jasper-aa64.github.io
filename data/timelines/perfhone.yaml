@@ -1,0 +1,139 @@
+# Newest first. Keep same-day events in reverse order.
+- date: "2026-12-30"
+  status: done
+  zh:
+    stage: 0.1 · Phase B
+    status_label: 实战通过
+    title: PerfHone 0.1 首次用于订单簿构建实测
+    summary: 执行器直接导入 decision_check.py，调用的 5 个接口都正常工作。全部进程的订单簿终态都与预期一致。
+    metrics: ["444 个进程", "5/5 个接口", "444/444 终态校验通过"]
+    details:
+      - 固定源码 51e5e20，检查覆盖计时、探针和恢复进程。两次插桩训练另计。
+      - 终态哈希全部一致，但没有确认新的构建收益，仍用 B0。
+      - summarize_attempts 要求成功记录也填写失败范围。本次暂填 unknown，建议允许成功时写 failure_scope=null。
+  en:
+    stage: 0.1 · Phase B
+    status_label: Field test passed
+    title: PerfHone 0.1 passes its first order book field test
+    summary: The runner imported decision_check.py directly. All five helpers worked and every process produced the expected final book state.
+    metrics: ["444 processes", "5/5 helpers", "444/444 state checks"]
+    details:
+      - The run used source 51e5e20 and covered timing, probes and recovery. The two instrumented training runs were counted separately.
+      - All final hashes matched. No build showed a confirmed speedup, so B0 stayed in place.
+      - summarize_attempts requires a failure scope even on success. The runner used unknown for now and the review recommends allowing failure_scope=null.
+  links:
+    - label: {zh: 订单簿实测, en: Order book results}
+      url: projects/track-optimization/#milestones
+    - label: {zh: 规则脚本, en: Rule helpers}
+      url: projects/opt-skill-evolution/#helpers
+
+- date: "2026-12-30"
+  status: done
+  zh:
+    stage: S6 · 0.1
+    status_label: 已发布
+    title: Universal PerfHone 0.1 发布
+    summary: 仓库的 20 个文件移除了特定项目的约定。现在可以同时探索多条路径，选定候选后再对同一基线独立复测。
+    metrics: ["53/53 单测", "SKILL.md 284 行", "29 项文献与资料"]
+    details:
+      - 按任务和工具链选择状态模板、Alive2 局部验证或 Mull 变异测试。
+      - 共享主机可评估 Duet 配对，调参时可用 TUNA 辅助筛选。噪声超标时记为 HOST_NOISY 并暂停。
+      - Beam 搜索保留多个候选。Phase A 固定构建改源码，Phase B 固定源码改构建，新增 B16 卡片说明代码布局如何影响取指。
+      - decision_check.py 提供 10 个只依赖 Python 标准库的函数。三个脚本合计通过 53 项单测。
+  en:
+    stage: S6 · 0.1
+    status_label: Released
+    title: Universal PerfHone 0.1 ships
+    summary: The release removed project-specific assumptions across 20 files. It can explore several paths before testing one candidate independently against a single baseline.
+    metrics: ["53/53 tests", "284 lines in SKILL.md", "29 references"]
+    details:
+      - The task and toolchain determine when to use state templates, local checks with Alive2 or mutation testing with Mull.
+      - Shared hosts can try Duet pairing. TUNA helps rank tuning candidates. Excessive noise pauses the run with HOST_NOISY.
+      - Beam search keeps multiple candidates. Phase A varies source under a fixed build and Phase B varies builds on fixed source. Card B16 covers layout and instruction fetch.
+      - The 10 helpers in decision_check.py use only the Python standard library. All 53 tests across three scripts passed.
+  links:
+    - label: {zh: "发布记录 · 2cedea6", en: "Release · 2cedea6"}
+      url: https://github.com/Jasper-aa64/performance-optimization-skill/commit/2cedea6f85bab3709a0a28b436fcbb8a982c09f2
+    - label: {zh: 通用工作流, en: General workflow}
+      url: projects/opt-skill-evolution/#universal-perfhone
+    - label: {zh: B16 代码布局, en: B16 code layout}
+      url: ref/bottlenecks/#code-layout-frontend
+
+- date: "2026-12-29"
+  status: done
+  zh:
+    stage: S5 · 0.0
+    status_label: 已发布
+    title: PerfHone 0.0 精简流程，取消默认的内存零容差
+    summary: Line 4b 有 17 次失败，其中 12 次只因为峰值内存多了 2–8 KB。新版把内存限制交给项目设定，避免页级波动淘汰有效改动。
+    metrics: ["SKILL.md 382 → 约 260 行", "12/17 次仅因 RSS 波动"]
+    details:
+      - 默认沿用长会话，取消每步重开会话和读取源码行数的硬限制。
+      - 补齐 L0–L3 诊断流程，先确认测量可信，再定位瓶颈并检查尾延迟。
+  en:
+    stage: S5 · 0.0
+    status_label: Released
+    title: PerfHone 0.0 trims the workflow and relaxes the default memory check
+    summary: On Line 4b, 12 of 17 failures came solely from a 2–8 KB rise in peak memory. Projects now set their own limits to avoid rejecting good changes over small fluctuations.
+    metrics: ["SKILL.md 382 → ~260 lines", "12/17 failures from RSS alone"]
+    details:
+      - The session can continue across steps without a hard cap on how many source lines to read.
+      - The L0–L3 checks start by validating measurements, then narrow down bottlenecks and check tail latency.
+  links:
+    - label: {zh: "发布记录 · a45c38f", en: "Release · a45c38f"}
+      url: https://github.com/Jasper-aa64/performance-optimization-skill/commit/a45c38f8a708113974bcbd90c14415a06ddc5d76
+    - label: {zh: 流程演进, en: Workflow history}
+      url: projects/opt-skill-evolution/
+
+- date: "2026-12-26"
+  status: done
+  zh:
+    stage: Line 2 / 3
+    status_label: 里程碑
+    title: 统一执行器，按改动风险安排验证
+    summary: 执行器保存完整日志，只返回结论、证据位置和剩余预算。把耗时的检查留到必要时，每小时就能验证更多假设。
+    metrics: ["Line 2 约 1.1 → 3.9 个/小时", "Line 3 约 5.2 个/小时"]
+    details:
+      - 把工具运行失败与候选未通过分开记，避免记错基线。
+      - 确认后再跑 Sanitizer，高风险改动和阶段收尾跑全量变异测试。
+  en:
+    stage: Line 2 / 3
+    status_label: Milestone
+    title: One runner schedules checks by risk
+    summary: The runner saves full logs and returns the verdict, evidence location and remaining budget. Deferring expensive checks freed up time to test more hypotheses.
+    metrics: ["Line 2 ~1.1 → 3.9 hypotheses/h", "Line 3 ~5.2/h"]
+    details:
+      - Separate tool failures from rejected candidates to keep the baseline clear.
+      - Run sanitizers after confirmation and the full mutation suite for high-risk changes and at stage boundaries.
+  links:
+    - label: {zh: 执行器与分层验证, en: Runner and validation}
+      url: projects/opt-skill-evolution/
+
+- date: "2026-12-10"
+  end: "2026-12-20"
+  status: done
+  zh:
+    stage: 测量与验证
+    status_label: 里程碑
+    title: 用配对区间判提速，用故意引入的错误检验测试
+    summary: 同一版本两次空跑的最大差值曾拦下真实提速。改为事先固定轮数，每轮把新旧版本挨着跑，再看耗时差的置信区间。
+    metrics: ["配对 95% 置信区间", "131 条行为变异规则"]
+    details:
+      - A/A 用于检查测量环境。候选减基线的配对区间完全低于零，才确认提速。
+      - Linux 虚拟机数指令，物理机测时间，分别在同一台机器上比较新旧版本。
+      - 停表后核对终态哈希。单测与回放各自检出了全部 131 个变异体。
+  en:
+    stage: Measurement
+    status_label: Milestone
+    title: Paired runs check speedups and deliberate faults test the suite
+    summary: The largest gap between identical runs once ruled out a real speedup. The new test fixes the sample count up front and compares versions back to back in each pair.
+    metrics: ["Paired 95% CI", "131 behavioral mutations"]
+    details:
+      - A/A checks the environment. A speedup requires the entire interval for candidate time minus baseline time to fall below zero.
+      - The Linux VM counts instructions and the physical host measures time. Each comparison stays on one machine.
+      - Verify the final hash after stopping the clock. Unit tests and replay each caught all 131 mutations.
+  links:
+    - label: {zh: 配对测量, en: Paired measurements}
+      url: projects/promotion-gate-modeling/
+    - label: {zh: 变异测试, en: Mutation testing}
+      url: posts/ai-native-dynamic-correctness/

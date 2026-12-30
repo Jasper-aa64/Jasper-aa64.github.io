@@ -9,6 +9,10 @@ toc: true
 
 I use PerfHone across C++ programs. In Phase A, I change the source logic while keeping the build settings fixed. In Phase B, I keep the accepted source fixed and vary the build settings and code layout. Measuring each phase separately shows how much each contributes.
 
+## Milestones {#milestones}
+
+{{< track-timeline "optimization" >}}
+
 ## Results by program
 
 | Program | Workload or environment | Before → after |
@@ -25,13 +29,7 @@ I use PerfHone across C++ programs. In Phase A, I change the source logic while 
 | CacheLatency blind test | Same VM, DeepSeek V4.1 Flash | Median time per tick fell 63% |
 | [Market data receiver](/projects/opt-skill-architecture/#worked-examples) | Per-packet callback | Median 120.2 → 93.5 ns, P99 1189.8 → 616 ns |
 
-- **Order book Phase B build and code-layout run complete (frozen source `51e5e20`, 444 processes).**
-  - **B1 (32-byte local alignment):** `-2.28%` on `000001`, but regressed `+1.49%` on `300750` (eliminated in screening).
-  - **B2 (strictly separated cross-stock PGO):** `-0.59%` on `000001` (trained on `300750`), but regressed **`+8.28%`** on ChiNext `300750` when trained on main-board `000001` (a textbook training-mismatch failure because main-board traffic never exercises the ChiNext price cage).
-  - **B3 (`-O3`):** sole screening winner (`-2.31% / -0.27%`), yet fresh confirmation crossed zero on both sparse stocks (`000001` `-2.32%`, `[-0.4716, +0.0057]`; `300750` `-0.76%`, `[-0.2441, +0.0420]`; dense `000001` `-2.67%`). Per protocol, no extra rounds were added: verdict `NOT_CONFIRMED`, keeping `B0` (hot `.text` is only ~80 KB; BOLT/Propeller skipped for lack of `clang++/llvm-bolt`).
-  - Core timings are per message and M3 timings are per frame, so they cannot be added.
-- **WonderTrader also has a correctness fix.** [PR #318](https://github.com/wondertrader/wondertrader/pull/318) fixes forward-adjusted subscriptions being treated as backward-adjusted. The speedups above came from five groups of hot-path patches.
-- **New programs will join the table** with links to their own write-ups.
+Core timings are per message and M3 timings are per frame, so they cannot be added.
 
 ## Write-ups and references
 

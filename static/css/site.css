@@ -2916,3 +2916,122 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--rule-str
   transition: border-color .2s, color .2s, background-color .2s;
 }
 :root .prose a.star-link:hover, :root[data-theme] .prose a.star-link:hover { border-color: var(--ink); color: var(--ink); background: var(--card); }
+
+/* ---------- Track milestones ---------- */
+.tl-track {
+  --tl-done: #216c50;
+  --tl-active: #225e9a;
+  --tl-rejected: #994443;
+  --tl-pivoted: #73508d;
+  --tl-indent: 24px;
+  margin-bottom: 2em;
+  font: 14.5px/1.65 var(--sans);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+:root:is([data-theme="dark"], [data-theme="black"]) .tl-track {
+  --tl-done: #96e4be;
+  --tl-active: #abd4ff;
+  --tl-rejected: #ffb7af;
+  --tl-pivoted: #dfbfff;
+}
+.tl-track [data-status="done"], .tl-track [data-filter="done"] { --tl-tone: var(--tl-done); }
+.tl-track [data-status="active"], .tl-track [data-filter="active"] { --tl-tone: var(--tl-active); }
+.tl-track [data-status="rejected"], .tl-track [data-filter="rejected"] { --tl-tone: var(--tl-rejected); }
+.tl-track [data-status="pivoted"], .tl-track [data-filter="pivoted"] { --tl-tone: var(--tl-pivoted); }
+.tl-info, .tl-tools, .tl-filters, .tl-meta, .tl-metrics, .tl-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.tl-info, .tl-tools { justify-content: space-between; margin-bottom: 12px; }
+.tl-info { font-size: 13px; color: var(--muted); }
+.tl-count { font: 600 14px var(--mono); color: var(--ink); }
+.tl-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.tl-tools button:hover { border-color: var(--ink); }
+.tl-tools button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.tl-filters button:not([data-filter="all"])::before, .tl-card::before {
+  content: "";
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  background: var(--tl-tone);
+}
+.tl-filters button[aria-pressed="true"]::before { box-shadow: 0 0 0 1px currentColor; }
+.tl-tools .tl-toggle { margin-left: auto; background: transparent; border-color: transparent; }
+.tl-rail {
+  display: grid;
+  gap: 16px;
+  position: relative;
+  padding-left: calc(var(--tl-indent) + 6px);
+}
+.tl-rail::before {
+  content: "";
+  position: absolute;
+  inset: 29px auto 0 6px;
+  width: 1px;
+  background: linear-gradient(var(--rule) 90%, transparent);
+}
+.tl-card {
+  position: relative;
+  min-width: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--card);
+}
+.tl-card::before {
+  position: absolute;
+  top: 24px;
+  left: calc(-5px - var(--tl-indent));
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px var(--tl-tone);
+}
+.tl-meta, .tl-metrics { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.tl-date { font: 500 12.5px var(--mono); color: var(--muted); }
+.tl-stage, .tl-status, .tl-metrics span { padding: 2px 9px; border-radius: 999px; }
+.tl-stage { background: var(--paper-2); font-weight: 550; }
+.tl-status {
+  margin-left: auto;
+  color: var(--tl-tone);
+  background: color-mix(in srgb, var(--tl-tone) 10%, var(--card));
+  font-weight: 650;
+}
+.tl-card .tl-title { margin: 12px 0 6px; font-size: 17px; line-height: 1.45; }
+.tl-card .tl-summary { margin: 0; }
+.tl-metrics { margin-top: 12px; }
+.tl-metrics span { border: 1px solid var(--rule-soft); }
+.tl-card .tl-details {
+  border: 0;
+  border-top: 1px solid var(--hair);
+  border-radius: 0;
+  margin: 14px 0 0;
+  padding: 10px 0 0;
+  font-size: 14px;
+}
+.tl-details summary { font-size: 13px; }
+.tl-details summary::marker { color: var(--tl-tone); }
+.tl-card .tl-details ul { margin: 0; }
+.tl-links { gap: 6px 18px; margin-top: 10px; font-size: 13px; font-weight: 550; }
+@media (max-width: 600px) {
+  .tl-track { --tl-indent: 15px; }
+  .tl-card { padding: 16px 14px; }
+  .tl-tools button { padding: 6px 9px; }
+  .tl-meta { gap: 6px; }
+  .tl-status { margin-left: 0; }
+}

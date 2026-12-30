@@ -1,0 +1,110 @@
+# Newest first. D numbers are stable direction IDs, not priority ranks.
+- date: "2026-12-30"
+  status: rejected
+  zh:
+    stage: D2 反证
+    status_label: 已证伪 → 转 D1
+    title: 共享零拷贝缓冲区即使预知释放时间，额外收益也不到 10%
+    summary: 在线策略 TailPaced 已能挑出会拖延整块内存释放的引用。即使提前知道全部释放时间，联合复制最多也只能再省 9.48% 的字节时间，因此停止开发复杂求解器。
+    metrics: ["64/64 组低于 10%", "最高 9.48%", "下一项 D1"]
+    details:
+      - 字节时间衡量内存占用量与持续时间的乘积。在 4 条实测轨迹、2 种副本分配器和 8 档非零预算的组合中，离线方案均按复制瞬间完成且没有开销计算。
+      - 20% 预算下，两条留出轨迹用 glibc 时，离线最优比 TailPaced 再省 2.13%–2.29%。用 jemalloc 时再省 2.70%–3.68%。
+      - 在这四组回放中，统一以零复制为基准，TailPaced 的字节时间降幅比合并后的 2× 密度规则高 17.86–34.41 个百分点。这项收益依赖可见的批次信息。
+  en:
+    stage: D2 test
+    status_label: Falsified → D1
+    title: Knowing when shared buffers will be released saves less than 10% more
+    summary: TailPaced already picks out references that keep an entire zero-copy buffer alive. Even with perfect foresight, joint copying saved at most another 9.48% in byte-time, so work on the solver stopped.
+    metrics: ["64/64 below 10%", "9.48% maximum", "Next up D1"]
+    details:
+      - Byte-time measures memory held over time. Across four measured traces, two copy allocators and eight nonzero budgets, the offline solver got free, instantaneous copies.
+      - At a 20% budget on two held-out traces, the optimum saved 2.13%–2.29% over TailPaced with glibc and 2.70%–3.68% with jemalloc.
+      - Against a common zero-copy baseline, TailPaced saved 17.86–34.41 percentage points more than the merged 2× density rule on those runs. It relied on visible batch information.
+  links:
+    - label: {zh: 方向与结论, en: Research decisions}
+      url: "#directions"
+    - label: {zh: Arrow 区间合并, en: Arrow range merging}
+      url: https://github.com/apache/arrow-rs/pull/12184
+
+- date: "2026-12-30"
+  status: rejected
+  zh:
+    stage: D3 反证
+    status_label: 已证伪 → 转 D2
+    title: 同样的数据，换个插入顺序能让补丁由快变慢吗？
+    summary: 固定最终内容和查询，只改变建表或建树过程。测了 2,340 个区组，四个候选都没能在撤销并恢复布局后重现快慢翻转。
+    metrics: ["2,340 个区组", "0/4 通过", "转向 D2"]
+    details:
+      - 两个真实补丁来自 LLVM DenseMap 和 ankerl::unordered_dense，另两个是复现 B 树改动的受控内核。
+      - 最接近的是 B 树提前返回。直接建树时快约 25%，改变操作历史后收益接近零，两次校正后的置信区间都跨零。
+      - 恢复布局后也没能复现反号。停止通用合成器立项，结论限于本机、这四个候选和这批查询。
+  en:
+    stage: D3 test
+    status_label: Falsified → D2
+    title: Different build histories failed to reverse a patch’s speedup reliably
+    summary: The final data and queries stayed fixed while insertion and deletion histories varied. Across 2,340 blocks, no candidate reproduced a reversal after the layout change was undone and restored.
+    metrics: ["2,340 blocks", "0/4 passed", "Moved to D2"]
+    details:
+      - Two real patches came from LLVM DenseMap and ankerl::unordered_dense. Two controlled kernels reproduced B-tree changes.
+      - B-tree early return came closest. It was about 25% faster on a freshly built tree, but the gain faded to near zero after aging. Both adjusted intervals crossed zero.
+      - Restoring the layout failed to reproduce a reversal. Work on the general synthesizer stopped for this machine, these candidates and these queries.
+  links:
+    - label: {zh: LLVM DenseMap 补丁, en: LLVM DenseMap patch}
+      url: https://github.com/llvm/llvm-project/pull/100517
+    - label: {zh: unordered_dense 补丁, en: unordered_dense patch}
+      url: https://github.com/martinus/unordered_dense/commit/d7ba0898ea398a574892f6885ec07d8c0fdbd92c
+
+- date: "2026-12-30"
+  status: done
+  zh:
+    stage: 第二阶段
+    status_label: 查重完成
+    title: 核对 38 项一手资料，排定四个方向的验证顺序
+    summary: 四个方向都与已有工作部分重叠，但还没有一项工作完整覆盖收窄后的问题。先测一周内最容易找到反例的方向。
+    metrics: ["4 项部分重叠", "D3 → D2 → D1 → D4"]
+    details:
+      - 四项结论均为 PARTIAL_OVERLAP。优先测试能在本机和简单基线直接比较的方案。
+      - 2017 年的 Ode to a Vyukov Queue 已展示暂停生产者导致交付停滞的现象，暂缓 D4。
+  en:
+    stage: Phase 2
+    status_label: Review complete
+    title: A review of 38 primary sources sets the order for four tests
+    summary: Prior work overlapped with all four ideas but left each narrower question open. Priority went to ideas that could be disproved within a week.
+    metrics: ["4 partial overlaps", "D3 → D2 → D1 → D4"]
+    details:
+      - All four verdicts were PARTIAL_OVERLAP. The first tests can compare against simple baselines on a local machine.
+      - Ode to a Vyukov Queue showed in 2017 how a paused producer could stall delivery. D4 was deferred.
+  links:
+    - label: {zh: 四个方向, en: All four directions}
+      url: "#directions"
+    - label: {zh: Vyukov 队列案例, en: Vyukov queue example}
+      url: https://int08h.com/post/ode-to-a-vyukov-queue/
+
+- date: "2026-12-30"
+  status: pivoted
+  zh:
+    stage: Wave 1–5
+    status_label: 已归档
+    title: 前五轮探索收尾，只保留一个实证备选
+    summary: 单做 Agent 优化循环已有大量先例，跨构建理论也缺少新结论。给静态测试生成器补上同键约束后，维护旧测试序列的优势消失了。
+    metrics: ["35 篇论文", "52 项核查", "0/400 显著胜场"]
+    details:
+      - 2024–2026 年的 35 篇论文已覆盖优化循环中的关键步骤。
+      - 方向 I 核查了 52 项先验工作和命题。下界首项可归约到已有理论，算例中共享父构建反而更贵，判为 NO-GO。
+      - 方向 II 在 Wave 5 转向实证研究。只保留一个问题，生成器掌握的业务约束会改变验证方法的排名吗？
+  en:
+    stage: Waves 1–5
+    status_label: Archived
+    title: Five waves end with one empirical question in reserve
+    summary: Agent optimization loops were already well studied and the cross-build analysis yielded little new theory. Once a static test generator reused the same key, maintaining old test sequences lost its edge.
+    metrics: ["35 papers", "52 checks", "0/400 significant wins"]
+    details:
+      - The 35 papers from 2024–2026 covered key steps in the optimization loop.
+      - Direction I ended in a NO-GO after 52 checks of prior work and claims. The leading bound followed from known theory, and sharing a parent build cost more in the worked example.
+      - Direction II pivoted in Wave 5. Can domain constraints available to a generator change how verification methods rank?
+  links:
+    - label: {zh: 第一阶段记录, en: Phase 1 archive}
+      url: "#archive"
+    - label: {zh: 性能验收的实验设计, en: Acceptance test design}
+      url: projects/promotion-gate-modeling/

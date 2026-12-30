@@ -1,0 +1,132 @@
+# Newest first. A month-only date records work without a single event day.
+- date: "2026-12-30"
+  status: pivoted
+  zh:
+    stage: Phase B
+    status_label: 保留 B0
+    title: 订单簿换了三种构建方式，复测未能确认提速
+    summary: 固定源码 51e5e20，只改编译选项和代码布局。只有 -O3 在初筛时让两只股票都变快，独立复测时两组耗时差的区间都跨零。
+    metrics: ["444 个进程", "跨股 PGO +8.28%", "B3 未确认"]
+    details:
+      - B1 局部对齐到 32 字节后，000001 耗时下降 2.28%，300750 却增加 1.49%。
+      - B2 严格分开训练股和测试股。用主板 000001 训练时未覆盖创业板价格笼子分支，在 300750 上耗时增加 8.28%。反向测试仅快 0.59%。
+      - B3 把 -O2 换成 -O3。初筛耗时分别下降 2.31% 和 0.27%，稀疏复测下降 2.32% 和 0.76%。
+      - "复测的 95% 置信区间分别为 [−0.4716, +0.0057] 和 [−0.2441, +0.0420] ns/tick。稠密回放未触发否决，000001 快了 2.67%。"
+      - 按规则判为 NOT_CONFIRMED，不追加轮次。本机缺少 clang++ 和 llvm-bolt，未测 BOLT 或 Propeller。
+  en:
+    stage: Phase B
+    status_label: Kept B0
+    title: None of three order book builds confirmed a speedup
+    summary: With source fixed at 51e5e20, only compiler settings and layout varied. Only -O3 was faster on both stocks in screening, and both intervals crossed zero in fresh tests.
+    metrics: ["444 processes", "Cross-stock PGO +8.28%", "B3 unconfirmed"]
+    details:
+      - B1 aligned code to 32 bytes. Time fell 2.28% on 000001 but rose 1.49% on 300750.
+      - B2 kept PGO training and testing on different stocks. Main-board 000001 missed the ChiNext price-cage path and time rose 8.28% on 300750. The reverse transfer saved just 0.59%.
+      - B3 switched from -O2 to -O3. Time fell 2.31% and 0.27% in screening, then 2.32% and 0.76% in fresh sparse replays.
+      - "The 95% intervals were [−0.4716, +0.0057] and [−0.2441, +0.0420] ns/tick. Dense replay passed the guardrail, with a 2.67% gain on 000001."
+      - The NOT_CONFIRMED verdict ended testing without extra rounds. BOLT and Propeller were skipped because clang++ and llvm-bolt were unavailable.
+  links:
+    - label: {zh: 构建实验设计, en: Build experiment design}
+      url: projects/opt-skill-evolution/#source-build
+    - label: {zh: B16 代码布局, en: B16 code layout}
+      url: ref/bottlenecks/#code-layout-frontend
+
+- date: "2026-12-29"
+  status: done
+  zh:
+    stage: Line 4b / 4c
+    status_label: 阶段收口
+    title: 订单簿核心的源码优化进入平台期
+    summary: 隔离分支在 Line 4b 优化到 51e5e20，下列数据来自全日稀疏回放。Line 4c 又试了 14 个假设，没有一项通过独立确认。
+    metrics: ["000001 9.9323 ns/tick", "300750 13.0848 ns/tick"]
+    details:
+      - Line 4c 进入确认的两项改动各只在一只股票上测到耗时下降，降幅均 <0.2 ns/tick，另一只股票反而变慢。
+      - 保留同一份源码，下一阶段单独测构建和布局。
+  en:
+    stage: Line 4b / 4c
+    status_label: Stage closed
+    title: Order book source changes reach a plateau
+    summary: Full-day sparse replay measured the isolated branch at 51e5e20 after Line 4b. None of the next 14 hypotheses on Line 4c passed independent confirmation.
+    metrics: ["000001 9.9323 ns/tick", "300750 13.0848 ns/tick"]
+    details:
+      - Both Line 4c finalists saved <0.2 ns/tick on one stock and slowed down the other in confirmation.
+      - The next phase held this source fixed to isolate build and layout effects.
+  links:
+    - label: {zh: 订单簿优化记录, en: Order book optimization}
+      url: projects/orderbook-optimization/
+
+- date: "2026-12-26"
+  status: done
+  zh:
+    stage: Line 1–3
+    status_label: 已上线
+    title: 订单簿核心每条消息耗时下降 74.4%
+    summary: 核心订单簿用 15 步优化缩短了逐笔更新耗时。M3 行情解码与接入另做了 12 步优化，两只股票的每帧耗时都下降了约六成。
+    metrics: ["核心 10.28 / 13.70 ns/msg", "M3 14.56 / 14.86 ns/frame"]
+    details:
+      - 按 000001、300750 排列，核心稀疏回放中位数各下降 74.4%。
+      - M3 无丢包回放中位数分别下降 64.5% 和 64.2%。核心按消息计时，M3 按帧计时，两者不能相加。
+  en:
+    stage: Lines 1–3
+    status_label: Shipped
+    title: Order book updates take 74.4% less time per message
+    summary: The core took 15 optimization steps. Another 12 changes cut time per frame by more than 60% on both stocks in the M3 feed decoder and ingestion path.
+    metrics: ["Core 10.28 / 13.70 ns/msg", "M3 14.56 / 14.86 ns/frame"]
+    details:
+      - Results list 000001 first and 300750 second. Median core time fell 74.4% on both sparse replays.
+      - Median M3 time fell 64.5% and 64.2% on lossless replay. Per-frame and per-message timings cannot be added.
+  links:
+    - label: {zh: 逐步优化与收敛图, en: Changes and convergence plots}
+      url: projects/orderbook-optimization/
+
+- date: "2026-12-10"
+  status: done
+  zh:
+    stage: WonderTrader
+    status_label: 已提交
+    title: WonderTrader 热路径耗时减半，另提交订阅修复
+    summary: 五组热路径补丁把物理机每笔耗时从 431 ns 降到 210 ns。另一个独立改动修复前复权订阅被误判为后复权的问题。
+    metrics: ["虚拟机 566 → 361 ns/tick", "3,158 → 1,942 条指令/tick"]
+    details:
+      - 物理机和虚拟机分别比较各自的新旧版本，避免跨机器直接比较计时。
+      - "PR #318 只修复订阅行为，提速来自五组性能补丁。"
+  en:
+    stage: WonderTrader
+    status_label: Submitted
+    title: WonderTrader halves hot-path time on the physical host
+    summary: Five patch groups cut time per tick from 431 ns to 210 ns. A separate pull request fixes forward-adjusted subscriptions being treated as backward-adjusted.
+    metrics: ["VM 566 → 361 ns/tick", "3,158 → 1,942 instructions/tick"]
+    details:
+      - Each machine ran both versions so comparisons stay within the same environment.
+      - "PR #318 only changes subscription behavior. The five performance patch groups account for the speedup."
+  links:
+    - label: {zh: 热路径实测, en: Hot-path measurements}
+      url: projects/opt-skill-evolution/
+    - label: {zh: "订阅修复 PR #318", en: "Subscription fix PR #318"}
+      url: https://github.com/wondertrader/wondertrader/pull/318
+
+- date: "2026-12"
+  status: done
+  zh:
+    stage: CacheLatency
+    status_label: 已上线
+    title: 64 个期权重算和逐包行情回调都更快了
+    summary: 在同一虚拟机上盲测，两个模型分别把每笔期权重算的中位耗时降低了 66% 和 63%。另一个行情接收程序的逐包回调中位耗时从 120.2 ns 降至 93.5 ns。
+    metrics: ["演讲案例 510 → 329 ns", "回调 P99 1189.8 → 616 ns"]
+    details:
+      - 盲测中 Claude Opus 5.5 对应 66%，DeepSeek V4.1 Flash 对应 63%。
+      - 510 → 329 ns 来自 CppCon 2026 演讲，双模型盲测各自与同机基线比较。
+  en:
+    stage: CacheLatency
+    status_label: Published
+    title: Faster repricing of 64 options and shorter packet callbacks
+    summary: In a blind test on the same VM, two models cut median repricing time per tick by 66% and 63%. In a separate feed receiver, median callback time fell from 120.2 ns to 93.5 ns per packet.
+    metrics: ["Talk example 510 → 329 ns", "Callback P99 1189.8 → 616 ns"]
+    details:
+      - Claude Opus 5.5 produced the 66% reduction and DeepSeek V4.1 Flash the 63% reduction.
+      - The 510 → 329 ns result comes from the CppCon 2026 talk. The blind tests used baselines on the VM.
+  links:
+    - label: {zh: 期权重算案例, en: Repricing case study}
+      url: posts/low-latency-cache-case-study/
+    - label: {zh: 盲测与行情回调, en: Blind tests and callbacks}
+      url: projects/opt-skill-architecture/#worked-examples
