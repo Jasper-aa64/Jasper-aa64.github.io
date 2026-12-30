@@ -10,9 +10,9 @@ toc: true
 
 For the architecture and operational workflow, see [Performance Optimization Skill: Architecture & Workflow](/projects/opt-skill-architecture/); for how the workflow itself evolved across real runs, see [Performance Optimization Skill: Workflow Evolution](/projects/opt-skill-evolution/); for the single-round additive measurement model, see the Chinese skill walkthrough ([cv-skill §4.8–4.10](/zh/interview/cv-skill/#verify-model)). This page records the paper-grade statistical modeling, rejected alternatives from simulation, and next-phase experimental plan accompanying the public repository `promotion-gate-audit`.
 
-## 1. Research Question: Closing the v0.1 Gap
+## 1. Research Question
 
-- **What v0.1 left untested**: The frozen v0.1 rule audit ran 30 strict A/A nulls on `fmt 12.1.0` (0/30 promoted), but every null pair used **byte-identical binaries**; it did not test semantically equivalent, binary-distinct no-op patches.
+- **What byte-identical A/A misses**: Running A/A nulls on the same binary checks runtime noise only; it does not test semantically equivalent, binary-distinct no-op patches.
 - **Core question**: **When a coding agent claims to land a "faster and correct" performance patch, how often is that claim wrong, and why?**
 - **Three orthogonal failure sources**:
   - **Code-layout confounding**: A patch removes no real work, yet shifts instruction alignment, branch-target layout, or link placement enough to produce a repeatable apparent speedup.

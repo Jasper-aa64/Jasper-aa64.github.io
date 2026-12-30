@@ -424,12 +424,7 @@ An optimization line moves through five stages and returns to stage 2 after each
      - P99 fell from 1189.8 to 616 ns (−48%).
    - **Steps that did not reproduce**: two gains from earlier landings did not reproduce in the shared session and stay on the convergence charts.
 
-3. **The frozen v0.1 audit (`fmt 12.1.0`)**
-   - **Null pairs**: 30 strict A/A pairs, none promoted. Both sides of each pair were byte-identical binaries, so layout differences were not covered.
-   - **Real candidate**: the only one measured +6.515% and ended as `accepted_noisy_single` under the rule of the time: kept as evidence, pending independent confirmation.
-   - **Status**: code and data are frozen to reproduce those conclusions and are not rewritten under the new rule.
-
-4. **A continuous line on `szse-orderbook` (December 2026)**
+3. **A continuous line on `szse-orderbook` (December 2026)**
    - **Target**: the core rebuild path of the [Shenzhen order book](/zh/projects/orderbook-structure/) (`ArrayBook`, `OrderStore`, `BookBuilderSZ`, `PriceCageSZ`), timed on single-stock sparse (primary) and dense (guard) workloads within a 4,000-process budget (3,966 used).
    - **Result**: 19 hypotheses, 12 landed commits (`30637d0`). In the 13-arm interleaved final re-measure (780 processes, 95% paired intervals):
      - **Sparse workload**. In v1 the order ID hash table was sized to the object pool. A warm single-stock cache amplified gains, limiting extrapolation to a full channel.
@@ -447,7 +442,7 @@ An optimization line moves through five stages and returns to stage 2 after each
      - At a forced `150k` context limit, 243 calls triggered 18 compactions (27.5 minutes). Cache writes at double cost accounted for `50.4%` of equivalent token cost.
      - A fresh `300k` wrap-up session with `/runs/` excluded had no compactions in 49 calls. Cache writes accounted for `31.2%`. The sessions covered different work.
 
-5. **What these cases have not validated**
+4. **What these cases have not validated**
    - **Timing reuse.** The runs predate PerfHone 0.0. They cannot quantify how much time a complete-key cache would save after invalidation checks.
    - **Recovery.** Counting compactions does not establish how often automatic reload resumes at the correct stage.
    - **Confirmation.** Fast/Fine needs a controlled comparison of cost and missed effects against a single resolution.
