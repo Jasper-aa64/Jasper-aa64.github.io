@@ -2,7 +2,7 @@
 title: "PerfHone & Thesis Track: Overall Progress"
 date: 2026-12-30
 slug: "track-perfhone"
-description: "Universal PerfHone 0.1 is complete locally. Next come the release and two optional experiments on code layout and branching search."
+description: "Universal PerfHone 0.1 is released (2cedea6). Next come live runs to verify that generalizing the skill does not weaken results on low-latency C++ tasks, plus focused checks on code layout and branching search."
 weight: 1
 toc: true
 ---
@@ -11,17 +11,17 @@ Does a speedup survive a rebuild? I’m building a general-purpose performance o
 
 ## From PerfHone 0.0 to Universal PerfHone 0.1
 
-| Component | Local milestone |
+| Component | Released milestone (`2cedea6`) |
 |---|---|
-| Workflow | Universal PerfHone 0.1 is complete. `SKILL.md` has 284 lines. |
+| Workflow | Universal PerfHone 0.1 is live. `SKILL.md` has 284 lines. |
 | Rule checks | `scripts/decision_check.py` provides 10 helpers that use only the Python standard library. |
 | Unit tests | 53/53 passed across three scripts. |
 | References | 29 entries, including the BOLT and Propeller papers. |
 | Bottleneck cards | The new B16 card explains how to tell when code layout limits instruction fetch. |
 
-## The 0.1 release and optional experiments
+## Live validation and focused experiments
 
-After review, I’ll commit and publish 0.1 in the skill repository. I’ll keep experiments small and focus on open questions.
+PerfHone 0.1 is now published in the skill repository. The next step is running live optimizations with 0.1 to confirm that **making the workflow general-purpose does not dilute performance gains on low-latency C++ tasks**, while keeping experiments small and focused on open questions:
 
 - **How much can Phase B add?** Hold the optimized source and workload fixed. Compare builds and code layouts, then independently retest the most promising one.
 - **Does keeping several candidates help?** Pick tasks with several promising paths left. Give beam search and a single chain equal budgets. Remeasure the gains of the final correct versions.

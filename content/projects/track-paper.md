@@ -34,6 +34,4 @@ Each candidate awaits a prior-art check and a one-week falsification test. I’l
 
 - [Statistical modeling and experimental design for the promotion gate](/projects/promotion-gate-modeling/)
 - [promotion-gate-audit repository](https://github.com/Jasper-aa64/promotion-gate-audit)
-- [PerfHone reference directory](https://github.com/Jasper-aa64/performance-optimization-skill/tree/main/references) (the 0.1 bibliography, `literature.md`, is pending release)
-
-<!-- After the 0.1 release, link to https://github.com/Jasper-aa64/performance-optimization-skill/blob/main/references/literature.md -->
+- [PerfHone bibliography (`literature.md`)](https://github.com/Jasper-aa64/performance-optimization-skill/blob/main/references/literature.md)

@@ -34,6 +34,4 @@ toc: true
 
 - [性能门禁的统计建模与实验设计](/zh/projects/promotion-gate-modeling/)
 - [promotion-gate-audit 审计仓库](https://github.com/Jasper-aa64/promotion-gate-audit)
-- [PerfHone 参考资料目录](https://github.com/Jasper-aa64/performance-optimization-skill/tree/main/references)（0.1 的文献索引 `literature.md` 待发布）
-
-<!-- 0.1 发布后改用 https://github.com/Jasper-aa64/performance-optimization-skill/blob/main/references/literature.md -->
+- [PerfHone 文献索引（literature.md）](https://github.com/Jasper-aa64/performance-optimization-skill/blob/main/references/literature.md)
