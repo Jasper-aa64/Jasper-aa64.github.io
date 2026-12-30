@@ -2,6 +2,34 @@
 - date: "2026-12-30"
   status: rejected
   zh:
+    stage: D1 筛选
+    status_label: 暂停立项
+    title: C++ 类型属性传播：受控复现成立，但真实项目未凑齐多层反事实案例
+    summary: 预登记检索 13 个主流 C++ 仓库并核验 58 条公开提交，筛出 30 个相关补丁，但满足跨两层依赖与完整反事实回退验证的真实样本为 0 个；暂停独立立项，等待下一轮新选题。
+    metrics: ["58 条公开提交", "0 个达标真实案例", "13 组受控复现"]
+    details:
+      - ClickHouse（6004c1f78，深度 3）与 Abseil（e30977807，候选深度 2）提供了多层传播线索，但未凑齐“两个独立项目各至少 1 例可完整回退验证”的入围门槛。
+      - 在 WSL1 g++ 15.2 的 13 组受控实验里，四类退化均复现；两编辑联合回退案例中单撤任一项仍有 8,192 次复制，双撤后归零且耗时从 149.35 降至 3.40 μs。
+      - 诊断基线对比中，简单逐项回退已命中 8/9、手写传播图命中 9/9，真实项目上的方法优势尚未得到支撑。
+  en:
+    stage: D1 screen
+    status_label: Paused
+    title: C++ type-property propagation reproduces in controlled tests, but real multi-layer cases fell short
+    summary: A preregistered screen of 58 verified commits across 13 C++ repositories yielded 30 relevant patches, yet 0 met the full multi-layer counterfactual revert bar. Independent framing is paused pending a new topic pool.
+    metrics: ["58 verified commits", "0 full real cases", "13 controlled pairs"]
+    details:
+      - ClickHouse (6004c1f78, depth 3) and Abseil (e30977807, depth-2 candidate) showed propagation clues, but fell short of two independent projects with verified counterfactual reverts.
+      - Controlled WSL1 g++ 15.2 tests reproduced all four classes; on a two-edit joint-revert case, reverting one edit kept 8,192 copies while reverting both dropped copies to 0 and time from 149.35 to 3.40 μs.
+      - Simple single-edit revert hit 8/9 cases versus 9/9 for a hand-built propagation graph, leaving real-world advantage unproven.
+  links:
+    - label: {zh: ClickHouse 深度 3 线索, en: ClickHouse depth-3 clue}
+      url: https://github.com/ClickHouse/ClickHouse/commit/6004c1f787908cf3bec06f1a6bdf0d77ceb4dee2
+    - label: {zh: 方向与结论, en: Research decisions}
+      url: "#directions"
+
+- date: "2026-12-30"
+  status: rejected
+  zh:
     stage: D2 反证
     status_label: 已证伪 → 转 D1
     title: 共享零拷贝缓冲区即使预知释放时间，额外收益也不到 10%
