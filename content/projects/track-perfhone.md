@@ -23,8 +23,8 @@ Does a speedup survive a rebuild? I’m building a general-purpose performance o
 
 PerfHone 0.1 is now published in the skill repository. The next step is running live optimizations with 0.1 to confirm that **making the workflow general-purpose does not dilute performance gains on low-latency C++ tasks**, while keeping experiments small and focused on open questions:
 
-- **How much can Phase B add?** Hold the optimized source and workload fixed. Compare builds and code layouts, then independently retest the most promising one.
-- **Does keeping several candidates help?** Pick tasks with several promising paths left. Give beam search and a single chain equal budgets. Remeasure the gains of the final correct versions.
+- **First live Phase B run complete (order book `51e5e20`).** Ran 444 timed and verification processes calling `decision_check.py` directly; all 5 invoked helpers worked cleanly and 444/444 state checksums passed. Field testing surfaced one small API gap (`summarize_attempts` lacks a null/none `failure_scope` option for successful entries).
+- **Does keeping several candidates help?** Pick non-exhausted C++ tasks with several promising paths left. Give beam search and a single chain equal budgets, remeasure final correct versions, and verify that generalizing the skill preserves full effectiveness on low-latency C++ tasks.
 
 ## Articles and repositories
 

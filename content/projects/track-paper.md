@@ -2,7 +2,7 @@
 title: "Paper Exploration Track: Overall Progress"
 date: 2026-12-30
 slug: "track-paper"
-description: "The first five waves are archived. Four candidates await prior-art checks and small falsification tests, starting with regressions caused by C++ type changes."
+description: "Waves 1–5 are archived. Targeted prior-art checks across 38 verified works finished for all four fresh candidates (none outright killed), re-ranking same-final-state performance sign flips to #1 for immediate falsification probing."
 weight: 3
 toc: true
 ---
@@ -19,16 +19,16 @@ I’m looking for a new question worth taking to a top systems, programming lang
 
 **One empirical question remains as a backup.** Can domain knowledge in the generator change how verification methods rank? Answering that requires blind tests on real defects in independent projects.
 
-## Phase 2 candidates in priority order
+## Phase 2: prior-art collision verdicts (38 verified works)
 
-Each candidate awaits a prior-art check and a one-week falsification test. I’ll drop a direction if earlier work already solves the same problem. No topic is settled yet.
+All four candidates passed targeted web prior-art checks with `PARTIAL_OVERLAP` verdicts (strong neighbors exist, none fully covers the narrowed delta). Re-ranked by one-week falsifiability against strong baselines to **#3 → #2 → #1 → #4**; the Stage 1 falsification probe on #3 is now underway (no topic locked yet):
 
-| Priority and target venues | Problem | One-week test and stopping rule |
+| Re-ranked order and target venues | Closest killer prior art | Defensible delta and one-week kill rule |
 |---|---|---|
-| 1. C++ type-property propagation and performance regressions<br>PLDI / OOPSLA / ICSE / FSE | A move constructor loses `noexcept`. A distant `vector` may switch to deep copies on growth. Can we trace the slowdown to the edit? | Search three real C++ project histories. Lower priority unless at least three natural regressions have measurable costs and are hard to locate with existing checks. |
-| 2. Joint copy-out and early release in shared zero-copy buffers<br>ASPLOS / EuroSys / OSDI | Several tasks each hold a small slice, keeping the entire buffer alive. Which slices are worth copying together? | Compare zero-copy, immediate copying and a density threshold on Arrow slices and asynchronous C++ messages. Stop if even an offline optimum with known release times barely improves on simple policies. |
-| 3. Synthesizing operation histories that reverse a patch’s speedup<br>ASPLOS / EuroSys / ICSE / FSE | Can different insertion and deletion histories leave identical keys and values yet turn a speedup into a slowdown? | Test real patches on two hash tables and one tree. Stop if only absolute times change and the direction of the gain never reliably flips. |
-| 4. Effective progress vulnerabilities in lock-free queues<br>ASPLOS / EuroSys / OOPSLA | A producer pauses after reserving a slot. Consumers keep getting failures from `try_pop`. Which pauses block delivery of committed messages? | Inject pauses at reservation, write, publication and consumption in four queues. Stop if public API contracts and existing progress classifications predict every outcome. |
+| 1 (was #3). Same-final-state histories that flip a patch’s speedup sign<br>ASPLOS / EuroSys / ICSE / FSE | PerfSyn (CGO'18) synthesizes two-way diffs; Geriatrix (ATC'18) shows aging rank reversals | Lock identical final logical state and read-only query batch, synthesize sign-flipping history pairs, and run reversible structural interventions. One-week probe on real hash-table/tree patches (**in progress**); stop without ≥2 verified undo/restore witnesses or if simple two-way search matches it. |
+| 2 (was #2). Joint copy-out and early release in shared zero-copy buffers<br>ASPLOS / EuroSys / OSDI | Arrow PR #12184 / #12888, Polars #31605, DataFusion #25800, SOSP'25 Copier | With known single-buffer lifetimes, sorting suffixes suffices; value lies in online prediction of long-lived tails across shared consumers. Stop if the offline optimistic upper bound adds <10% byte-time gain over 2× density baselines. |
+| 3 (was #1). C++ type-property propagation and performance regressions<br>PLDI / OOPSLA / ICSE / FSE | Baráth & Porkoláb (2015), abicheck (2026), clang-tidy, CopySanitizer RFC, OSDI'23 Perspect | Trait-flip reporting exists; remaining gap is tracing from an unchanged hot instantiation back to a minimal compilable upstream edit set that restores performance. Pause without ≥2 real cross-layer cases. |
+| 4 (was #4). Effective progress vulnerabilities in lock-free queues<br>ASPLOS / EuroSys / OOPSLA | 2017 *Ode to a Vyukov Queue* already demonstrates the core stall; CAV'23 Lincheck, OOPSLA'25 Fray | Heaviest overlap; deferred unless a real strong-contract counterexample surfaces that existing progress classifications miss. |
 
 ## Related research and repositories
 
