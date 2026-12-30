@@ -1,10 +1,10 @@
 ---
 title: "内核旁路与 DPDK：怎么绕开 Linux 协议栈收包"
 date: 2026-12-25
-lastmod: 2026-12-25
+lastmod: 2026-12-30
 slug: "kernel-bypass-dpdk"
-description: "标准 socket 收包要过网卡中断、软中断、sk_buff、内核协议栈和用户态拷贝，单包耗时在几到十几微秒且尾部抖动大。这篇讲 DPDK 怎么靠 PMD 绑核轮询、大页、mbuf 对象池和 NUMA 亲和把网卡队列直通用户态；重点讲清楚拿掉内核后 UDP、TCP、ARP、IGMP 谁来管，对比 SO_BUSY_POLL、io_uring、OpenOnload、ef_vi 与 DPDK，最后落到订单簿项目的真实 DPDK 收包实现与部署坑。"
-summary: "DPDK 把网卡驱动搬到用户态，用独占核轮询网卡硬件队列，省掉中断、内核协议栈与数据拷贝，将收包压到 1 µs 级别；代价是内核彻底退出，TCP/ARP/IGMP 全部消失。行情系统通常让热路径 UDP 走 DPDK（手剥 Eth/IPv4/UDP 头），冷路径 TCP 重传留给另一块普通内核网卡，或用 OpenOnload 这类用户态协议栈。"
+description: "讲清 DPDK 的本质（把网卡硬件队列直接映射到用户态大页内存，独占核轮询彻底绕过内核）和上手用法：为什么内核收包慢、EAL/大页/mbuf/PMD 四个核心概念、拿掉内核后 UDP/TCP/IGMP 谁来管、四步最小收包骨架与四个实战坑，以及与 SO_BUSY_POLL、io_uring、OpenOnload 的选型对比。"
+summary: "DPDK 的本质是把网卡硬件收发队列直接映射到用户态大页内存，由独占核轮询读写，省掉中断、内核协议栈与数据拷贝，把收包延迟从 5–15 µs 压到 ~1 µs；代价是内核退出后 TCP/ARP/IGMP 全部消失。这篇先讲透原理与四个核心组件，再给出从环境准备、四步收包代码到避坑清单的完整用法。"
 toc: true
 math: false
 group: cpplinux
@@ -12,7 +12,9 @@ topic: net
 weight: 122
 ---
 
-用标准 [socket](/zh/ref/socket-programming/) 收一个行情包，数据要依次经过网卡 DMA、硬中断、软中断、内核协议栈、`sk_buff` 拷贝和线程唤醒，单包通常在 5–15 µs，遇到调度或中断合并还会拉出几十微秒的尾延迟。内核旁路（kernel bypass）把中间整个内核对象与协议栈拿掉，让用户态程序直接读写网卡的硬件收发队列，把收包压到 1 µs 左右——但拿掉内核之后，原本内核替你干的 TCP、ARP、IGMP 也全都没了。下面从开销来源讲起，拆清 DPDK 的四根支柱、无内核时的协议分工、同类路线选型，以及订单簿项目的实际落地代码。
+> DPDK 的本质：把网卡的硬件收发队列直接映射到用户态大页内存，由独占核死循环轮询读写，彻底绕过 Linux 内核的中断与协议栈。
+
+沿着这条本质往下推，DPDK 的收益和代价一目了然：省掉中断、内核协议栈、`sk_buff` 拷贝和线程唤醒，单包收包能从 ~5–15 µs 压到 ~1 µs；代价是内核彻底退出，TCP、ARP、IGMP 全部消失，程序拿到的是带以太网/IP/UDP 头的原始字节帧。下面按 **内核慢在哪 → 四个核心概念 → 没内核后协议怎么分工 → 怎么上手写和跑 → 路线怎么选** 讲透。
 
 ## 1. 走内核 socket 收包慢在哪 {#kernel-path-cost}
 
@@ -97,58 +99,102 @@ weight: 122
   <text class="d1mut" x="380" y="266" text-anchor="middle">注：绕开内核后没有 TCP / ARP / IGMP；热路径收 UDP 行情，冷路径重传走另一块普通内核网卡。</text>
 </svg>
 
-1. **硬中断与软中断带来的延迟和抖动**
-   - **每次收包都要打断 CPU**：网卡 DMA 把帧写进内存环后触发硬中断，CPU 保存现场、跑完上半部再触发 `NET_RX_SOFTIRQ` 软中断（NAPI 轮询），这本身就要花掉几微秒。
-   - **中断合并放大尾部延迟**：现代网卡为了压低 CPU 占用，默认开启中断合并（interrupt coalescing）——攒够几个包或等几十微秒才发一次中断，对吞吐友好，对低延迟行情却是灾难。
+**标准 [socket](/zh/ref/socket-programming/) 的延迟不只花在硬件传输上，大部分时间消耗在“进出内核”和“通用协议栈的中间层”。**
 
-2. **通用协议栈与 `sk_buff` 分配拷贝**
-   - **每包走完一整套通用检查**：内核要为每个包分配 `sk_buff` 元数据结构体，再依次过 Netfilter/iptables 钩子、路由表、IP 校验、传输层查表、入队到 socket 接收缓冲区。
-   - **额外一次系统调用与内存拷贝**：用户态调 `read` / `recvmmsg` 仍需陷入内核（特权级切换 + 缓存污染），再把数据从内核 `sk_buff` 拷进用户态缓冲区。
+1. **硬中断与软中断拉高延迟和尾抖动**
+   - **每来一批包都要打断 CPU 两次**：网卡 DMA 写完内存环后发硬中断，CPU 保存现场、跑完上半部再触发 `NET_RX_SOFTIRQ` 软中断（NAPI 轮询），包还没进业务线程就先花掉几微秒。
+   - **中断合并为了省 CPU 故意攒包**：默认网卡驱动会等攒够几个包或几十微秒才发一次中断，对吞吐友好，却直接拉坏低延迟行情的尾部延迟。
 
-3. **休眠唤醒让 CPU 缓存变冷**
-   - **哪怕用 `epoll` 也躲不开唤醒代价**：线程睡在 `epoll_wait` 上被唤醒，不仅要付调度器切换的几微秒，更重要的是这段时间别的任务已经把 L1/L2 缓存洗掉，醒来后解析行情的第一批访存全是 cache miss。
+2. **通用协议栈与 `sk_buff` 带来多次查表和拷贝**
+   - **每个小包都要过一遍通用流水线**：内核先分配 `sk_buff` 元数据，再依次走 Netfilter/iptables 钩子、路由表、IP/UDP 校验和 socket 查找，最后入队。
+   - **用户态取包还要再切一次特权级并拷贝**：调 `read` 或 `recvmmsg` 仍需系统调用进内核，再把载荷从 `sk_buff` 拷进用户缓冲区。
 
-## 2. DPDK 怎么做到用户态零中断零拷贝：四根支柱 {#dpdk-pillars}
+3. **线程休眠唤醒导致 CPU 缓存变冷**
+   - **睡醒后的隐性开销比唤醒本身更贵**：线程睡在 `epoll_wait` 上被调度器拉起要几微秒，且休眠期间其他任务会把 L1/L2 缓存洗掉，醒来解析第一批行情全是 cache miss。
 
-DPDK（Data Plane Development Kit）不是一套协议栈，而是一套**把网卡控制权从内核接管到用户态的驱动与内存框架**，核心靠四根支柱把上面的开销逐个拆掉：
+## 2. 写 DPDK 代码前必须分清的 4 个概念 {#dpdk-pillars}
 
-1. **PMD（Poll Mode Driver）：用独占核忙轮询换掉硬件中断**
-   - **接管网卡**：通过 `vfio-pci`（或 `uio`）驱动把网卡的 PCIe BAR 寄存器和 DMA 描述符环直接映射进用户态进程地址空间；Linux 内核从此不再感知这块网卡。
-   - **零中断批量拉包**：独占一颗绑定的 CPU 核（配合 `isolcpus` / `nohz_full` 避开内核调度与时钟滴答），死循环调 `rte_eth_rx_burst()` 一次取最多 32 个包——没有硬中断、没有软中断、没有系统调用、线程永不休眠，L1/L2 缓存始终热着。
-   - **代价**：这颗核 CPU 占用率永远是 100%，且绝对不能和其他线程混跑在同一颗核上。
+**DPDK 不是协议栈，而是一套“用户态网卡驱动 + 预分配大页内存池”的框架；写代码时反复打交道的就是下面四个概念。**
 
-2. **Hugepage 大页：压低页表级数和 dTLB miss**
-   - **减少 TLB 条目消耗**：普通 4 KiB 页下，一块 1 GiB 的收包缓冲池需要 26 万个页表项，dTLB 根本装不下，频繁触发页表遍历（page walk）；换成 2 MiB 或 1 GiB 大页后，只需 512 项甚至 1 项即可覆盖整块内存池。
-   - **大页同时锁在物理内存中**：不会被换出到磁盘，网卡 DMA 地址始终有效，不会在热路径触发缺页异常。
+1. **EAL（Environment Abstraction Layer）：总启动入口**
+   - **负责把硬件资源接管给当前进程**：程序开头调用 `rte_eal_init(argc, argv)`，统一完成大页内存映射、绑核（`--lcores`）和绑定物理网卡（`-a <PCI>`）或虚拟驱动（`--vdev`）。
 
-3. **预分配对象池与零拷贝（`rte_mempool` / `rte_mbuf`）**
-   - **热路径零动态分配**：启动时通过 `rte_pktmbuf_pool_create()` 一次性在大页里切好固定数量的 `rte_mbuf` 对象（总数常选 `2^n - 1` 如 `8191`，对底层定长环形池对齐最友好），并为每个核配本地缓存（例如 256 个），取还都不必抢共享锁。
-   - **原地读取、用完即还**：网卡 DMA 直接把报文写进 `mbuf` 的数据区；业务侧用 `rte_pktmbuf_mtod()` 拿到指针原地解析，处理完立刻 `rte_pktmbuf_free()` 归还对象池——**全程零数据拷贝**，但绝不能把指向 `mbuf` 内部的视图留到 `free` 之后再用。
+2. **Hugepage 大页 + `rte_mempool` / `rte_mbuf`：预分配的收包格子**
+   - **用大页压低 dTLB miss 并锁住物理内存**：1 GiB 内存用普通 4 KiB 页要占 26 万个页表项（dTLB 装不下），换成 2 MiB / 1 GiB 大页只需 512 项甚至 1 项，且不会被换出磁盘，保证网卡 DMA 地址始终有效。
+   - **启动时一次性切好所有 `mbuf`，热路径零分配、零拷贝**：`rte_pktmbuf_pool_create()` 在大页里预分配定长 `rte_mbuf` 池（总数常取 `2^n - 1` 如 `8191` 对齐内部环形结构，并给单核配 256 个本地缓存防争用）；网卡 DMA 直接把包写进 `mbuf`，业务侧原地读指针，处理完立刻 `rte_pktmbuf_free()` 还回池子。
 
-4. **NUMA 亲和性与无锁环（`rte_ring`）**
-   - **就近分配避免跨槽访存**：通过 `rte_eth_dev_socket_id()` 查网卡插在哪个 PCIe 根槽对应的 NUMA 节点，把 `mempool`、RX 队列和轮询 lcore 全绑在同一个节点上，避免跨 UPI/QPI 总线访存。
-   - **跨核只传指针不拷包**：确实需要把数据交给其他核处理（如异步落盘或冷路径重传）时，走无锁 `rte_ring`（或自建 `SpscQueue`）只传递指针或轻量请求结构体。
+3. **PMD（Poll Mode Driver）+ RX Ring：用户态轮询驱动与收包环**
+   - **用独占核 100% 忙轮询换掉硬件中断**：通过 `vfio-pci` 把网卡 PCIe 寄存器和 DMA 描述符环映射到用户态，独占一颗隔离核（配合 `isolcpus` / `nohz_full`）死循环调 `rte_eth_rx_burst()` 批量拿走 `mbuf*` 指针，无中断、无系统调用、缓存常热。
 
-## 3. 拿掉内核之后，TCP、ARP 和 IGMP 谁来管 {#no-kernel-protocols}
+4. **NUMA 亲和：内存和轮询核必须紧挨网卡**
+   - **把 `mempool`、RX 队列和轮询核绑在网卡所在的同一颗 CPU 插槽**：通过 `rte_eth_dev_socket_id()` 查网卡归属的 NUMA 节点，避免每次读写 `mbuf` 都跨 UPI/QPI 总线绕远路。
 
-**核心事实：DPDK 只管把 L2 原始以太网帧搬进用户态，不包含 IP、UDP 或 TCP 协议栈。** 网卡一旦绑定给 DPDK，内核里的 TCP 状态机、ARP 表和 IGMP 订阅全部消失——工程上按协议冷热拆成三件事处理：
+## 3. 拿掉内核之后，UDP、TCP 和 IGMP 谁来管 {#no-kernel-protocols}
 
-1. **热路径 UDP 行情：用户态自己剥三层包头**
-   - **UDP 无握手无状态，手拆极其便宜**：从 `mbuf` 首地址依次跳过 **14 B Ethernet II 头**（检查 `ether_type == 0x0800`）、**IPv4 头**（按 `version_ihl & 0x0F` 乘 4 算真实头长，不能写死 20 B；校验协议号为 `IPPROTO_UDP` 且目的 IP 匹配）和 **8 B UDP 头**（校验目的端口，用 `dgram_len - 8` 算出载荷长度并核对不超过帧长），剩下的连续字节直接交给业务解码器。
-   - **组播接收与对齐细节**：网卡被 DPDK 接管后默认只收发往本机 MAC 的单播帧，收组播需调 `rte_eth_allmulticast_enable()`（或配组播 MAC 过滤）；读三层头字段用 `memcpy` 到栈结构体再读取，避开未对齐访问与严格别名 UB。
+**网卡交给 DPDK 后，Linux 内核彻底失去这块网卡的控制权——`ip`/`tcpdump` 看不见它，内核里的 TCP 状态机、ARP 表和 IGMP 订阅也一并消失，工程上按协议冷热拆开处理。**
 
-2. **需要 TCP 时怎么解决：三条工程路线**
-   - **冷热双网卡分工（行情系统最常见）**：服务器配多块网卡——专用网卡绑给 DPDK 只收组播 UDP 行情，**另一块普通网卡留在 Linux 内核里跑标准 TCP socket**，负责缺口重传、运维监控与登录控制，完全没必要在 DPDK 上从零重写 TCP。
-   - **网卡硬件分流（Flow Bifurcation，如 Mellanox `mlx5`）**：同一块网卡同时留给内核和 DPDK，网卡硬件按流规则只把匹配行情组播五元组的 UDP 队列导进用户态 DPDK，ARP、IGMP、TCP 等控制面流量照常走内核。
-   - **用户态 TCP 协议栈（极速报盘场景）**：最省事的是网卡厂商内核旁路库 **OpenOnload**（Solarflare）或 **ExaSOCK**（Exablaze）——通过 `LD_PRELOAD` 拦截标准 `socket` / `epoll` / `read` / `write` 在用户态跑完完整 TCP 协议栈，业务代码几乎不用改；或者基于 DPDK 引入 **F-Stack**（移植 FreeBSD 协议栈）、Seastar、mTCP；只有极少数团队会针对单条报盘连接手写最小子集 TCP。
+1. **热路径 UDP 行情：用户态手动剥三层包头**
+   - **UDP 无连接无状态，手拆几十行代码就够**：从 `mbuf` 首地址依次跳过 **14 B Ethernet II 头**（核对 `ether_type == 0x0800`）、**IPv4 头**（头长按 `(version_ihl & 0x0F) * 4` 计算，不能写死 20 B；核对 `IPPROTO_UDP` 与目的 IP）、**8 B UDP 头**（核对目的端口并用 `dgram_len - 8` 算出载荷长度），剩下的连续字节直接喂给业务解码器。
+   - **两个固定写法不能漏**：收组播要调 `rte_eth_allmulticast_enable()` 放行组播 MAC（网卡默认只收本机单播 MAC）；解析每层头用 `std::memcpy` 拷到栈结构体，避开未对齐访问与严格别名 UB。
+
+2. **需要 TCP 时（如缺口重传、报盘）：三条工程路线**
+   - **冷热双网卡分工（行情系统最常见）**：一块专用网卡绑 DPDK 只收热路径 UDP 行情，另一块普通网卡留在 Linux 内核跑标准 TCP socket 管缺口重传与监控，完全不用自己重写 TCP。
+   - **网卡硬件分流（Flow Bifurcation，如 Mellanox `mlx5`）**：同一块网卡同时挂在内核和 DPDK 上，由网卡硬件按流规则把匹配行情五元组的 UDP 导进用户态，ARP、IGMP、TCP 照常走内核。
+   - **用户态 TCP 协议栈（极速报盘场景）**：商用首选 **OpenOnload**（Solarflare）或 **ExaSOCK**（Exablaze），通过 `LD_PRELOAD` 拦截标准 `socket` / `epoll` 在用户态跑完完整 TCP，业务代码几乎不动；开源方案则有基于 DPDK 的 **F-Stack**（移植 FreeBSD 协议栈）、Seastar、mTCP。
 
 3. **ARP 与 IGMP 怎么补**
-   - **机房静态配置**：托管机房里最常见做法是在直连交换机上给行情网口配置静态组播转发，接收端无需发 IGMP 就能收到流。
-   - **用户态自拼或硬件分流**：若必须动态加组或解析网关 MAC，要么由程序自己在用户态拼一个几十字节的 IGMP / ARP 帧经 TX 队列发出，要么走上面的 Flow Bifurcation 交给内核处理。
+   - **托管机房静态转发**：最省事的做法是在直连交换机上对行情网口配置静态组播转发，接收端不发 IGMP 也能直接收流。
+   - **用户态发控制帧或走硬件分流**：若必须动态加组或解析网关 MAC，要么自己配 TX 队列手拼几十字节的 IGMP / ARP 帧发出，要么靠 Flow Bifurcation 交给内核。
 
-## 4. 低延迟网络路线怎么选 {#route-comparison}
+## 4. 怎么上手用 DPDK：环境、四步代码与避坑清单 {#orderbook-impl}
 
-把常见收包路线按“绕开内核的程度”从浅到深排成一张表（延迟列为行业典型量级参考，非本项目物理网卡实测数据）：
+**上手 DPDK 分三件事：先准备运行环境（真物理网卡或离线 pcap），再按固定四步写收包循环，最后避开生命周期和绑核继承这两个高频坑。**
+
+1. **两种运行方式：真物理网卡 vs 无网卡开发机**
+   - **真物理网卡（Linux 生产机）**：先在系统里预留 Hugepages、用 `dpdk-devbind.py` 把网卡从内核驱动解绑并绑到 `vfio-pci`、隔离出轮询核，启动时传 `--pci <BDF> --hugepages`。
+   - **开发机 / WSL1 离线验证（不用物理网卡和大页）**：用 DPDK 自带的虚拟 pcap PMD，把抓好的 `.pcap` 文件当网卡喂进来；在 [订单簿项目](/zh/projects/orderbook-structure/) 中执行 `dpdk_sub <ref_log> --pcap <in.pcap>`，代码会自动拼出 `--no-huge --no-pci --in-memory --vdev=net_pcap0,rx_pcap=<in.pcap>`，跑通完整 EAL、`mbuf` 池、剥头、冷路径重传与建簿对拍。
+
+2. **代码固定四步曲（以订单簿项目 `dpdk_receiver.h` 为例）**
+   - **与内核收包共用下游**：`DpdkRecvBurst` 暴露和内核版 `udp_receiver.h` 完全相同的 `poll(on_packet)` 接口，下游的深交所 Binary 解码、`ChannelSequencer` 和 `BookBuilderSZ` 一行不用改。
+
+```cpp
+// ① 启动 EAL：接管大页（或 --no-huge）、绑核、绑定物理网卡或虚拟 pcap
+rte_eal_init(argc, argv);
+
+// ② 在大页里预分配 mbuf 对象池（数量取 2^n - 1，配每核 256 本地缓存）
+pool_ = rte_pktmbuf_pool_create("SZSE_MBUF_POOL", 8191, 256, 0,
+                                RTE_MBUF_DEFAULT_BUF_SIZE, rte_socket_id());
+
+// ③ 配 1 条 RX 队列、0 条 TX 队列（纯收行情）并启动网口、开组播放行
+rte_eth_dev_configure(port_id_, /*rxq=*/1, /*txq=*/0, &conf);
+rte_eth_rx_queue_setup(port_id_, 0, nb_rxd, sock_id, nullptr, pool_);
+rte_eth_dev_start(port_id_);
+rte_eth_allmulticast_enable(port_id_);
+
+// ④ 热路径死循环：批量拉包 → 原地剥三层头 → 当场消费 → 归还 mbuf 池
+std::array<rte_mbuf*, 32> pkts{};
+std::uint16_t n = rte_eth_rx_burst(port_id_, 0, pkts.data(), 32);
+for (std::uint16_t i = 0; i < n; ++i) {
+    if (auto payload = parse_udp_payload(pkts[i])) {  // 剥 14B Eth + IHL*4 IPv4 + 8B UDP
+        on_packet(*payload);                          // 零拷贝视图：回调里必须当场解码完
+    }
+    rte_pktmbuf_free(pkts[i]);                        // 合法包和丢弃包都必须还池，绝不能漏
+}
+```
+
+3. **实战最容易踩的 4 个坑**
+   - **坑 1：把零拷贝视图存下来留到以后用**：`on_packet(*payload)` 拿到的 `std::span` 直接指向 `mbuf` 内存，回调一返回下一行就会 `rte_pktmbuf_free(m)`，保留指针立刻变成悬空读写。
+   - **坑 2：分支里漏掉 `rte_pktmbuf_free`**：哪怕不是目标 IP/端口或校验失败的废帧，也必须调用 `rte_pktmbuf_free` 归还，否则 `mbuf` 池很快漏光、整条行情链路直接收不到新包。
+   - **坑 3：先初始化 DPDK 再起冷路径线程，导致两线程抢同一颗核**：`rte_eal_init(--lcores=0)` 会把**当前主线程**的 CPU 亲和掩码锁死在 0 号核，之后 `std::thread` 新建的冷路径重传线程会继承单核掩码，直接和 DPDK 热核打架。正确顺序是在 `dpdk_sub.cpp` 里**先创建冷线程 `RetransmitWorker(..., /*exclude_cpu=*/0)`，再构造 `DpdkRecvBurst`**。
+   - **坑 4：把离线 pcap 的“空轮询退出”带进实盘**：离线读文件靠连续空轮询判定到文件尾，但实盘盘前或午休静默会误退；实盘必须按真实空闲超时（`--timeout-sec`）配合上游频道心跳保活。
+
+4. **当前演示实现上实盘前需补齐的边界**
+   - **核号与 NUMA 对齐**：当前 `dpdk_receiver.h` 硬编码 `--lcores=0` 且 `mempool` 传的是 `rte_socket_id()`；生产机应避开 0 号核改用隔离核，并把 `mempool` 绑到网卡所在的 `rte_eth_dev_socket_id(port_id_)`。
+   - **双路冗余与协议完整性**：当前 `dpdk_sub` 仅收单路组播、配置 0 条 TX 队列（依赖交换机静态组播转发）、未做 IPv4/UDP 校验和检查；实盘需补 A/B 双路仲裁与按需校验。
+
+## 5. 低延迟网络路线怎么选 {#route-comparison}
+
+**并不是所有低延迟服务都要上 DPDK——绕开内核越彻底，协议栈和运维负担越重，按业务协议与延迟预算分层选型（表中延迟为行业典型量级参考，非本项目物理网卡实测值）。**
 
 | 路线 | 省掉的环节 | 典型单向收包延迟 | 保留标准 TCP / socket | 代价与适用场景 |
 |---|---|---|---|---|
@@ -159,45 +205,9 @@ DPDK（Data Plane Development Kit）不是一套协议栈，而是一套**把网
 | **DPDK** / `ef_vi` | 整个内核网络栈与拷贝 | ~0.5–1.5 µs | 否（裸以太网帧） | 独占核 + 大页，最适合无状态 UDP 行情 |
 | **FPGA 硬件解码** | PCIe 与 CPU 解析延迟 | < 1 µs | 否 | 硬件研发成本高，极速做市与硬件风控 |
 
-1. **什么时候没必要上 DPDK**
-   - **以 TCP 为主或需要管理上万条连接**：自己维护完整 TCP 协议栈的复杂度远高于收益；要么用常规内核 `epoll`，要么换带 OpenOnload 的旁路网卡。
-   - **延迟预算在几十微秒以上**：调好绑核、中断亲和、关闭中断合并以及非阻塞 `recvmmsg` 忙轮询已经够用，运维简单得多。
+1. **什么时候别上 DPDK**
+   - **以 TCP 为主或需要管理大量连接**：自己维护用户态 TCP 的复杂度远高于收益，优先选内核 `epoll` 或带 OpenOnload 的旁路网卡。
+   - **延迟预算在几十微秒以上**：调好绑核、中断亲和、关闭中断合并并用非阻塞 `recvmmsg` 忙轮询已经够用，运维简单得多。
 
 2. **什么时候最适合上 DPDK**
    - **托管机房纯 UDP 组播行情接收**：协议极简（剥三层头就是业务帧）、不需要发包状态机、要求压平 P99/P999 尾抖动，且有专用物理网卡和隔离核可用。
-
-## 5. 实战落地：订单簿项目的 DPDK 收包实现 {#orderbook-impl}
-
-在 [订单簿项目](/zh/projects/orderbook-structure/) 里，用户态 DPDK 收包（`include/net/dpdk_receiver.h`）和内核态 UDP 收包（`include/net/udp_receiver.h`）挂在同一个模板入口 `poll(on_packet)` 后面，下游共用同一套深交所 Binary 解码、`ChannelSequencer` 和 `BookBuilderSZ`：
-
-```cpp
-// dpdk_receiver.h 核心骨架：EAL 初始化 → mbuf 池 → 批量轮询 → 剥头 → 归还
-rte_eal_init(argc, argv);                                        // 1. 启动 EAL（绑核、大页或 --no-huge）
-pool_ = rte_pktmbuf_pool_create("SZSE_MBUF_POOL", 8191, 256, 0,
-                                RTE_MBUF_DEFAULT_BUF_SIZE, rte_socket_id());
-rte_eth_dev_configure(port_id_, /*rxq=*/1, /*txq=*/0, &conf);    // 2. 纯收行情：1 RX 队列、0 TX 队列
-rte_eth_rx_queue_setup(port_id_, 0, nb_rxd, sock_id, nullptr, pool_);
-rte_eth_dev_start(port_id_);
-rte_eth_allmulticast_enable(port_id_);                           // 3. 物理网卡收组播需开全组播放行
-
-// 热路径主循环：零系统调用、零动态分配、零拷贝
-std::array<rte_mbuf*, 32> pkts{};
-std::uint16_t n = rte_eth_rx_burst(port_id_, 0, pkts.data(), 32);
-for (std::uint16_t i = 0; i < n; ++i) {
-    if (auto payload = parse_udp_payload(pkts[i])) {             // 手剥 14B Eth + IHL*4 IPv4 + 8B UDP
-        on_packet(*payload);                                     // 原地视图直传解码器，零拷贝
-    }
-    rte_pktmbuf_free(pkts[i]);                                   // 处理完立刻归还对象池
-}
-```
-
-1. **没有物理网卡也能离线验通整条 DPDK 链路**
-   - **虚拟 pcap PMD**：开发机或 WSL1 没有大页和绑定 `vfio-pci` 的网卡时，用户只需执行 `dpdk_sub <ref_log> --pcap <in.pcap>`，`DpdkRecvBurst` 内部会自动拼装 `--no-huge --no-pci --in-memory --vdev=net_pcap0,rx_pcap=<in.pcap>` 传给 `rte_eal_init`，即可离线跑通完整的 EAL、mbuf 池、剥头、解码、冷路径重传与建簿对拍；切到物理网卡则传 `dpdk_sub <ref_log> --pci <BDF> --hugepages`。
-
-2. **冷热路径分工与两个真机部署坑**
-   - **冷路径 TCP 重传必须先于 `rte_eal_init` 启动并排除热核**：`rte_eal_init(--lcores=0)` 会把**当前调用线程**的 CPU 亲和掩码钉死在 0 号核；如果之后再创建冷路径 TCP 重传线程 `RetransmitWorker`，真机 Linux 下新建子线程会继承调用线程的单核掩码，直接和 DPDK 热核挤在同一颗核上互抢 CPU。正确顺序是在 `dpdk_sub.cpp` 里**先创建冷线程并显式把核心 0 从其亲和掩码中剔除**，再初始化 `DpdkRecvBurst`。
-   - **实盘 `--pci` 不能用固定空轮询次数退出**：离线 `.pcap` 读到文件尾靠连续空轮询判定结束，但实盘遇到盘前静默会误触发退出。当前代码在收包时置位活跃标志，并在后续空轮询检查时顺延空闲截止时间；默认空闲超时为 20 s，若跨越无行情静默时段（如午休），需要上游持续发频道心跳或调大 `--timeout-sec`。
-
-3. **当前演示实现的已知边界（上实盘前需补齐）**
-   - **核心与 NUMA 配置**：当前 `dpdk_receiver.h` 硬编码 `--lcores=0`（生产机通常避开 0 号核而用专用隔离核），且 `rte_pktmbuf_pool_create` 传的是当前 lcore 的 `rte_socket_id()`，在多路 NUMA 机器上应改为绑定网卡所在的 `rte_eth_dev_socket_id(port_id_)`。
-   - **单路、无发包与未验校验和**：`dpdk_sub` 当前只收单路组播（不含 A/B 双路仲裁），配置了 0 个 TX 队列（因此不能主动发 IGMP 加组报文，依赖交换机静态转发），且 `parse_udp_payload` 未做 IPv4/UDP 校验和校验。

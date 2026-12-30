@@ -1,10 +1,10 @@
 ---
 title: "Kernel Bypass and DPDK: Receiving Packets Without the Linux Stack"
 date: 2026-12-25
-lastmod: 2026-12-25
+lastmod: 2026-12-30
 slug: "kernel-bypass-dpdk"
-description: "Receiving market data through a standard socket pays for NIC interrupts, softirqs, sk_buff allocation, the kernel stack, and user-space copies, costing 5-15 us with tail jitter. This page explains how DPDK bypasses the kernel via PMD polling, hugepages, mbuf pools, and NUMA affinity; how UDP, TCP, ARP, and IGMP are handled once the kernel is gone; how SO_BUSY_POLL, io_uring, OpenOnload, ef_vi, and DPDK compare; and how the order book project implements DPDK receive."
-summary: "DPDK moves the NIC driver into user space and polls hardware queues on a dedicated core, eliminating interrupts, kernel stack work, and packet copies to reach ~1 us latency—at the cost of losing kernel TCP, ARP, and IGMP. Market-data systems typically run hot UDP feeds on DPDK (parsing Eth/IPv4/UDP manually) while leaving cold TCP retransmission on a normal kernel NIC, or use a user-space stack like OpenOnload."
+description: "Explains the essence of DPDK (mapping NIC hardware queues straight into user-space hugepage memory for dedicated-core polling) and how to use it: why kernel sockets are slow, the 4 core concepts (EAL, hugepages/mbuf, PMD/RX ring, NUMA), handling UDP/TCP/IGMP without a kernel, a 4-step receive skeleton with 4 pitfalls, and choosing among SO_BUSY_POLL, io_uring, OpenOnload, and DPDK."
+summary: "DPDK maps a NIC's hardware queues straight into user-space hugepage memory and polls them from a dedicated core, eliminating interrupts, kernel stack overhead, and packet copies (5-15 us down to ~1 us) at the cost of losing kernel TCP, ARP, and IGMP. This page explains the core model and four key components, then walks through environment setup, a four-step receive skeleton, common pitfalls, and route selection."
 toc: true
 math: false
 group: cpplinux
@@ -12,7 +12,9 @@ topic: net
 weight: 122
 ---
 
-Receiving a market-data packet over a standard [socket](/ref/socket-programming/) passes through NIC DMA, a hardware IRQ, a softirq, the kernel TCP/IP stack, an `sk_buff` copy, and thread wakeup—typically 5–15 µs with tens of microseconds of tail jitter under load. Kernel bypass removes the entire kernel socket and network stack so user space reads and writes the NIC hardware queues directly, cutting receive latency toward ~1 µs. The trade-off is that every service the kernel used to provide—TCP, ARP, and IGMP—disappears with it. This page breaks down where kernel latency comes from, DPDK's four pillars, how protocols are handled without the kernel, how competing routes compare, and how the order book project puts DPDK into practice.
+> Essence of DPDK: map a NIC's hardware RX/TX queues directly into user-space hugepage memory and poll them from a dedicated core, bypassing Linux kernel interrupts and protocol stacks completely.
+
+Both the gain and the cost follow directly from that design: eliminating IRQs, the kernel stack, `sk_buff` copies, and thread wakeups cuts receive latency from ~5–15 µs toward ~1 µs, while removing the kernel also removes TCP, ARP, and IGMP—leaving user space with raw Ethernet/IP/UDP frames. Below we walk through **why kernel sockets are slow → the 4 core concepts → protocol split without the kernel → how to set up and write DPDK receive code → choosing the right network path**.
 
 ## 1. Where Standard Socket Receive Spends Time {#kernel-path-cost}
 
@@ -97,58 +99,102 @@ Receiving a market-data packet over a standard [socket](/ref/socket-programming/
   <text class="d1mut" x="380" y="266" text-anchor="middle">Note: bypassing the kernel drops TCP/ARP/IGMP; hot UDP feeds use DPDK while cold TCP uses a standard kernel NIC.</text>
 </svg>
 
-1. **Hardware IRQs and softirq scheduling add latency and jitter**
-   - **Interrupt cost on arrival**: After the NIC DMAs a frame into the kernel RX ring, it raises a hardware interrupt; the CPU saves context, runs the top half, and schedules `NET_RX_SOFTIRQ` (NAPI polling), spending several microseconds before the packet reaches user code.
-   - **Interrupt coalescing widens the tail**: To keep CPU usage down, modern NICs batch interrupts by default—waiting for several packets or tens of microseconds before firing an IRQ, which helps throughput but hurts low-latency market data.
+**Most latency in a standard [socket](/ref/socket-programming/) is spent crossing the kernel boundary and traversing generic protocol-stack layers rather than moving bits on the wire.**
 
-2. **Generic protocol stack and `sk_buff` overhead**
-   - **Full generic pipeline per packet**: The kernel allocates an `sk_buff` descriptor, traverses Netfilter/iptables hooks, routing, IP validation, and transport demultiplexing, and enqueues the packet on the socket receive buffer.
-   - **Extra syscall and memory copy**: User space still calls `read` or `recvmmsg` (privilege switch plus cache pollution) and copies the payload out of kernel `sk_buff` memory into a user buffer.
+1. **Hardware IRQs and softirq scheduling add latency and tail jitter**
+   - **Two interrupts per batch**: After NIC DMA writes into the kernel RX ring, the NIC raises a hardware IRQ; the CPU saves context, runs the top half, and schedules `NET_RX_SOFTIRQ` (NAPI poll), spending several microseconds before user code sees the packet.
+   - **Interrupt coalescing intentionally delays packets**: Default drivers batch packets or wait tens of microseconds before firing an IRQ to save CPU, helping throughput at the expense of tail latency.
 
-3. **Sleep and wakeup cool down CPU caches**
-   - **Even `epoll` pays wakeup cost**: Waking a thread sleeping in `epoll_wait` costs scheduler latency and, worse, other work has evicted L1/L2 cache lines in the meantime, turning the first parsing steps into cache misses.
+2. **Generic protocol stack and `sk_buff` add lookups and copies**
+   - **Full pipeline per small packet**: The kernel allocates an `sk_buff` descriptor and walks Netfilter/iptables hooks, routing, IP/UDP checks, and socket lookup before queuing the packet.
+   - **Extra syscall and memory copy**: Calling `read` or `recvmmsg` still switches privilege level into the kernel and copies payload bytes from `sk_buff` into a user buffer.
 
-## 2. How DPDK Achieves Zero-IRQ, Zero-Copy Receive: Four Pillars {#dpdk-pillars}
+3. **Sleep and wakeup leave CPU caches cold**
+   - **Cold-cache misses cost more than wakeup itself**: Waking a thread from `epoll_wait` adds scheduler latency and lets other tasks evict L1/L2 lines in the meantime, turning the first parsing instructions into cache misses.
 
-DPDK (Data Plane Development Kit) is not a TCP/IP stack; it is **a user-space driver and memory framework that takes direct ownership of a NIC**. It removes the bottlenecks above through four mechanisms:
+## 2. Four Core Concepts Needed Before Writing DPDK Code {#dpdk-pillars}
 
-1. **PMD (Poll Mode Driver): trade a dedicated core for zero interrupts**
-   - **Direct NIC ownership**: Via `vfio-pci` (or `uio`), the NIC's PCIe BAR registers and DMA descriptor rings are mapped straight into the process address space; the Linux kernel no longer sees the interface.
-   - **Interrupt-free burst polling**: A dedicated pinned core (paired with `isolcpus` / `nohz_full` to avoid scheduler and timer ticks) loops on `rte_eth_rx_burst()` to drain up to 32 packets at a time—no IRQs, no softirqs, no syscalls, no sleep, and hot L1/L2 caches.
-   - **Cost**: That core runs at 100% utilization continuously and must never share the CPU with other threads.
+**DPDK is not a TCP/IP stack; it is a user-space NIC driver and pre-allocated hugepage memory pool framework built around four concepts.**
 
-2. **Hugepages: shrink page-table depth and dTLB misses**
-   - **Fewer TLB entries**: With 4 KiB pages, a 1 GiB packet pool needs ~262,000 page-table entries—far beyond dTLB capacity—causing frequent hardware page walks. With 2 MiB or 1 GiB hugepages, the entire pool fits in 512 entries or even 1.
-   - **Pinned physical memory**: Hugepages are not swapped out, so NIC DMA physical addresses stay valid without hot-path page faults.
+1. **EAL (Environment Abstraction Layer): startup entry point**
+   - **Takes ownership of hardware resources for the process**: Calling `rte_eal_init(argc, argv)` at startup maps hugepages, pins lcores (`--lcores`), and attaches a physical NIC (`-a <PCI>`) or virtual driver (`--vdev`).
 
-3. **Pre-allocated object pools and zero copy (`rte_mempool` / `rte_mbuf`)**
-   - **No hot-path allocation**: At startup, `rte_pktmbuf_pool_create()` carves a fixed pool of `rte_mbuf` buffers out of hugepage memory (typically `2^n - 1` entries such as `8191`, which aligns cleanly with the backing ring) with a per-core local cache (e.g. 256 buffers) to avoid cross-core contention.
-   - **In-place parse and immediate return**: The NIC DMAs incoming bytes straight into the `mbuf` data room; user code reads in place via `rte_pktmbuf_mtod()` and returns the buffer with `rte_pktmbuf_free()`—**zero data copies**, provided no view into the `mbuf` outlives the free call.
+2. **Hugepages + `rte_mempool` / `rte_mbuf`: pre-allocated packet slots**
+   - **Shrink dTLB misses and pin DMA memory**: A 1 GiB pool needs ~262,000 4 KiB page-table entries (overflowing dTLB), whereas 2 MiB or 1 GiB hugepages cover it in 512 entries or 1 and stay pinned in physical RAM for NIC DMA.
+   - **Zero hot-path allocation and zero copy**: `rte_pktmbuf_pool_create()` pre-allocates fixed `rte_mbuf` slots (often `2^n - 1` such as `8191`, with a 256-slot per-core cache); NIC DMA writes straight into an `mbuf`, user code parses in place, and `rte_pktmbuf_free()` returns the slot immediately.
 
-4. **NUMA locality and lock-free rings (`rte_ring`)**
-   - **Keep memory next to the NIC**: Query `rte_eth_dev_socket_id()` to place the `mempool`, RX queue, and polling lcore on the same NUMA node as the NIC's PCIe root complex, avoiding cross-socket UPI/QPI traffic.
-   - **Pass pointers across cores**: When work must move to another core (logging or cold-path retransmission), send pointers or small structs over a lock-free `rte_ring` (or a custom `SpscQueue`) rather than copying payloads.
+3. **PMD (Poll Mode Driver) + RX Ring: user-space polling**
+   - **Trade a dedicated 100% core for zero interrupts**: Via `vfio-pci`, NIC PCIe registers and DMA descriptor rings map into user space; a pinned isolated core (`isolcpus` / `nohz_full`) loops on `rte_eth_rx_burst()` to pull `mbuf*` batches with zero IRQs, zero syscalls, and hot caches.
 
-## 3. Who Handles TCP, ARP, and IGMP Once the Kernel Is Gone {#no-kernel-protocols}
+4. **NUMA affinity: keep memory and core next to the NIC**
+   - **Avoid cross-socket bus hops**: Query `rte_eth_dev_socket_id()` and place the `mempool`, RX queue, and polling core on the same NUMA node as the NIC's PCIe slot.
 
-**Key fact: DPDK delivers raw L2 Ethernet frames and includes no IP, UDP, or TCP stack.** Once a NIC is bound to DPDK, kernel TCP state machines, ARP tables, and IGMP joins vanish. Production systems split the problem by protocol:
+## 3. Handling UDP, TCP, and IGMP Without the Kernel {#no-kernel-protocols}
+
+**Once a NIC is bound to DPDK, Linux loses all visibility into it—`ip` and `tcpdump` no longer see it, and kernel TCP, ARP, and IGMP vanish—so systems split protocols by hot vs. cold path.**
 
 1. **Hot-path UDP market data: strip three headers in user space**
-   - **Stateless and cheap to parse**: Starting at the `mbuf` payload, skip the **14 B Ethernet II header** (check `ether_type == 0x0800`), the **IPv4 header** (compute header length from `(version_ihl & 0x0F) * 4`, never hard-code 20 B; check `IPPROTO_UDP` and destination IP), and the **8 B UDP header** (check destination port and validate `dgram_len - 8` against the frame length). The remaining contiguous slice feeds directly into the application decoder.
-   - **Multicast reception and alignment**: By default a DPDK NIC drops frames whose destination MAC does not match its unicast MAC, so multicast reception enables `rte_eth_allmulticast_enable()` (or explicit multicast MAC filters). Copy each header struct via `memcpy` to avoid unaligned-access and strict-aliasing UB.
+   - **Stateless and short to parse**: From the `mbuf` payload pointer, advance past the **14 B Ethernet II header** (`ether_type == 0x0800`), the **IPv4 header** (`(version_ihl & 0x0F) * 4`, never hard-coded 20 B; check `IPPROTO_UDP` and destination IP), and the **8 B UDP header** (check destination port and validate `dgram_len - 8` against frame length); pass the remaining contiguous slice straight to the decoder.
+   - **Two required details**: Call `rte_eth_allmulticast_enable()` so the NIC accepts multicast MAC frames, and copy each header via `std::memcpy` into stack structs to avoid unaligned-access and strict-aliasing UB.
 
-2. **Handling TCP: three engineering options**
-   - **Hot/cold dual-NIC split (standard for market data)**: Dedicate one NIC to DPDK for hot UDP multicast feeds and **leave a second regular NIC on the Linux kernel for standard TCP sockets** (gap retransmission, control, monitoring)—avoiding a custom TCP stack altogether.
-   - **Hardware flow bifurcation (e.g. Mellanox `mlx5`)**: Keep one physical NIC attached to the kernel while hardware flow rules steer only matching market-data UDP 5-tuples into user-space DPDK queues, leaving ARP, IGMP, and TCP on the kernel path.
-   - **User-space TCP stacks (ultra-low-latency order entry)**: Vendor bypass libraries such as **OpenOnload** (Solarflare) or **ExaSOCK** (Exablaze) intercept standard `socket` / `epoll` / `read` / `write` calls via `LD_PRELOAD` and run a full TCP stack in user space with almost no code changes. Alternatively, layer an open-source stack (**F-Stack**, Seastar, mTCP) over DPDK, or hand-roll a minimal TCP subset for a single persistent exchange session.
+2. **Handling TCP (retransmission, order entry): three engineering options**
+   - **Hot/cold dual-NIC split (standard for market data)**: Dedicate one NIC to DPDK for hot UDP multicast feeds and keep a second normal NIC on Linux for standard TCP sockets (gap retransmission, control, monitoring).
+   - **Hardware flow bifurcation (e.g. Mellanox `mlx5`)**: Keep one physical NIC attached to the kernel while hardware rules steer only matching market-data UDP 5-tuples into user-space DPDK queues, leaving ARP, IGMP, and TCP on the kernel.
+   - **User-space TCP stacks (ultra-low-latency order entry)**: Commercial bypass libraries such as **OpenOnload** (Solarflare) or **ExaSOCK** (Exablaze) intercept standard `socket` / `epoll` calls via `LD_PRELOAD` with almost no code changes; open-source DPDK stacks include **F-Stack** (FreeBSD port), Seastar, and mTCP.
 
 3. **Replacing ARP and IGMP**
-   - **Static switch configuration**: In colocation racks, switches are commonly configured with static multicast forwarding toward the feed port so receivers need no IGMP reports.
-   - **User-space frames or bifurcation**: When dynamic joins or gateway MAC resolution are required, either craft small IGMP/ARP frames directly on a DPDK TX queue or let flow bifurcation delegate control traffic to the kernel.
+   - **Static switch forwarding**: In colocation racks, switches are typically configured with static multicast forwarding toward the feed port so receivers need no IGMP joins.
+   - **User-space control frames or bifurcation**: When dynamic joins or gateway ARP are required, either configure a TX queue to emit small IGMP/ARP frames directly or delegate control traffic to the kernel via flow bifurcation.
 
-## 4. Choosing a Low-Latency Network Path {#route-comparison}
+## 4. How to Use DPDK: Setup, Four-Step Code, and Pitfalls {#orderbook-impl}
 
-Ordered from shallowest to deepest kernel bypass (latency numbers are typical order-of-magnitude references, not physical-NIC measurements from this project):
+**Using DPDK comes down to three steps: prepare the environment (real NIC or offline pcap), follow a fixed four-step receive loop, and avoid lifetime and CPU-affinity pitfalls.**
+
+1. **Two ways to run: physical NIC vs. dev machine without a NIC**
+   - **Physical NIC (production Linux)**: Reserve Hugepages, unbind the NIC from its kernel driver and bind it to `vfio-pci` via `dpdk-devbind.py`, isolate the polling core, and launch with `--pci <BDF> --hugepages`.
+   - **Dev machine / WSL1 offline verification (no physical NIC or hugepages)**: Use DPDK's virtual pcap PMD to replay a `.pcap` file through the full pipeline. In the [order book project](/zh/projects/orderbook-structure/), running `dpdk_sub <ref_log> --pcap <in.pcap>` automatically builds `--no-huge --no-pci --in-memory --vdev=net_pcap0,rx_pcap=<in.pcap>`, exercising EAL init, the `mbuf` pool, header stripping, cold-path retransmission, and book verification end-to-end.
+
+2. **The fixed four-step receive skeleton (`dpdk_receiver.h`)**
+   - **Drop-in replacement for kernel UDP**: `DpdkRecvBurst` exposes the exact same `poll(on_packet)` interface as kernel `udp_receiver.h`, keeping the SZSE Binary decoder, `ChannelSequencer`, and `BookBuilderSZ` unchanged.
+
+```cpp
+// 1. Start EAL: map hugepages (or --no-huge), pin lcore, attach PCI NIC or virtual pcap
+rte_eal_init(argc, argv);
+
+// 2. Pre-allocate mbuf pool in hugepages (2^n - 1 entries, 256-slot per-core cache)
+pool_ = rte_pktmbuf_pool_create("SZSE_MBUF_POOL", 8191, 256, 0,
+                                RTE_MBUF_DEFAULT_BUF_SIZE, rte_socket_id());
+
+// 3. Configure 1 RX queue, 0 TX queues (receive-only), start port, allow multicast MACs
+rte_eth_dev_configure(port_id_, /*rxq=*/1, /*txq=*/0, &conf);
+rte_eth_rx_queue_setup(port_id_, 0, nb_rxd, sock_id, nullptr, pool_);
+rte_eth_dev_start(port_id_);
+rte_eth_allmulticast_enable(port_id_);
+
+// 4. Hot loop: burst poll -> strip Eth/IPv4/UDP in place -> consume -> recycle mbuf
+std::array<rte_mbuf*, 32> pkts{};
+std::uint16_t n = rte_eth_rx_burst(port_id_, 0, pkts.data(), 32);
+for (std::uint16_t i = 0; i < n; ++i) {
+    if (auto payload = parse_udp_payload(pkts[i])) {  // 14B Eth + IHL*4 IPv4 + 8B UDP
+        on_packet(*payload);                          // zero-copy view: decode immediately
+    }
+    rte_pktmbuf_free(pkts[i]);                        // always free valid and ignored frames
+}
+```
+
+3. **Four common pitfalls in practice**
+   - **Pitfall 1 — Keeping the zero-copy view past the callback**: The `std::span` passed to `on_packet` points directly inside the `mbuf`, which is freed on the very next line; storing that pointer creates immediate use-after-free.
+   - **Pitfall 2 — Leaking `mbuf`s on filtered/error branches**: Even ignored or malformed frames must be returned via `rte_pktmbuf_free`; leaking them exhausts the pool and silently halts reception.
+   - **Pitfall 3 — Spawning the cold thread after `rte_eal_init`**: `rte_eal_init(--lcores=0)` pins the **calling thread's** CPU affinity to core 0, and any `std::thread` spawned afterward inherits that single-core mask and contends with the spinning DPDK core. `dpdk_sub.cpp` creates `RetransmitWorker(..., /*exclude_cpu=*/0)` first before constructing `DpdkRecvBurst`.
+   - **Pitfall 4 — Carrying offline empty-poll exit into live feeds**: Offline `.pcap` playback exits after consecutive empty bursts hit EOF, which would kill a quiet live session; live `--pci` mode tracks packet activity and uses an explicit idle timeout (`--timeout-sec`) alongside exchange heartbeats.
+
+4. **Known boundaries of the current demo before production**
+   - **Core and NUMA placement**: `dpdk_receiver.h` hard-codes `--lcores=0` and passes `rte_socket_id()` to `rte_pktmbuf_pool_create`; production hosts should pick an isolated non-zero core and bind the pool to `rte_eth_dev_socket_id(port_id_)`.
+   - **Single feed, zero TX queues, and no checksum verification**: `dpdk_sub` currently receives one feed without A/B arbitration, configures 0 TX queues (relying on static switch multicast forwarding), and skips IPv4/UDP checksum checks.
+
+## 5. Choosing a Low-Latency Network Path {#route-comparison}
+
+**Deeper kernel bypass brings heavier protocol and operational overhead—choose by protocol mix and latency budget (numbers are typical industry order-of-magnitude references, not physical-NIC measurements from this project).**
 
 | Approach | What it eliminates | Typical one-way RX latency | Keeps standard TCP / sockets | Trade-offs and best fit |
 |---|---|---|---|---|
@@ -159,45 +205,9 @@ Ordered from shallowest to deepest kernel bypass (latency numbers are typical or
 | **DPDK** / `ef_vi` | Entire kernel stack & copies | ~0.5–1.5 µs | No (raw Ethernet frames) | Dedicated core + hugepages; ideal for UDP feeds |
 | **FPGA decode** | PCIe and CPU parse time | < 1 µs | No | High hardware effort; ultra-low-latency market making |
 
-1. **When DPDK is overkill**
-   - **TCP-heavy services or tens of thousands of connections**: Maintaining a user-space TCP stack costs far more than it saves; use kernel `epoll` or an OpenOnload NIC instead.
+1. **When to skip DPDK**
+   - **TCP-heavy services or tens of thousands of connections**: Running a user-space TCP stack costs more than it saves; use kernel `epoll` or an OpenOnload NIC.
    - **Latency budgets above tens of microseconds**: Core pinning, IRQ affinity, disabling interrupt coalescing, and non-blocking `recvmmsg` busy-polling are much simpler to operate.
 
-2. **When DPDK shines**
-   - **Colocated UDP multicast market data**: Stateless framing (strip three headers to reach exchange messages), no TX state machine needed, tight P99/P999 tail requirements, and dedicated NICs and isolated cores are available.
-
-## 5. In Practice: DPDK Receive in the Order Book Project {#orderbook-impl}
-
-In the [order book project](/zh/projects/orderbook-structure/) (Chinese), user-space DPDK receive (`include/net/dpdk_receiver.h`) and kernel UDP receive (`include/net/udp_receiver.h`) expose the same template callback interface `poll(on_packet)`, feeding the exact same SZSE Binary decoder, `ChannelSequencer`, and `BookBuilderSZ`:
-
-```cpp
-// dpdk_receiver.h core flow: EAL init -> mbuf pool -> burst poll -> strip headers -> free
-rte_eal_init(argc, argv);                                        // 1. start EAL (lcore, hugepages or --no-huge)
-pool_ = rte_pktmbuf_pool_create("SZSE_MBUF_POOL", 8191, 256, 0,
-                                RTE_MBUF_DEFAULT_BUF_SIZE, rte_socket_id());
-rte_eth_dev_configure(port_id_, /*rxq=*/1, /*txq=*/0, &conf);    // 2. receive-only: 1 RX queue, 0 TX queues
-rte_eth_rx_queue_setup(port_id_, 0, nb_rxd, sock_id, nullptr, pool_);
-rte_eth_dev_start(port_id_);
-rte_eth_allmulticast_enable(port_id_);                           // 3. enable multicast reception on physical NICs
-
-// Hot-path loop: zero syscalls, zero allocations, zero copies
-std::array<rte_mbuf*, 32> pkts{};
-std::uint16_t n = rte_eth_rx_burst(port_id_, 0, pkts.data(), 32);
-for (std::uint16_t i = 0; i < n; ++i) {
-    if (auto payload = parse_udp_payload(pkts[i])) {             // strip 14B Eth + IHL*4 IPv4 + 8B UDP
-        on_packet(*payload);                                     // pass in-place span straight to decoder
-    }
-    rte_pktmbuf_free(pkts[i]);                                   // return buffer to mempool immediately
-}
-```
-
-1. **Verifying the entire DPDK pipeline without a physical NIC**
-   - **Virtual pcap PMD**: On dev machines or WSL1 without hugepages or a `vfio-pci` NIC, run `dpdk_sub <ref_log> --pcap <in.pcap>`. `DpdkRecvBurst` internally builds the EAL flags `--no-huge --no-pci --in-memory --vdev=net_pcap0,rx_pcap=<in.pcap>`, exercising the full EAL init, mbuf pool, header stripping, decoding, cold-path retransmission, and book verification pipeline; on a real NIC, invoke `dpdk_sub <ref_log> --pci <BDF> --hugepages`.
-
-2. **Hot/cold split and two real-host deployment pitfalls**
-   - **Start the cold TCP retransmit thread before `rte_eal_init` and exclude the hot core**: `rte_eal_init(--lcores=0)` pins the **calling thread's** CPU affinity mask to CPU 0. Any `std::thread` spawned afterward inherits that single-core mask on real Linux and contends directly with the spinning DPDK core. `dpdk_sub.cpp` creates `RetransmitWorker` first and explicitly removes core 0 from its affinity mask before constructing `DpdkRecvBurst`.
-   - **Never exit live `--pci` mode on a fixed empty-poll count**: Offline `.pcap` playback stops after consecutive empty bursts hit EOF, which would prematurely exit a quiet live feed. The code records packet activity and extends the idle deadline on subsequent idle checks; the default idle timeout is 20 s, so silent stretches like lunch breaks require channel heartbeats or a larger `--timeout-sec`.
-
-3. **Current implementation limits to address before production**
-   - **Core and NUMA placement**: `dpdk_receiver.h` currently hard-codes `--lcores=0` (production hosts avoid housekeeping CPU 0 and pick an isolated core) and passes `rte_socket_id()` (the lcore's node) to `rte_pktmbuf_pool_create`; multi-socket hosts should place the pool on `rte_eth_dev_socket_id(port_id_)`.
-   - **Single feed, zero TX queues, and no checksum verification**: `dpdk_sub` currently consumes a single feed with no A/B arbitration, configures 0 TX queues (so it cannot emit IGMP joins and relies on static switch forwarding), and skips IPv4/UDP checksum verification in `parse_udp_payload`.
+2. **When DPDK is the right tool**
+   - **Colocated UDP multicast market data**: Stateless framing (strip three headers to reach exchange messages), no TX state machine needed, strict P99/P999 tail targets, and dedicated NICs and isolated cores are available.
