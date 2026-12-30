@@ -2,6 +2,36 @@
 - date: "2026-12-30"
   status: done
   zh:
+    stage: 0.1 · Exp B
+    status_label: 留出终验通过
+    title: PerfHone 0.1 通用化无稀释验证：rapidcsv 等预算提速最高 59.3%
+    summary: 在全新开源项目 rapidcsv 上用等预算（各 12 候选、隔离会话）跑完 Single 与 3 槽 Beam，两臂留出终验全部 VERIFIED。同时实战挖出大提速场景下主机突发波动放大加性差值的测量盲区。
+    metrics: ["Single −59.3% (2.46×)", "Beam −53.3% (2.14×)", "24/24 零故障", "115 CTest + ASan"]
+    details:
+      - L0 校准一次通过：锁定 N=22，两组 A/A 均含零，+3% 减速探针均全正，2/2 故障注入均被 KILLED。
+      - 留出集 seed 73（N=22 全新独立配对 + 115 Debug CTest + ASan/UBSan + 8 MiB 逐格对拍）：Single 胜者 s10 从 5.606 降至 2.283 ns/byte（95% CI [−3.500, −3.147]），Beam 胜者 b10 从 5.637 降至 2.634 ns/byte（95% CI [−3.101, −2.904]），峰值内存均无增长。
+      - 策略发现：rapidcsv 的优化多可正交叠加，无融合限制下 Single 叠加到深度 8，3 槽 Beam 最深只到深度 4（行移动预留 b03 与 isspace 缓存 b11 留在其他槽位），说明正交可叠加场景下 Beam 需要配合跨槽融合才占优。
+      - 测量发现：s10 与 b10 筛选时触发了新版 classify_host_noise 的 diagnostic_triggered=True；因突发在补跑 A/A 前已回落，加性差值 cand−v0 在 2.5× 大提速下仍被乘性慢化短暂放大，后续筛选应改用对数比值并加基线漂移哨兵。
+  en:
+    stage: 0.1 · Exp B
+    status_label: Held-out VERIFIED
+    title: Universal PerfHone 0.1 cuts rapidcsv parse time by up to 59.3%
+    summary: An equal-budget 12-candidate test on upstream rapidcsv verified both isolated arms on held-out data with zero failures, while exposing multiplicative burst bias in additive screening differences.
+    metrics: ["Single −59.3% (2.46×)", "Beam −53.3% (2.14×)", "24/24 zero infra errors", "115 CTest + ASan"]
+    details:
+      - L0 calibration passed cleanly with N=22, zero-covering A/A CIs, wholly positive +3% slowdown probes, and 2/2 fault injections KILLED.
+      - On held-out seed 73 (N=22 fresh pairs, 115 Debug CTests, ASan/UBSan, full 8 MiB byte parity), Single winner s10 dropped 5.606 to 2.283 ns/byte (95% CI [−3.500, −3.147]) and Beam winner b10 dropped 5.637 to 2.634 ns/byte (95% CI [−3.101, −2.904]) with flat peak RSS.
+      - Because rapidcsv gains stack orthogonally, Single reached depth 8 while no-fusion 3-slot Beam reached depth 4 (leaving b03 row moves and b11 cached isspace in separate slots).
+      - Screening s10 and b10 triggered diagnostic_triggered=True under transient slowdown; because the burst ended before post-hoc A/A, additive cand−v0 was still briefly inflated on >2× speedups, motivating log-ratio screening and baseline-drift guards.
+  links:
+    - label: {zh: 优化线实测记录, en: Optimization track log}
+      url: projects/track-optimization/#milestones
+    - label: {zh: 规则脚本, en: Rule helpers}
+      url: projects/opt-skill-evolution/#helpers
+
+- date: "2026-12-30"
+  status: done
+  zh:
     stage: 0.1 · Phase B
     status_label: 实战通过
     title: PerfHone 0.1 首次用于订单簿构建实测

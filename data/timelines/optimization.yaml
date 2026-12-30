@@ -1,5 +1,33 @@
 # Newest first. A month-only date records work without a single event day.
 - date: "2026-12-30"
+  status: done
+  zh:
+    stage: rapidcsv · Exp B
+    status_label: 留出终验通过
+    title: 开源 CSV 解析库 rapidcsv 单线程解析耗时下降 59.3%
+    summary: 作为 PerfHone 0.1 通用化后的首个全新 C++ 开源实战目标，Single 与 3 槽 Beam 两臂在 12 候选等预算下均一次跑通 115 项上游 CTest、ASan/UBSan 与 8 MiB 逐格字节对拍，单链胜者实现 2.46× 提速。
+    metrics: ["5.606 → 2.283 ns/B (−59.3%)", "Beam 2.634 ns/B (−53.3%)", "峰值内存无增长"]
+    details:
+      - 单链胜者 s10（深度 8）叠加了融合裁边与引号解码、行移动与列宽预留、查表成段扫描、读缓冲零拷贝直建字段、解析期缓存 isspace、按首块密度预分配 mData、引号状态表与同块 CRLF 合并。
+      - 3 槽 Beam 胜者 b10（深度 4，无跨槽融合）从 5.637 降至 2.634 ns/byte（−53.3%），峰值 RSS 略降 56 KB；其同池正交改动 b03 与 b11 因无融合约定未合入，下一步将单独验证跨槽融合收益。
+      - 全程 WSL1 单核绑核 10、g++ 15.2 -std=c++17 -O3 -DNDEBUG，留出集 seed 73 全新 N=22 配对均通过 95% 置信区间验收。
+  en:
+    stage: rapidcsv · Exp B
+    status_label: Held-out VERIFIED
+    title: Open-source rapidcsv parsing time drops 59.3% under PerfHone 0.1
+    summary: On a fresh non-exhausted C++17 target, both isolated 12-candidate arms passed all 115 upstream Debug CTests, ASan/UBSan, and 8 MiB byte-exact parity, with Single reaching a verified 2.46× speedup.
+    metrics: ["5.606 → 2.283 ns/B (−59.3%)", "Beam 2.634 ns/B (−53.3%)", "Flat peak RSS"]
+    details:
+      - Single winner s10 (depth 8) stacked fused trim/unquote, row move & reserve, table-driven bulk scans, direct read-buffer field construction, cached isspace, first-chunk mData reserve, quote-state tables, and same-chunk CRLF handling.
+      - No-fusion 3-slot Beam winner b10 (depth 4) dropped 5.637 to 2.634 ns/byte (−53.3%, −56 KB peak RSS); orthogonal siblings b03 and b11 stayed in separate slots and will be tested via an explicit fusion step next.
+      - Verified on WSL1 pinned to core 10 (g++ 15.2 -std=c++17 -O3 -DNDEBUG) over N=22 fresh AB/BA pairs on held-out seed 73.
+  links:
+    - label: {zh: PerfHone 0.1 进展, en: PerfHone 0.1 timeline}
+      url: projects/track-perfhone/#milestones
+    - label: {zh: 通用工作流, en: General workflow}
+      url: projects/opt-skill-evolution/#universal-perfhone
+
+- date: "2026-12-30"
   status: pivoted
   zh:
     stage: Phase B
