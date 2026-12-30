@@ -1,4 +1,32 @@
 # Newest first. D numbers are stable direction IDs, not priority ranks.
+- date: "2026-12-31"
+  status: done
+  zh:
+    stage: Phase 3 摸底
+    status_label: 4 候选待定题
+    title: "高壁垒新题碰撞审计完成：淘汰搜索融合单发文，筛出 4 个 1 周可证伪候选"
+    summary: 实核 36 篇 2020–2026 顶会文献与源码，诚实淘汰已拥挤的“单链/Beam/融合”独立论文线，形成 4 个带明确 1 周证伪红线的新候选（跨场景基本块布局、单次突发联合敏感性、编译缓存与构建图失联、Wave 5 盲测），选题权留待作者拍板。
+    metrics: ["36 篇一手碰撞审计", "1 方向提前淘汰", "4 个 1 周证伪协议"]
+    details:
+      - 提前排雷：KernelPro（arXiv:2606.26453）、ShinkaEvolve（ICLR 2026）、AlphaEvolve 与 EMNLP 2026 已覆盖贪心/树搜索/跨父代交叉与深宽分配，rapidcsv + KDTree 双解离作为毕设与 PerfHone 工程章极硬，但不单发顶会算法论文。
+      - "候选 1（CGO/ASPLOS，首选先验）跨场景基本块布局：固定内联与函数序，检验 simdjson、nlohmann/json 与 zstd 上是否存在任意加权 profile 永远选不到的非凸折中布局；1 周离线用 BOLT/ExtTSP 出死活。"
+      - "候选 2（ISSTA/FSE，零计时只读日志）单次主机突发联合敏感性：基于 rapidcsv 与 OrderSage uFS 真实顺序日志，求一次连续减速最多同时翻转几项判定（J vs B0/B1）。"
+      - "候选 3（ICSE/ASE，独立系统线）编译缓存命中后下次漏编：检验 ccache/sccache + Ninja 在 FlatBuffers/Cap'n Proto 跨目录命中后，real-path 一致但构建图失联导致的静默漏编；候选 0 保留 Wave 5 盲测备选（LevelDB / Boost.Unordered / Tessil）。"
+  en:
+    stage: Phase 3 scout
+    status_label: 4 candidates ready
+    title: "High-barrier prior-art audit: retired search-fusion paper angle, surfaced 4 week-1 falsifiable topics"
+    summary: Audited 36 primary 2020–2026 papers and OSS artifacts, cleanly retired standalone search-vs-fusion framing as crowded, and scoped 4 concrete candidates with 1-week kill tests while keeping author_rq pending.
+    metrics: ["36 primary papers audited", "1 crowded angle retired", "4 week-1 kill protocols"]
+    details:
+      - "Retired as standalone venue paper (CROWDED_REJECT): KernelPro, ShinkaEvolve (ICLR 2026), AlphaEvolve, and EMNLP 2026 already cover greedy vs tree/crossover/depth-breadth; rapidcsv + KDTree double dissociation stays a strong thesis/engineering chapter."
+      - "Candidate 1 (CGO/ASPLOS, test first) cross-regime basic-block layout: fix inlining and function order to test whether real binaries (simdjson, nlohmann/json, zstd) harbor Pareto-safe block layouts unreachable by any weighted profile merge."
+      - "Candidate 2 (ISSTA/FSE, log-only) joint burst sensitivity: bound how many verdicts a single contiguous host slowdown can jointly flip along observed rapidcsv and OrderSage execution orders (J vs B0/B1)."
+      - "Candidate 3 (ICSE/ASE, independent systems track) cache-hit stale rebuilds: test ccache/sccache + Ninja depfile producer disconnects on FlatBuffers and Cap'n Proto; Option 0 retains the Wave 5 blind-repo benchmark (LevelDB, Boost.Unordered, Tessil)."
+  links:
+    - label: {zh: 方向与结论, en: Research decisions}
+      url: "#directions"
+
 - date: "2026-12-30"
   status: rejected
   zh:
