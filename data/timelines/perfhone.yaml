@@ -1,4 +1,32 @@
 # Newest first. Keep same-day events in reverse order.
+- date: "2026-12-31"
+  status: done
+  zh:
+    stage: 0.1 · Exp B2
+    status_label: 留出终验通过
+    title: KDTree 空间索引双解离实证：3 槽 Beam 胜出，单步跨槽融合提速 19.3×
+    summary: 在跨范式空间索引库 crvs/KDTree 上启用对数比筛选与基线漂移哨兵。等预算 6 对 6 下无融合 Beam 已直接战胜 Single，补充 1 步同臂跨槽融合后查询提速 19.3×、建树快 24.8%、峰值内存降 39.2%，与 rapidcsv 形成完整双解离。
+    metrics: ["Beam6 9.80× > Single5 9.53×", "融合 19.3× (−94.8%)", "建树 −24.8% / RSS −39.2%", "12/12 零故障"]
+    details:
+      - 空闲主机 L0 校准一次过关：锁定 N=12，双种子 A/A 均含零（漂移 0.04%–0.29%），+10% 探针全通过，2/2 语义故障注入 KILLED。全程 12/12 候选零 INFRA、零编译或顺序一致性失败。
+      - 严格等预算（各 6 候选、零跨臂泄漏）留出集 seed 73：Single 胜者 single5（深度 5，紧凑前序 + 栈缓冲写）从 17,424 降至 1,828 ns/query（9.53×）；无融合 Beam 胜者 beam6（深度 2，3 层 AVX 向量包）降至 1,793 ns/query（9.80×），N=20 同场直测快 79.6 ns（95% CI [−126.2, −33.0]）且内存少 1.56 MB。
+      - 同臂单步跨槽融合 beam_fusion（仅合入 Beam 自身的 beam4 包围盒剪枝 + beam5 紧凑平铺节点 + beam6 三层 AVX2 包，公开计 6+1 步，通过 4/4 CTest + ASan/UBSan + 双种子逐字节顺序对拍）：相对 v0 从 18,821 降至 974.6 ns/query（19.31×，−94.8%），N=20 直测比 single5 再快 2.09×（1,880.5 → 901.0 ns），且建树快 24.8%（55.8 → 42.0 ms）、峰值 RSS 降 39.2%（31.6 → 19.2 MB），三项指标全帕累托占优。
+      - 方法论双解离闭环：在正交可加的 rapidcsv 上单链靠深度胜出（融合追回 74%）；在存在跨范式分支的 KDTree 上 3 槽 Beam 靠并行探索三套架构（包围盒剪枝 / 32B 紧凑前序 / 3 层 AVX 包）直接胜出，并借跨槽融合把不同范式红利乘性叠加，验证了事先写死的可证伪预测。
+  en:
+    stage: 0.1 · Exp B2
+    status_label: Held-out VERIFIED
+    title: "KDTree double dissociation: 3-slot Beam beats Single and 1-step fusion hits 19.3×"
+    summary: Using log-ratio screening and baseline-drift guards on upstream crvs/KDTree, no-fusion 3-slot Beam beat Single at equal 6-vs-6 budget, and 1-step within-arm fusion achieved 19.3× faster queries, 24.8% faster builds, and 39.2% lower peak RSS.
+    metrics: ["Beam6 9.80× > Single5 9.53×", "Fusion 19.3× (−94.8%)", "Build −24.8% / RSS −39.2%", "12/12 zero errors"]
+    details:
+      - Idle-host L0 calibration passed cleanly at N=12 with zero-covering A/A CIs (0.04%–0.29% drift), accepted +10% probes, and 2/2 fault injections KILLED. All 12/12 candidates ran with zero INFRA or parity failures.
+      - At strictly equal 6-vs-6 budget on held-out seed 73, Single winner single5 (depth 5) reached 9.53× (17,424 to 1,828 ns/query) while no-fusion Beam winner beam6 (depth 2, 3-level AVX packet) reached 9.80× (1,793 ns/query), beating single5 head-to-head over N=20 pairs by −79.6 ns (95% CI [−126.2, −33.0]) with 1.56 MB lower RSS.
+      - Post-hoc 1-step within-arm fusion beam_fusion (fusing only Beam's own beam4 tight bounding boxes + beam5 flat nodes + beam6 3-level AVX2 packets, 6+1 steps disclosed; passing 4/4 CTests, ASan/UBSan, and dual-seed byte-exact ordered parity) hit 19.31× vs v0 (18,821 to 974.6 ns/query, −94.8%), beat single5 by 2.09× head-to-head (1,880.5 to 901.0 ns), cut build time by 24.8% (55.8 to 42.0 ms), and cut peak RSS by 39.2% (31.6 to 19.2 MB).
+      - "Completing the pre-registered double dissociation: Single beat no-fusion Beam on additive rapidcsv (fusion closed 74%), whereas Beam beat Single on cross-paradigm KDTree and within-arm fusion compounded distinct architectural paradigms for a 2× extra leap."
+  links:
+    - label: {zh: 优化线实测记录, en: Optimization track log}
+      url: projects/track-optimization/#milestones
+
 - date: "2026-12-30"
   status: done
   zh:

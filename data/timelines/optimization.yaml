@@ -1,4 +1,30 @@
 # Newest first. A month-only date records work without a single event day.
+- date: "2026-12-31"
+  status: done
+  zh:
+    stage: KDTree · Exp B2
+    status_label: 留出终验通过
+    title: 开源空间索引库 crvs/KDTree 查询提速 19.3×、建树快 24.8%、内存降 39.2%
+    summary: PerfHone 0.1 第二个全新 C++17 开源目标。在保持 4 项上游 CTest、ASan/UBSan 与 7 类边界逐字节顺序完全一致的前提下，三路跨范式融合把 10 万三维点邻域查询从 18.8 µs 压至 0.97 µs。
+    metrics: ["18.8 → 0.97 µs (−94.8%)", "比单链快 2.09×", "建树 −24.8% / RSS −39.2%"]
+    details:
+      - 严格等预算（各 6 候选、隔离会话）留出集 seed 73：单链胜者 single5（前序平铺 + 轴特化 + 栈缓冲条件写）提速 9.53×（17,424 → 1,828 ns/query）；3 槽 Beam 胜者 beam6（3 层 AVX 向量包）提速 9.80×（1,793 ns/query），N=20 正面对决比 single5 快 79.6 ns（95% CI [−126.2, −33.0]）。
+      - 单步同臂跨槽融合 beam_fusion 合并了 Beam 自身三槽的互补设计（beam4 紧包围盒剪枝与预计算叶子序 + beam5 平铺节点与缓冲压缩 + beam6 三层 AVX2 向量包），留出集相对 v0 从 18,821 降至 974.6 ns/query（19.31×），N=20 同场比 single5 快 2.09×、比 beam6 快 2.03×。
+      - 附带收益：因彻底去掉旧版每节点 shared_ptr 与分散 vector 分配，建树耗时从 55.8 降至 42.0 ms（−24.8%），进程峰值 RSS 从 31.6 降至 19.2 MB（−39.2%）。
+  en:
+    stage: KDTree · Exp B2
+    status_label: Held-out VERIFIED
+    title: Open-source crvs/KDTree queries speed up 19.3× with 24.8% faster builds and 39.2% lower RSS
+    summary: On PerfHone 0.1's second untouched C++17 target, fusing three complementary spatial-index paradigms cut 100k-point 3D radius queries from 18.8 µs to 0.97 µs while passing 4/4 CTests, ASan/UBSan, and exact ordered byte parity.
+    metrics: ["18.8 → 0.97 µs (−94.8%)", "2.09× over Single", "Build −24.8% / RSS −39.2%"]
+    details:
+      - At strictly equal 6-vs-6 budget on held-out seed 73, Single winner single5 reached 9.53× (17,424 to 1,828 ns/query) while 3-slot Beam winner beam6 (3-level AVX packets) reached 9.80× (1,793 ns/query), beating single5 by −79.6 ns over N=20 pairs (95% CI [−126.2, −33.0]).
+      - One within-arm fusion step beam_fusion combined Beam's own three slots (beam4 tight child bounding boxes & lookup tables + beam5 flat nodes & buffered compaction + beam6 3-level AVX2 packets), reaching 19.31× vs v0 (18,821 to 974.6 ns/query) and outperforming single5 by 2.09× and beam6 by 2.03× head-to-head.
+      - Eliminating per-node shared_ptr and vector allocations simultaneously reduced tree build time by 24.8% (55.8 to 42.0 ms) and peak process RSS by 39.2% (31.6 to 19.2 MB).
+  links:
+    - label: {zh: PerfHone 0.1 进展, en: PerfHone 0.1 timeline}
+      url: projects/track-perfhone/#milestones
+
 - date: "2026-12-30"
   status: done
   zh:
