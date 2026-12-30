@@ -3,7 +3,7 @@ title: "IELTS: Code Structure"
 date: 2026-10-30
 slug: "ielts-studio-structure"
 description: "IELTS today has three parts: a Qt desktop shell around the web front end, a Django backend with an AI worker, and a C++ real-time voice engine inside the desktop shell. The interview's pressure mode uses the engine to read questions and listen; the other practice pages use it for live captions. The March prototype and native_voice are still not in the product. The last section lists the current problems."
-weight: 1
+weight: 11
 toc: true
 ---
 IELTS is a tool I built for practising IELTS speaking and writing, and it recently gained a mock-interview mode. The code is on [GitHub](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview); the newest branch is `desktop-realtime-voice`. This post takes the current code as the baseline and walks through three questions: who does the work and when, what the data looks like and where it lives, and why it is split this way. Section 5 lists the current problems; how they came about is in the [retrospective](../ielts-studio-retrospective/).

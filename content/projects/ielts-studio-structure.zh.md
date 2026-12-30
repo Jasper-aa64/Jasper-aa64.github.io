@@ -3,7 +3,7 @@ title: "IELTS：代码结构"
 date: 2026-10-30
 slug: "ielts-studio-structure"
 description: "IELTS 现在由三部分组成：Qt 桌面壳套着网页前端，Django 后端加 AI worker，以及桌面壳里的 C++ 实时语音引擎。面试的追问压力模式用引擎念题、收听，其余练习用它出实时字幕；3 月的旧原型和 native_voice 仍没接进产品。最后一节列出现在的问题。"
-weight: 1
+weight: 11
 toc: true
 ---
 IELTS 是我做的雅思口语和写作练习工具，最近加了模拟面试。代码在 [GitHub](https://github.com/Jasper-aa64/AI-realtime_speech-for-IELTS-Job_Interview)，最新的是 `desktop-realtime-voice` 分支。这篇以现在的代码为基线，按三个问题讲：谁在什么时候干活，数据长什么样、放在哪，为什么这样切。第 5 节专门列现在的问题，踩坑的经过放在[复盘](../ielts-studio-retrospective/)里。

@@ -4,6 +4,7 @@ date: 2026-12-14
 slug: "orderbook-structure"
 description: "深交所逐笔行情到订单簿项目的完整代码结构。实盘核心分为四块：include/net/（recvmsg / recvmmsg / DPDK 收包、无锁 SPSC 队列与冷路径 TCP 390094 重传）、include/feed/（单频道序号重组与 A/B 双路组播仲裁）、include/szse/（深交所 Binary 编解码、逐笔建簿与创业板价格笼子）、include/book/（交易所无关的数组版订单簿 ArrayBook 与对象池 OrderStore）。离线脚手架统一放在 tools/。"
 weight: 4
+parent_track: "track-optimization"
 toc: true
 ---
 这个项目实现了一条完整的深交所逐笔行情到订单簿链路：从 UDP 组播收包、Binary 协议解码、频道序号缺口检测与 TCP 390094 重传，一直到逐笔重建与数组版订单簿。代码在 [GitHub（szse-orderbook）](https://github.com/Jasper-aa64/szse-orderbook)，数据结构选型在 [#24 订单簿设计](/zh/posts/order-book-design/)里讲过，各阶段的踩坑与测速分析见[复盘](../orderbook-retrospective/)；这篇讲清楚整套代码现在的分层、核心机制、深交所业务规则与设计取舍。

@@ -3,7 +3,7 @@ title: "IELTS：复盘"
 date: 2026-10-30
 slug: "ielts-studio-retrospective"
 description: "七个月、744 个提交：从 C++/Qt 面试原型，到 IELTS 命令行，到网站，再到套网页的 Qt 桌面壳。C++ 这边，IELTS 版只复用了类、没复用线程模型；native_voice 只到设备层；10 月底改成先修连接层、再在上面写一层与内容无关的语音会话，第二天面试的追问压力就成了产品里第一处实时语音。网站这边，慢在 Codex 命令行冷启动，语音撕裂误诊两次，评分卡住是因为两个地方在判失败。"
-weight: 2
+weight: 12
 toc: true
 ---
 这篇是 [IELTS](../ielts-studio-structure/) 的复盘。现在的代码是什么样、有哪些问题，结构篇第 5 节已经列全了，这里讲这些问题是怎么来的，以及下次会怎么做。先说结论：

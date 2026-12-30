@@ -4,7 +4,7 @@ date: 2026-12-11
 slug: "open-source"
 description: "给开源项目提的 PR：每个写清楚问题、影响、改法和验证。目前一个：WonderTrader #318，订阅前复权代码却收到后复权行情。"
 summary: "给开源项目提的 PR，写清楚问题、影响、改法和验证。WonderTrader #318：订阅前复权代码，收到的却是后复权行情，原因是去掉后缀之后下标又多减了一次。"
-weight: 3
+weight: 13
 toc: true
 ---
 这一页记录给开源项目提的 PR，每个都写问题、影响、改法和验证。状态以 PR 页面为准。

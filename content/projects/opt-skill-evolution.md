@@ -2,8 +2,9 @@
 title: "PerfHone 0.1: Workflow Evolution"
 date: 2026-12-30
 slug: "opt-skill-evolution"
-description: "Seven stages from noisy benchmarks to PerfHone 0.1. Why Core keeps fixed pairs, how to detect host noise and how event templates reduce mutation maintenance."
+description: "Seven stages from noisy benchmarks to Universal PerfHone 0.1, with branching search, independent confirmation, checks by toolchain and environment, and separate source and build gains."
 weight: 8
+parent_track: "track-perfhone"
 toc: true
 ---
 
@@ -11,7 +12,7 @@ On the order book, rejecting an idea took two minutes. Verifying a successful ch
 
 > Every reported speedup needs a reproducible comparison and a test that detects the failure at risk.
 
-<svg viewBox="0 0 800 548" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Seven stages from AI benchmarks to host noise checks, event coverage and build deduplication in PerfHone 0.1." style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:ui-sans-serif,system-ui,'Segoe UI',sans-serif">
+<svg viewBox="0 0 800 548" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Seven stages from AI benchmarks to Universal PerfHone 0.1 with branching search, one landed chain and separate source and build gains." style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:ui-sans-serif,system-ui,'Segoe UI',sans-serif">
   <style>
     .ose-bg  { fill: #fbfaf7; }
     .ose-hdr { fill: #6b6558; font-size: 11.5px; font-weight: 700; }
@@ -117,20 +118,20 @@ On the order book, rejecting an idea took two minutes. Verifying a successful ch
   <text class="ose-t" x="496" y="447">SKILL.md shrank 32.5%</text>
   <rect class="ose-s3" x="18" y="464" width="132" height="64" rx="7"/>
   <text class="ose-hd" x="28" y="482">S6 PerfHone 0.1</text>
-  <text class="ose-hd" x="28" y="501">Host noise</text>
-  <text class="ose-mut" x="28" y="518">Events &amp; builds</text>
+  <text class="ose-hd" x="28" y="501">Universal workflow</text>
+  <text class="ose-mut" x="28" y="518">Self-contained</text>
   <rect class="ose-box" x="162" y="464" width="302" height="64" rx="6"/>
-  <text class="ose-t" x="172" y="478">Mid-run noise wastes the timing budget</text>
-  <text class="ose-t" x="172" y="492">100+ hand-written mutations go stale</text>
-  <text class="ose-t" x="172" y="506">Prep refactors fail in isolation</text>
-  <text class="ose-t" x="172" y="520">Identical builds count as distinct layouts</text>
+  <text class="ose-t" x="172" y="478">A refactor may pay off only in combination</text>
+  <text class="ose-t" x="172" y="492">Toolchains support different checks</text>
+  <text class="ose-t" x="172" y="506">Shared hosts can disturb both arms</text>
+  <text class="ose-t" x="172" y="520">Layout bias persists across reruns</text>
   <path class="ose-arr" d="M464 496H480"/>
   <polygon class="ose-ah" points="486,496 478,492 478,500"/>
   <rect class="ose-s3" x="486" y="464" width="298" height="64" rx="6"/>
-  <text class="ose-t" x="496" y="478">HOST_NOISY control pairs</text>
-  <text class="ose-t" x="496" y="492">Event templates · Incremental Mull · Alive2</text>
-  <text class="ose-t" x="496" y="506">Two-step atomic edits · SHA-256 dedup</text>
-  <text class="ose-t" x="496" y="520">25 sources indexed by mechanism</text>
+  <text class="ose-t" x="496" y="478">Beam · Two-step edits · One landed chain</text>
+  <text class="ose-t" x="496" y="492">Event templates and anchors · Alive2 · Mull</text>
+  <text class="ose-t" x="496" y="506">AB/BA · Duet · TUNA screening</text>
+  <text class="ose-t" x="496" y="520">Separate source and build tests · 29 sources</text>
 </svg>
 
 ## 1. Starting Point: Why a Naive AI Edit-and-Benchmark Loop Breaks Fast
@@ -300,9 +301,15 @@ Named **PerfHone 0.0** (`perf-hone`), this release cut `SKILL.md` from **382 to 
 - [Layout drift and line-wide inference](/projects/promotion-gate-modeling/) remain under study in `promotion-gate-audit`. The audit plan alone cannot quantify false landings across an adaptive line.
 - Continuous and rotated sessions still need a matched comparison with the same workload, starting revision, model settings, budget and runner. Line 3 alone cannot isolate rotation.
 
-## 7. Sixth revision: PerfHone 0.1 adds a host noise check, simplifies testing and keeps complex statistics out of Core
+## 7. Sixth Revision · Universal PerfHone 0.1 {#universal-perfhone}
 
-### 7.1 Why Core keeps fixed pairs over anytime E-values or a 20-way error budget
+**Projects share acceptance rules and choose checks to fit their risks and environment.**
+
+- **Core**. The skill includes the entire workflow from diagnosis through independent confirmation. The personal blog and bottleneck cards are optional.
+- **Scenario**. Choose correctness checks and pairing by toolchain and host capabilities. The project runner performs the measurements.
+- **Worked example**. The order book below illustrates event coverage. Each project specifies its own events, thresholds and budget.
+
+### 7.1 Why Core keeps fixed pairs over anytime E-values or a 20-way error budget {#fixed-pairs}
 
 1. **Each extra look or candidate creates another chance for a false win.**
    - **One candidate.** A fixed 16-pair test must finish even if a large gain looks clear by pair 7. Suppose we recompute an ordinary two-sided 95% interval after every pair and stop as soon as it falls entirely below zero. A null patch needs just one lucky stretch. The 2.5% false-win rate for a single look no longer applies.
@@ -317,13 +324,23 @@ Named **PerfHone 0.0** (`perf-hone`), this release cut `SKILL.md` from **382 to 
    - **Fast exponential test.** The opening jitter sets the odds. On Line 4c, variability rose to about 4.5 times its opening level. Noise alone could now produce apparently large gains often enough for high payouts to push the average multiplier above 1. In an offline stress simulation with that drift, **98.54%** of 20-step null lines had at least one false win. The real Line 4c had zero landings.
    - **Conservative test.** Under assumptions such as symmetric noise, a `tanh` multiplier can avoid a variance bound. Each round returns less than twice the stake. If line-wide correction raises the threshold from 40 to 400, compounding at 1.4 per round yields only about 218 after 16 rounds. Crossing takes 18.
 
-4. **Splitting 5% across 20 steps leaves 0.25% per step.** At fixed sample size, that stricter cutoff can miss many genuine 1%–2% gains. A second check costs extra runs only for the few survivors.
-   - **Two independent checks.** Suppose each falsely passes 2.5% of null patches and the second uses fresh independent data. The chance of passing both is $2.5\%\times2.5\%=0.0625\%$. Across 20 independent null candidates, the chance of any false win falls to $1-(1-0.000625)^{20}\approx1.2\%$.
+4. **Splitting 5% across 20 steps leaves 0.25% per step.** With fixed sample sizes, a stricter cutoff can miss genuine 1%–2% gains.
+   - **Loose mean screen and one formal confirmation**. Freeze the selected candidate and artifacts. Under a true null, a continuous one-sided 2.5% test on independent fresh data still has about **2.5%** false positives conditional on selection. The screen only ranks candidates.
+   - **Two independent formal confirmations**. For the same fixed null winner, require both tests to pass, independently of each other and of screening. Only then does $2.5\%\times2.5\%=0.0625\%$ apply. Across 20 independent null candidates, the chance of any false win is about 1.2%.
    - **Fixed layout bias.** If code placement alone makes one binary 1% faster, fresh timings of the same binaries can reproduce that 1%. Isolating the effect requires independent layout variation on both arms.
    - **Core policy.** Screening can be loose, so the illustrative 1.2% carries no line-wide guarantee. Select at most one variant per hypothesis. Lock Fast or Fine by a predeclared rule and confirm on a fixed number of fresh pairs without extending or switching tiers.
    - **Paper/Audit targets.** Only this mode considers anytime stopping and online error spending. Familywise error rate (FWER) measures the probability of any false landing. `e-LOND` controls false discovery rate (FDR), the expected fraction of false wins among accepted results.
 
-### 7.2 Detecting host noise during a run (`HOST_NOISY`)
+### 7.2 Pairing and `HOST_NOISY` {#pairing}
+
+**Choose pairing for the environment and calibrate it with A/A and a known slowdown.**
+
+- **Isolated resources or likely interference**. Randomize serial AB/BA order and check for carryover.
+- **Common jitter on shared cloud hosts**. Evaluate [Duet](https://arxiv.org/abs/2001.05811v2) `[B4]` with synchronized starts on separate cores and swapped placements. Validate symmetric interference, lower paired variance and detection of known slowdowns, then calibrate a ratio interval.
+- **Time-varying service traffic**. Match replicas or cross over in blocks by traffic, machine and time window.
+- **Noisy tuning**. Use validated [TUNA](https://arxiv.org/abs/2503.01801v2) `[B5]` stability feedback only to rank candidates during screening. Keep all raw data, including adverse samples, and leave formal confirmation unchanged.
+
+**Diagnose host noise separately.** Set a trigger, diagnostic pair count and reserve per cell. The 3× multiplier and 2 pairs below are a reference policy with no universal error guarantee.
 
 Line 4c passed opening A/A checks, then grew noisier. Continuing would consume budget and could turn host instability into consecutive misses. PerfHone 0.1 checks the standard deviation of paired differences at fixed screening and confirmation boundaries before scoring either outcome.
 
@@ -332,24 +349,64 @@ Line 4c passed opening A/A checks, then grew noisier. Continuing would consume b
    - **7 ns and 8 ns.** Both reach 6 ns. Log `INFRA / HOST_NOISY`, invalidate the stage and pause. Charge the runs without adding a miss. Retry only after A/A recovers and the contract permits it.
    - **7 ns and 2 ns.** One falls below the trigger. Keep the original decision rule and flag possible candidate variability. Two pairs cannot establish the cause. A wide interval alone never justifies a retry.
 
-### 7.3 Same-key event templates, optional incremental Mull mutations and Alive2 checks
+### 7.3 Correctness by behavior and toolchain {#correctness}
 
-1. **Count complete events in differential fuzzing.** A generator that keeps changing order IDs can run a million times without canceling a partially filled order. Reuse one ID to place 10 shares, fill 4 and cancel the remaining 6. Check the level quantity against an independent model. For example, require 10 complete sequences per seed and count preconditions, actions and result assertions separately. Insufficient coverage is `INFRA`. A wrong candidate state is `FAIL`.
-2. **Keep a small set of behavioral anchors.** A refactor can leave hundreds of static `sed` substitutions `BROKEN`. Keep one deliberate fault per risk. Require the original to pass and count `KILLED` only when the intended check detects the fault. Mutation build failures, timeouts and harness errors always count as `INFRA`.
-3. **Choose optional LLVM checks by change.**
-   - **Mull.** Before merge, select lines from `git diff` against the actual base for incremental LLVM IR mutations. Review survivors for equivalence. Retain checks on indirect callers and shared state.
-   - **Alive2.** For pure local arithmetic, bitwise or SIMD rewrites, check for new undefined behavior (UB) under declared input assumptions and unrolling bounds. Equivalence requires both directions. Timeouts and unsupported IR are inconclusive.
+1. **Count only complete sequences in stateful differential fuzzing**
+   - **Same-key template**. A million runs with different order IDs might never cancel a partial fill. On one ID, place 10 shares, fill 4 and cancel the remaining 6. Compare level quantity with an independent model after each step.
+   - **Coverage floor**. For example, require 10 complete hits per critical event per seed in advance. Count the linked precondition, trigger and checked outcome separately.
+   - **Classify failures**. Inadequate generation or instrumentation is `INFRA`. Wrong candidate state or a missing required transition is `FAIL`.
+2. **Use behavioral anchors to test fault detection**
+   - **Keep one deliberate fault per risk**. Require a passing original and count `KILLED` only when the intended check detects the fault. A surviving required anchor blocks landing.
+   - **Stale rules, mutation build failures, timeouts and framework errors always count as `INFRA`**. None qualifies as `KILLED`.
+3. **Combine checks by risk and toolchain**
+   - **Alive2** checks bounded LLVM IR refinement from original to candidate for supported local rewrites, including new undefined behavior on defined inputs. Equivalence requires both directions. Timeouts, cases beyond the unrolling bound and unsupported IR remain inconclusive.
+   - **Mull** supports compatible C/C++ Clang/LLVM builds. Select incremental mutations on `git diff` lines against the actual base, review survivors and retain checks for indirect callers and shared state.
+   - **Rust** combines property and differential tests with Miri where applicable. An LLVM backend alone does not imply Mull support.
+   - **Concurrency** requires real multithreaded stress for ordering, safety and progress, with separate race detection where supported.
+   - **Floating point** requires preset absolute, relative or ULP error bounds, rounding and special-value behavior, and comparison against a trusted reference.
 
-### 7.4 Two-step candidates, profile summaries and build identity
+### 7.4 Branching search and one landed chain {#search}
 
-1. **Evaluate a preparatory refactor with its dependent speedup.** Splitting a loop may save nothing until the next patch vectorizes it. Enable two-step candidates at opening and declare both edits in advance. This avoids the complexity of Monte Carlo tree search (MCTS). Check the preparation locally and keep it off the baseline. Screen the combined diff against the last landing, confirm on fresh pairs and check guards and the exact tree. Land or discard both together. Charge two patches and both costs, with one miss for a valid failure.
-   - **Dead ends.** Record expected savings, offsetting cost or failed premise, budget spent and evidence needed to revisit. Mark unknown causes explicitly.
+**Exploration can extend an unlanded parent. Acceptance always compares against the latest landing.**
+
+1. **Choose a search strategy by screening cost**
+   - **Beam**. When several directions look plausible and a cheap proxy predicts full measurements, start with 2–3 slots. Branches share one budget and can run serially on one host.
+   - **Single chain**. Narrow the search under preset rules when the proxy loses accuracy or gains approach measurement resolution.
+   - **Two-step candidate**. For example, split a loop before vectorizing it. Enable this at opening and declare both steps up front. Check the prep locally for correctness only. Charge both patches, land or drop them together and count one miss for a valid failure.
+
+2. **Branches share failure evidence**
+   - **Scope the failure**. Record expected savings, observed costs, failed premise, budget spent and evidence needed to revisit. A failed implementation alone rules out only that implementation.
+   - **Fusion creates a new candidate**. Record every parent, assign a new ID, repeat checks and screen the full diff. The combination needs independent confirmation and inherits no parent result.
+
+3. **Only verified winners advance the baseline**
+   - Select at most one variant per hypothesis. Confirm against the current baseline on fresh pairs, check guards and verify the exact tree.
+   - A landing invalidates outstanding comparisons against the previous baseline. Keep the history and screen promising ideas again under new IDs.
+
+### 7.5 Profile evidence and build identity {#evidence}
+
+1. **Keep evidence for every attempt.** Link each candidate ID to the artifacts run and their costs. Charge failed attempts too.
 2. **Explain the cost in the profile summary.** Link raw data and record the hot function, share and denominator, suspected cost, instruction delta and inlining changes. Function microbenchmarks or local instrumentation can rank variants. Retain the contracted workload screen. Confirmation and timing guards require fresh pairs of full uninstrumented binaries.
 3. **Report peak RSS by default.** When explicitly requested, a growth guard can allow `max(5% of baseline RSS, 1 MiB)`. An 8 MiB baseline gets 1 MiB of headroom so page jitter has less influence on small baselines.
 4. **Record executable SHA-256 for every build and measurement arm.** Five records across Lines 4b/4c shared one digest. They count as one build and cannot estimate layout variation.
 5. **Log baseline defects separately.** Reproduce on the unmodified version and save the triggering input and evidence. Keep the fix separate so a behavior change cannot count as a speedup.
 
-### 7.5 Literature and companion paper
+### 7.6 Source, build and end-to-end gains {#source-build}
 
-- [`references/literature.md`](https://github.com/Jasper-aa64/performance-optimization-skill/blob/main/references/literature.md) indexes 25 verified scholarly sources by mechanism, plus Mull documentation. Projects set their own thresholds.
+**Repeated timing of the same binaries preserves fixed layout differences.** If a loop rewrite and PGO ship in one build, even a reproducible gain cannot separate their contributions.
+
+- **Phase A**. Compare `S0+B0 -> S1+B0` first. Rewrite only the loop under the original build configuration and record changes in function addresses and hot code size.
+- **Phase B**. Compare `S1+B0 -> S1+B1` next. Freeze the accepted loop logic and train PGO on inputs separate from confirmation. Inlining and vectorization can also change, so report a build gain unless the layout effect is isolated. See [B16 Frontend Fetch and Code Layout](/ref/bottlenecks/#code-layout-frontend).
+- **End to end**. Compare `S0+B0 -> S1+B1` directly on fresh data. If each phase cuts time by 10%, 100 ns becomes 90 ns and then 81 ns, a 19% total reduction. The actual gain still requires an independent measurement.
+
+### 7.7 Rule helpers and project runners {#helpers}
+
+**The project runner builds, schedules, measures and makes statistical decisions.** The bundled scripts process supplied data. The standard-library suite for all three passed 53/53 tests.
+
+- `scripts/line_state.py` persists snapshots and appends and queries ledger events.
+- `scripts/decision_check.py` provides 10 pure rule helpers with no third-party dependencies. They check candidate state, lineage, costs, artifact identity, host noise, event coverage and mutation outcomes.
+- `scripts/render_convergence_chart.py` renders supplied TSV data. It no longer hardcodes domain fields and leaves the footer blank unless given `--footer`.
+
+### 7.8 Literature and companion paper {#literature}
+
+- [`references/literature.md`](https://github.com/Jasper-aa64/performance-optimization-skill/blob/main/references/literature.md) groups 29 entries by mechanism. The 27 scholarly sources include BOLT and Propeller. The other two entries document GCC and Mull.
 - [promotion-gate-audit](https://github.com/Jasper-aa64/promotion-gate-audit) hosts the companion paper and reproducible audit of paired confirmation and line-wide inference.

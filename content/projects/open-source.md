@@ -4,7 +4,7 @@ date: 2026-12-11
 slug: "open-source"
 description: "Pull requests to open-source projects, each with the problem, the impact, the fix and how it was checked. One so far: WonderTrader #318, where subscribing to forward-adjusted prices delivered backward-adjusted ones."
 summary: "Pull requests to open-source projects: the problem, the impact, the fix and how it was checked. WonderTrader #318: a forward-adjusted subscription delivered backward-adjusted prices because of an off-by-one after stripping the suffix."
-weight: 3
+weight: 13
 toc: true
 ---
 This page records pull requests to open-source projects: the problem, the impact, the fix and how it was checked. The PR page has the current status.

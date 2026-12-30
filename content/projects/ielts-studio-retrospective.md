@@ -3,7 +3,7 @@ title: "IELTS: Retrospective"
 date: 2026-10-30
 slug: "ielts-studio-retrospective"
 description: "Seven months and 744 commits: from a C++/Qt interview prototype to an IELTS command line, a website, and a Qt desktop shell around the web app. On the C++ side, the IELTS version reused the classes but not the threading model, and native_voice stopped at the device layer; at the end of October the approach changed to fixing the connection layer first and writing a content-free voice session on top, and the next day the interview's pressure mode became the first real-time voice in the product. On the web side, the slowness was the Codex CLI cold start, audio tearing was misdiagnosed twice, and scoring got stuck because two places decided failure."
-weight: 2
+weight: 12
 toc: true
 ---
 This is the retrospective for [IELTS](../ielts-studio-structure/). What the code looks like now and what is wrong with it is listed in section 5 of the structure post; this post is about how those problems came about and what I would do next time. The conclusions first:

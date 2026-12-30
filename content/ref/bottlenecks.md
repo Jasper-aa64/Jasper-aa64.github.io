@@ -2,7 +2,7 @@
 title: "Performance Bottlenecks: Signals, Causes, Fixes"
 description: "One card per common performance bottleneck: what perf shows, why it is slow, how to fix it, how to confirm the fix, and a link to the post that explains the mechanism. The last two parts cover the traps to avoid from the start in new code, and letting a program pick its instruction set on each CPU."
 date: 2026-10-22
-lastmod: 2026-10-22
+lastmod: 2026-12-30
 slug: "bottlenecks"
 weight: 30
 toc: true
@@ -13,7 +13,12 @@ math: true
 
 Once [perf](/posts/low-latency-perf-profiling/) has found the hot spot, the next step is recognizing which bottleneck it is and how to fix it. This page writes each common bottleneck as a card: the signal is what you see in perf or in the source, the cause is why it is slow, the fix is how to change it, verify is how to confirm the fix, and the mechanism links to the post on this site that explains it.
 
-This material belongs to Intel's open-source performance-patterns ([intel/intel-performance-skills](https://github.com/intel/intel-performance-skills), commit 3e33aec, MIT license). The thresholds and speedups on the cards are the original's numbers and were not re-measured on my own machines; the serial accumulator is the exception, measured in [the perf special, 4.6](/posts/low-latency-perf-profiling/#demo-fix).
+B1–B14 come from Intel's performance-patterns ([intel/intel-performance-skills](https://github.com/intel/intel-performance-skills), commit `3e33aec`, MIT license). Thresholds and speedups follow the original. Only the serial accumulator was remeasured here, in [the perf guide, 4.6](/posts/low-latency-perf-profiling/#demo-fix).
+
+This site contributed two cards absent from Intel's performance-patterns.
+
+- {{% bottleneck-ref "unpredictable-branch" %}} uses the break-even point measured in [#7 Branch Prediction](/posts/branch-prediction-branch-optimization/).
+- {{% bottleneck-ref "code-layout-frontend" %}} draws on the Intel optimization manual and the BOLT and Propeller papers.
 
 ## 1. From Signal to Bottleneck: A Lookup Table {#lookup}
 

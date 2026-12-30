@@ -4,6 +4,7 @@ date: 2026-12-26
 slug: "orderbook-optimization"
 description: "Two optimization stories from one order book project. In the core book engine, 2 of 15 steps account for about 80% of the sparse speedup, which took the median from 40.09 / 53.41 to 10.28 / 13.70 ns per tick. In market-data decode and ingress there was no single big win: four kinds of change each contributed about a quarter of the drop from 41.01 / 41.53 to 14.56 / 14.86 ns per frame. With convergence charts, rejected ideas and the state in which each line stopped."
 weight: 6
+parent_track: "track-optimization"
 toc: true
 ---
 
