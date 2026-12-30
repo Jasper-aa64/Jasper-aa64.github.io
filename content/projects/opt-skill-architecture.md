@@ -1,13 +1,13 @@
 ---
-title: "PerfHone 0.0: Architecture & Workflow"
-date: 2026-12-28
+title: "PerfHone 0.1: Architecture & Workflow"
+date: 2026-12-30
 slug: "opt-skill-architecture"
-description: "How PerfHone 0.0 (perf-hone) runs a performance optimization line, from L0–L3 diagnosis and Fast/Fine confirmation to change-triggered checks, automatic recovery and a fresh final comparison."
+description: "How PerfHone 0.1 (perf-hone) runs a performance optimization line, from L0–L3 diagnosis and Fast/Fine confirmation to host noise checks, event coverage, automatic recovery and a fresh final comparison."
 weight: 7
 toc: true
 ---
 
-This page describes **PerfHone 0.0** (`perf-hone`) of [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill). The skill defines the evidence required for a decision. Each project supplies the runner that collects it and enforces the rules. The [workflow history](/projects/opt-skill-evolution/) explains the changes. The [statistical model](/projects/promotion-gate-modeling/) and [audit data](https://github.com/Jasper-aa64/promotion-gate-audit) cover the limits of the verdict.
+This page describes **PerfHone 0.1** (`perf-hone`) of [performance-optimization-skill](https://github.com/Jasper-aa64/performance-optimization-skill). The skill defines the evidence required for a decision. Each project supplies the runner that collects it and enforces the rules. The [workflow history](/projects/opt-skill-evolution/) explains the changes. The [statistical model](/projects/promotion-gate-modeling/) and [audit data](https://github.com/Jasper-aa64/promotion-gate-audit) cover the limits of the verdict.
 
 ## 1. Problem and Design Boundary
 
@@ -183,6 +183,7 @@ An optimization line moves through five stages and returns to stage 2 after each
 1. **Layers by reading time**
    - **Always in context**: a one-sentence `description`, used to decide whether the skill applies.
    - **Read when triggered**: `SKILL.md`, with the scope, evidence modes, L0–L3 diagnosis, contract items and landing rules.
+   - **Literature.** The 272-line `SKILL.md` links to [`references/literature.md`](https://github.com/Jasper-aa64/performance-optimization-skill/blob/main/references/literature.md), which groups 25 scholarly sources by mechanism.
    - **Read on condition**: one reference spec, the project adapter, one section of the blog, or one bottleneck card.
    - **Rarely read**: the posts behind a card and the raw experiment records.
 
@@ -196,6 +197,7 @@ An optimization line moves through five stages and returns to stage 2 after each
    - **Contract and acceptance.** Fix the workload, metric, build, host, permitted changes, checks, budget and stop rules. Validate the measurement before using any numbers.
    - **Diagnosis.** Start at L0 and use existing evidence to choose which of L1–L3 needs investigation.
    - **Hypothesis.** Explain one avoidable cost using the profile, source and a matching card if available.
+     - **Two-step candidate.** Opt in at opening and declare the refactor and dependent speedup together. Check the preparation locally. Charge both patches, confirm the combination against the last landing and land or drop both. A valid failure counts as one miss.
    - **Decision.** Verify outputs, screen variants, confirm at most one on fresh pairs and check guards. Run the required checks on the exact tree before landing.
    - **Stop and re-measure.** Each landing updates the baseline. At a stop, compare endpoints or interleave the full chain according to the contract.
 
@@ -255,6 +257,7 @@ An optimization line moves through five stages and returns to stage 2 after each
 
 1. **Show that the measurement entry is reliable**
    - **A/A**: the same build runs as both arms, and the interval of the difference should contain 0.
+   - **Build identity.** Log executable SHA-256 for every build and arm. Identical digests count as one build.
    - **Sensitivity**: a deliberate slowdown of a declared size must be detected.
    - **The timed path is the checked path**: a checksum of the final state, taken after the timer stops, must be equal across the checked run and every timed arm. Otherwise the check may cover code that was never timed.
 
@@ -265,12 +268,15 @@ An optimization line moves through five stages and returns to stage 2 after each
    | Trigger | Required checks |
    |---|---|
    | Opening | Pass the clean baseline first. Run every behavioral mutant and a deliberate fault that verifies sanitizer detection. |
-   | Before timing | Build, unit tests, applicable fuzz cases and replay against the oracle. Check the post-timer hash for every arm. |
-   | Ordinary edit after confirmation | Check every rule for applicability. Run mutants for affected invariants, indirect callers and shared state. |
+   | Before timing | Build, run unit tests, differential fuzzing and oracle replay. Dry-run all mutation rules without compiling mutants. Verify each arm’s post-timer hash. |
+   | Ordinary edit after confirmation | Run mutants for affected invariants, indirect callers and shared state. |
    | Oracle, harness, representation or invariant change | Run the full affected suite. Re-accept any changed measurement entry. |
    | Final acceptance and pre-merge | Run all correctness, sanitizer and mutation checks without caching on the exact tree. |
 
-   - **Mutants.** Port stale rules. A compilation or infrastructure failure cannot count as detection. If a fault escaped, repair the checks and revisit affected landings.
+   - **Event coverage.** Use same-key sequences in differential fuzzing. Freeze minimum complete counts per critical event. Missing coverage is `INFRA`. An incorrect result is `FAIL`.
+   - **Behavioral anchors.** Keep one core fault per risk. Only the intended check detecting it counts as `KILLED`. Stale rules, build failures and timeouts are `INFRA`. Port stale rules and revisit affected landings after missed faults.
+   - **Optional Mull.** Run incremental LLVM IR mutations on `git diff` lines before landing.
+   - **Optional Alive2.** Check pure local rewrites for bounded equivalence in both directions and new undefined behavior.
    - **Sanitizers.** After confirmation, test the exact tree once before landing. Only low-risk changes qualify for a short subset. Indexing, overflow, parsing, raw buffers, aliasing, alignment or lifetime risks require full representative ASan/UBSan replay and boundary tests.
    - **Concurrency.** In every mode, concurrent changes require full replay with real threads under load and a separate TSan build or equivalent. A sanitizer report blocks landing. A repair needs fresh confirmation.
 
@@ -288,6 +294,9 @@ An optimization line moves through five stages and returns to stage 2 after each
    - **$\delta$ is not a landing threshold**: it only sets the number of rounds, and no rounds are added because a result came close.
    - **Fast / Fine.** If using two tiers, predeclare both detectable effects and a selection rule covering every case before screening. Fix both sample sizes from the worst relevant A/A standard deviation and verify each with a known slowdown. Fast covers qualifying large gains. Small and ambiguous cases use Fine. Lock the tier before the first fresh pair. A valid miss ends the candidate without extending, retrying or switching tiers.
    - **Independent guard sizes.** Set each guard’s pair count from its own variability and the regression it must detect beyond tolerance. Collect those pairs in the same session even if Fast needs fewer.
+   - **Host noise.** At screen or confirmation end, if paired SD reaches the preset trigger (e.g. three times the larger of opening A/A SD and timer resolution), run two extra A/A pairs with the same baseline executable.
+     - **Both absolute differences reach the trigger.** Log `INFRA / HOST_NOISY`, invalidate and pause. Charge cost without a miss.
+     - **Either falls below it.** Keep the original rule. Wide intervals alone never justify retries.
 
 4. **Three outcomes**
    - **Accepted**: the whole interval lies on the faster side, and every check and guard holds.
@@ -301,7 +310,7 @@ An optimization line moves through five stages and returns to stage 2 after each
 6. **Guard metrics carry a tolerance**
    - **Scope**: memory, startup time, CPU used by other threads, throughput, and the other tail of the distribution.
    - **Judgment**: a guard fails only when its whole interval is beyond the tolerance on the worse side.
-   - **No tolerance**: the guard is reported and does not affect the verdict. Peak RSS is reported by default rather than enforced via a hardcoded cutoff (anti-example: Line 4b's zero-tolerance RSS gate false-killed 12 candidates—including confirmed wins—on 4–8 KB of OS page jitter); set a hard memory ceiling only when the project explicitly requires one.
+   - **Guards without tolerances are report-only.** Report peak RSS by default. If explicitly requested, allow the larger of a relative tolerance and a byte floor, e.g. `max(5% of baseline RSS, 1 MiB)`.
 
 7. **Two limits on interpretation**
    - **Workload distance is stated per major cost**: a test workload can be closer to production on one cost and further away on another, so it is never called "closer" overall.
@@ -331,6 +340,7 @@ An optimization line moves through five stages and returns to stage 2 after each
      - Persist verdicts, evidence paths and costs automatically. Replace `state.json` atomically and append each event to `ledger.jsonl`, including failed attempts.
      - Reject stale or incomplete records before advancing or landing.
    - **Output stays short.** Keep full logs on disk. Return `PASS`, `FAIL` or `INFRA` with the log path and first error on failure. Infrastructure costs count against budget but never as a rejected idea or detected mutant. No hard cap applies to state size or reading source, disassembly and history. Use `find --limit 0` in `scripts/line_state.py` for all matches.
+   - **Baseline defects.** Record reproduction evidence separately and keep fixes out of optimization patches.
    - **Timing reuse requires a complete key.** After a test-only edit, reuse only a completed run of the same candidate, citing its run ID. Missing or changed fields force new timing.
      - Both benchmark binary hashes, baseline revision, inputs, seeds, pacing and reset.
      - Loaded runtime dependencies, environment and observed host configuration.

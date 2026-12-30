@@ -1,17 +1,17 @@
 ---
-title: "PerfHone 0.0：流程演进"
-date: 2026-12-28
+title: "PerfHone 0.1：流程演进"
+date: 2026-12-30
 slug: "opt-skill-evolution"
-description: "从跑分误判到 PerfHone 0.0，按六个阶段讲清性能优化流程怎样改进计时与验证，为什么恢复连续会话、取消默认硬编码 RSS 门禁，以及怎样按 L0–L3 定位瓶颈、核对尾延迟和跨核交接。"
+description: "从跑分误判到 PerfHone 0.1，按七个阶段讲清为什么保留固定配对、怎样识别主机噪声，以及如何用事件模板减少变异测试的维护成本。"
 weight: 8
 toc: true
 ---
 
-在订单簿优化中，淘汰一个想法只要两分钟，确认一次改动却可能花半小时。哪些检查值得花这笔时间，哪些可以换种做法？下面按六个阶段回看。现行规则见[架构与工作流](/zh/projects/opt-skill-architecture/)，误差来源见[门禁的统计建模](/zh/projects/promotion-gate-modeling/)。
+在订单簿优化中，淘汰一个想法只要两分钟，确认一次改动却可能花半小时。哪些检查值得花这笔时间，哪些可以换种做法？下面按七个阶段回看，最后一轮是 PerfHone 0.1。现行规则见[架构与工作流](/zh/projects/opt-skill-architecture/)，误差来源见[门禁的统计建模](/zh/projects/promotion-gate-modeling/)。
 
 > 每次提速都要能复测，改错了也要有测试能检出。
 
-<svg viewBox="0 0 800 476" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="性能优化流程的六个阶段，从 AI 跑分到统一执行器与分层检查，再到 PerfHone 0.0 的连续会话、L0–L3 诊断和低延迟验证。" style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
+<svg viewBox="0 0 800 548" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="七个阶段，从 AI 跑分到 PerfHone 0.1 的噪声哨兵、事件覆盖与构建去重。" style="display:block;width:800px;max-width:100%;height:auto;margin:1em auto;font-family:'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',ui-sans-serif,system-ui,sans-serif">
   <style>
     .ose-bg  { fill: #fbfaf7; }
     .ose-hdr { fill: #6b6558; font-size: 11.5px; font-weight: 700; }
@@ -40,11 +40,11 @@ toc: true
   :root:is([data-theme="dark"], [data-theme="black"]) .ose-arr { stroke: #a19caf; }
   :root:is([data-theme="dark"], [data-theme="black"]) .ose-ah  { fill: #a19caf; }
   </style>
-  <rect class="ose-bg" width="800" height="476" rx="10"/>
+  <rect class="ose-bg" width="800" height="548" rx="10"/>
   <text class="ose-hdr" x="20" y="30">阶段</text>
   <text class="ose-hdr" x="164" y="30">问题</text>
   <text class="ose-hdr" x="488" y="30">改法与结果</text>
-  <path class="ose-ln" d="M84 74V426"/>
+  <path class="ose-ln" d="M84 74V496"/>
   <rect class="ose-s0" x="18" y="44" width="132" height="60" rx="7"/>
   <text class="ose-hd" x="28" y="68">S0 起点</text>
   <text class="ose-mut" x="28" y="88">朴素 AI 跑分循环</text>
@@ -100,7 +100,7 @@ toc: true
   <rect class="ose-s2" x="486" y="324" width="298" height="60" rx="6"/>
   <text class="ose-t" x="496" y="348">统一执行器输出裁决，按风险分层检查</text>
   <text class="ose-t" x="496" y="368">实测每小时 1.1 → 3.9 → 约 5.2 个假设</text>
-  <rect class="ose-s3" x="18" y="394" width="132" height="60" rx="7"/>
+  <rect class="ose-s2" x="18" y="394" width="132" height="60" rx="7"/>
   <text class="ose-hd" x="28" y="411">S5 PerfHone 0.0</text>
   <text class="ose-hd" x="28" y="429">流程精简与诊断漏斗</text>
   <text class="ose-mut" x="28" y="445">低延迟验证</text>
@@ -110,11 +110,27 @@ toc: true
   <text class="ose-t" x="172" y="444">症状平铺，缺少低延迟检查</text>
   <path class="ose-arr" d="M464 424H480"/>
   <polygon class="ose-ah" points="486,424 478,420 478,428"/>
-  <rect class="ose-s3" x="486" y="394" width="298" height="60" rx="6"/>
+  <rect class="ose-s2" x="486" y="394" width="298" height="60" rx="6"/>
   <text class="ose-t" x="496" y="408">连续会话 · Core / Paper/Audit / 低延迟</text>
   <text class="ose-t" x="496" y="421">Fast/Fine 确认 · 按改动触发变异测试</text>
   <text class="ose-t" x="496" y="434">L0–L3 · 完整键缓存 · 尾延迟检查</text>
   <text class="ose-t" x="496" y="447">SKILL.md 行数减少 32.5%</text>
+  <rect class="ose-s3" x="18" y="464" width="132" height="64" rx="7"/>
+  <text class="ose-hd" x="28" y="482">S6 PerfHone 0.1</text>
+  <text class="ose-hd" x="28" y="501">主机噪声哨兵</text>
+  <text class="ose-mut" x="28" y="518">事件覆盖与构建去重</text>
+  <rect class="ose-box" x="162" y="464" width="302" height="64" rx="6"/>
+  <text class="ose-t" x="172" y="478">主机中途变吵，浪费测量预算</text>
+  <text class="ose-t" x="172" y="492">上百条手工变异难维护</text>
+  <text class="ose-t" x="172" y="506">逐步确认会淘汰准备性重构</text>
+  <text class="ose-t" x="172" y="520">重复构建被当作独立布局</text>
+  <path class="ose-arr" d="M464 496H480"/>
+  <polygon class="ose-ah" points="486,496 478,492 478,500"/>
+  <rect class="ose-s3" x="486" y="464" width="298" height="64" rx="6"/>
+  <text class="ose-t" x="496" y="478">HOST_NOISY 哨兵</text>
+  <text class="ose-t" x="496" y="492">事件模板 · Mull 增量变异 · Alive2</text>
+  <text class="ose-t" x="496" y="506">两步原子候选 · SHA-256 构建去重</text>
+  <text class="ose-t" x="496" y="520">按机制索引 25 篇文献</text>
 </svg>
 
 ## 1. 起点：直接让 AI 改代码跑分，为什么很快失真
@@ -283,3 +299,57 @@ toc: true
 
 - [代码布局漂移和整线多重检验](/zh/projects/promotion-gate-modeling/)由 `promotion-gate-audit` 继续研究。写好审计方案，还不能量化自适应搜索中整条线的误落地概率。
 - 连续会话与轮换会话还需在负载、起始版本、模型设置、预算和执行器版本一致时做对照。单看 Line 3 无法分离轮换的影响。
+
+## 7. 第六轮升级：PerfHone 0.1——噪声哨兵、正确性减负与为什么拒绝复杂统计
+
+### 7.1 为什么 Core 保留固定配对，不直接用随时可停的 E-value 或把误差预算平分给 20 步
+
+1. **多看一轮和多试一个候选，都会增加误放机会。**
+   - **同一候选。** 约定确认 16 对，即使第 7 对就看出大幅提速，也要跑完。若每轮都算普通 95% 双侧区间，一旦整个区间落在零以下就停，零效果补丁只需碰上一次有利波动。原来单次向快侧误判的 2.5% 就不再适用。
+   - **同一条线。** 假设 20 个无效候选相互独立，每个误放率都是 2.5%。全部避开误放的概率是连续乘 20 次 0.975，所以至少误放一次的概率是 $1-0.975^{20}\approx40\%$。
+
+2. **随时可停的关键是每一把都公平。** 把零效果补丁想成一场公平赌局。1,000 人各带 1 元，每把结束都能看钱包，达到 40 元就离场并保留余额。无论之前发生过什么，下一把的平均回报都不能超过本金，余额也不能为负。
+   - **为什么能反复看？** 把离场者的钱也算上，任意轮结束时总额的期望最多是 1,000 元。每个撞线者至少占 40 元，所以撞线人数的期望最多是 $1000/40=25$ 人。单场可能超过 25 人，但每个从 1 元起步的人最终撞线的概率至多是 $1/40=2.5\%$。每轮余额就是衡量证据强度的 E-value，整条余额序列称为 E 过程。
+   - **大提速。** 假设有利一轮乘 1.8，不利一轮乘 0.2，零效果时两种结果各占一半，平均倍率恰好是 1。连续七轮有利，余额沿 `1 → 1.8 → 3.24 → … → 61.2` 增长，第 6 轮只有 34.0，第 7 轮才超过 40，可以合法早停。
+   - **无效补丁。** 即使先连赢两把，下一把乘 0.2，余额也会从 3.24 降到 0.648。
+
+3. **开场噪声不能保证后半程的赔率公平。**
+   - **快速指数型。** 这种方法按开场抖动设赔率。Line 4c 中途的波动约为开场的 4.5 倍。原先极少见的大幅“提速”现在仅靠噪声也会频繁出现，高倍率回报使平均倍率可能超过 1。按这种漂移做离线压力模拟，20 步全无效的线里，**98.54%** 至少误放一次。实际 Line 4c 没有落地。
+   - **保守型。** 在噪声对称等假设下，可用 `tanh` 限制倍率，省去方差上界。每轮最多接近翻倍。若整线控错把门槛从 40 抬到 400，假设每轮余额乘 1.4，16 轮才约 218，第 18 轮才过线。
+
+4. **把 5% 平分给 20 步，每步只剩 0.25%。** 固定轮数下，门槛越严，越容易漏掉 1%–2% 的真提速。两关复查则只为少数过筛者追加计时。
+   - **独立复查的算例。** 假设两关各误放 2.5%，第二关用全新独立数据。单个无效补丁连过两关的概率是 $2.5\%\times2.5\%=0.0625\%$。20 个独立无效候选至少误放一次的概率降至 $1-(1-0.000625)^{20}\approx1.2\%$。
+   - **复查的边界。** 同一对二进制若因代码布局固定快了 1%，换一批计时样本仍可能快 1%。要分离这项偏移，得让两臂的布局独立变化。
+   - **Core 的实际规则。** 初筛可以宽松，不能把算例的 1.2% 当作整线保证。每个假设最多选一个变体，按预设规则锁定 Fast 或 Fine，用全新固定对数确认，不临时加轮或换档。
+   - **Paper/Audit 的控错目标。** 随时可停和在线分配误差预算只在该模式下研究。要限制整线至少误放一次的概率，用族错误率（FWER）。`e-LOND` 控制的是已放行结果中错误占比的期望（FDR）。
+
+### 7.2 实时主机噪声哨兵（`HOST_NOISY`）
+
+Line 4c 的开场 A/A 合格，半途噪声却明显增大。继续测会消耗预算，也可能把主机波动计成连续失败。0.1 在筛选和确认结束时、裁决前检查配对差值的标准差。
+
+1. **开线固定阈值。** 例如取开场 A/A 配对标准差和计时分辨率中较大者的 3 倍。假设前者为 2 ns，后者为 1 ns，达到 6 ns 就用**同一基线二进制**在相同条件下补测两对 A/A，诊断数据不并入估计。
+2. **逐对比较绝对差值。**
+   - **7 ns、8 ns。** 两对都达到 6 ns，记 `INFRA / HOST_NOISY`，本阶段作废并暂停。成本照计，miss 不增加。A/A 恢复且合约允许时才能重测。
+   - **7 ns、2 ns。** 有一对低于阈值，保留原裁决，标记候选自身波动可能较大。两对不足以确定成因，区间宽本身不构成重试理由。
+
+### 7.3 同键事件模板与可选的 Mull 增量变异、Alive2 验证
+
+1. **差分 Fuzz 要统计完整事件。** 随机生成器若总换订单号，跑一百万次也可能一次都没撤掉部分成交后的余量。用同一订单号依次下单 10 股、成交 4 股、撤掉剩余 6 股，对照独立模型检查价位数量。预先约定每个种子至少完成 10 次，分别记录前置条件、动作和结果断言。生成不足记 `INFRA`，候选状态错误记 `FAIL`。
+2. **只维护少量核心行为锚点。** 上百条静态 `sed` 替换在重构后可能成批 `BROKEN`。每类风险保留一个故意错误。原版先通过，指定检查确实检出该错误才记 `KILLED`。变异编译失败、超时或框架故障一律记 `INFRA`。
+3. **按改动选用 LLVM 工具。**
+   - **Mull。** 合并前按实际基线的 `git diff` 选行，增量生成 LLVM IR 变异体，复核幸存者是否语义等价。间接调用方和共享状态仍需检查。
+   - **Alive2。** 对纯局部算术、位运算或 SIMD 改写，在声明的输入和展开界限内检查是否引入未定义行为（UB）。验证等价要双向检查。超时或不支持的 IR 不能作为证明。
+
+### 7.4 两步垫脚石候选、语义剖析摘要与构建身份去重
+
+1. **准备重构和依赖它的提速一起裁决。** 单独拆出循环可能没有收益，后续向量化才有。开线时可启用两步原子候选，预先声明两步，无需引入蒙特卡洛树搜索（MCTS）。准备步骤只在本地验正确性。组合改动相对上次落地版本筛选、独立确认并检查护栏和最终代码树，一起落地或一起放弃。两步都计成本和补丁数，有效失败只计一次 miss。
+   - **死路归因。** 记录预计节省、抵消收益的开销或失效假设、已用预算和重试所需的新证据。原因未知就注明。
+2. **剖析摘要说明耗时来源。** 写清热点函数、占比及分母、疑似开销、指令数和内联变化，附原始记录。函数微基准或局部插桩只用于排序，保留合约负载筛选。最终确认和计时护栏都用完整无插桩二进制的新配对。
+3. **峰值 RSS 默认只报告。** 显式启用增长护栏时，容差可取 `max(基线 RSS × 5%, 1 MiB)`。基线 8 MiB 时允许增长 1 MiB，避免小基数放大页级抖动。
+4. **每次构建和每个测量臂都登记可执行文件 SHA-256。** Line 4b/4c 曾有 5 条记录摘要相同，只能算一份构建，无法据此估计布局差异。
+5. **基线缺陷单独登记。** 先在未改版本复现，保留触发输入和证据，修复另行提交，避免把行为修正算作提速。
+
+### 7.5 参考文献与配套论文仓库
+
+- [`references/literature.md`](https://github.com/Jasper-aa64/performance-optimization-skill/blob/main/references/literature.md) 按机制索引 25 篇经核验的学术文献，另列 Mull 文档。具体阈值由项目设定。
+- [promotion-gate-audit](https://github.com/Jasper-aa64/promotion-gate-audit) 收录配套论文和可复现审计，讨论配对确认与整线推断的边界。
