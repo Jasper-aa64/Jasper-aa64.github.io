@@ -7,7 +7,7 @@ weight: -2
 toc: true
 ---
 
-这一页是简历原文，留有**专业技能、实习经历、项目 1、项目 2**，以及待收尾定稿的**项目 3（草案）**，**每一句都能点**：
+这一页是简历原文，留有**专业技能、实习经历、项目 1、项目 2、项目 3**，**每一句都能点**：
 
 - **技能行**：每个词点进去是讲它的博客；行末的“问答”是这一行最可能被问的题（[技能行](/zh/interview/cv-skills-review/)）。
 - **实习、项目**：每一句点进去是这一句的讲法；行末的“代码”是能跑的完整代码，没有“代码”的那几句是做法和数字，点进去看怎么讲。
@@ -24,7 +24,7 @@ toc: true
 
 **并发编程**：熟悉[多线程](/zh/ref/thread-sync/)与 [lock-free 无锁编程](/zh/posts/lock-free-queue-logger-micro-batching/)，掌握 [std::atomic 与内存序](/zh/posts/memory-ordering-false-sharing-dependency-chains/#release-acquire)、[互斥锁、条件变量](/zh/ref/thread-sync/#2-互斥锁同一时刻只放一个线程进去)、[线程池](/zh/ref/thread-pool-future/#3-线程池)；理解 [lock-free / wait-free 的进度保证](/zh/posts/wait-free-sticky-counter/#11-进度保证锁lock-freewait-free-差在哪)，熟悉 [SPSC 无锁队列](/zh/posts/lock-free-queue-logger-micro-batching/#spsc)、[SPMC 广播队列](/zh/interview/md-feed-spmc/#ring)、[自旋锁（TTAS、票据锁、MCS）](/zh/posts/spinlock-implementation/#1-自旋锁怎么写从-cas-循环到-ttas-和-pause)、[共享内存通信](/zh/ref/ipc/#3-共用物理页共享内存)与 [micro-batching](/zh/posts/lock-free-queue-logger-micro-batching/#micro-batching)。　→ [问答](/zh/interview/cv-skills-review/#concurrency)
 
-**系统编程**：熟悉 Linux 系统编程（[进程与 IPC](/zh/ref/ipc/)、[epoll](/zh/ref/epoll-internals/)、[mmap](/zh/interview/md-feed-spmc/#shm)、[虚拟内存与缺页](/zh/ref/new-malloc-page-fault/#4-第一次写缺页才拿到物理页)）；了解 [TCP/IP](/zh/ref/tcp-states/)、[HTTP](/zh/ref/http-basics/)、[WebSocket](/zh/interview/cv-projects/#av-wss)。　→ [问答](/zh/interview/cv-skills-review/#system)
+**系统编程**：熟悉 Linux 系统编程（[进程与 IPC](/zh/ref/ipc/)、[epoll](/zh/ref/epoll-internals/)、[mmap](/zh/interview/md-feed-spmc/#shm)、[虚拟内存与缺页](/zh/ref/new-malloc-page-fault/#4-第一次写缺页才拿到物理页)）；熟悉 [TCP/UDP](/zh/ref/tcp-states/)、[UDP 组播、非阻塞 socket 与 recvmmsg](/zh/ref/socket-programming/)，了解[内核旁路与 DPDK 原理](/zh/ref/kernel-bypass-dpdk/)、[HTTP](/zh/ref/http-basics/)、[WebSocket](/zh/interview/cv-projects/#av-wss)。　→ [问答](/zh/interview/cv-skills-review/#system)
 
 **性能分析**：熟练使用 [perf](/zh/posts/low-latency-perf-profiling/)、[Valgrind](/zh/posts/low-latency-valgrind/)、火焰图做性能剖析与[汇编级分析](/zh/interview/cv-skill/#triage-perf-three)；掌握[基于 TSC 的延迟测量](/zh/posts/tsc-latency-measurement/)与[分位数统计](/zh/posts/trading-system-latency-metrics/#12-统计指标看分布不看平均)；使用 [ASan/UBSan](/zh/ref/sanitizers/)、GTest 保障正确性；熟悉 CMake、vcpkg、Git。　→ [问答](/zh/interview/cv-skills-review/#tools)
 
@@ -223,35 +223,27 @@ toc: true
 
 → 代码：[Pimpl](/zh/interview/cv-projects/#quality-pimpl)、[测试](/zh/interview/cv-projects/#quality-test)
 
-## 5. 项目 3：深交所逐笔订单簿与行情接入（草案） {#project3}
+## 5. 项目 3：深交所逐笔行情接入与订单簿重建 {#project3}
 
-专页：[代码结构](/zh/projects/orderbook-structure/)、[工程复盘](/zh/projects/orderbook-retrospective/)（M4 优化收尾后定稿进正式简历）。
+专页：[项目 3 面试专页](/zh/interview/cv-orderbook/)（一条一节）；工程展开见[代码结构](/zh/projects/orderbook-structure/)、[工程复盘](/zh/projects/orderbook-retrospective/)、[性能优化](/zh/projects/orderbook-optimization/)。
 
-基于 C++20 实现的深交所 Level-2 逐笔行情接入与订单簿重建系统，覆盖[行情接收、协议解析、双路容错、逐笔建簿与本地撮合](/zh/projects/orderbook-structure/#1-整体架构)。
+[基于 C++20 实现深交所 Level-2 逐笔行情从收包解码、双路容错到订单簿重建的完整链路，通过三层对拍保证正确性，并围绕访存与计算路径完成两轮系统性性能优化](/zh/interview/cv-orderbook/#ob-overview)。
 
-### 5.1 订单簿数据结构与内存布局 {#p3-book}
+### 5.1 订单簿与内存布局 {#p3-book}
 
-[以涨跌停价为基址的平坦数组价位簿](/zh/projects/orderbook-structure/#2-底层订单簿arraybook-与-orderstore) + [64-bit 位图（`ctz`/`clz` `O(1)` 定位最优价）](/zh/projects/orderbook-structure/#2-底层订单簿arraybook-与-orderstore) + [同价位槽位双向链表与频道级平坦对象池（`OrderStore`）](/zh/projects/orderbook-structure/#2-底层订单簿arraybook-与-orderstore)，热路径零动态分配。
+[以涨跌停价为基址的平坦数组价位簿 + 64-bit 位图（`ctz`/`clz` `O(1)` 定位最优价）+ 同价位侵入式双向链表与预分配对象池（`OrderStore`），热路径零动态分配；撤单与成交按紧凑开放寻址哈希表定位并支持最优档队头快路径，`O(1)` 摘除](/zh/interview/cv-orderbook/#ob-book)。
 
-→ 设计取舍：[订单簿与逐笔重建层 7.1](/zh/projects/orderbook-structure/#71-订单簿与逐笔重建层)、[复盘第 1 节](/zh/projects/orderbook-retrospective/#1-m1-订单簿2026-12-14)
+### 5.2 逐笔重建与三层对拍 {#p3-rebuild}
 
-### 5.2 逐笔重建、撮合与三层对拍 {#p3-rebuild}
+[实现深交所逐笔委托/成交重建，支持“暂存等成交”与“本地撮合”双模式，覆盖五种市价单、开收盘集合竞价及创业板 2% 价格笼子；在主板（000001）与创业板（300750）共 57 万余条真实日内逐笔上完成三层对拍（交易所成交、Python 参照模型、9,480 张十档快照全一致），辅以 367 个单测、222 个变异测试与 ASan/UBSan 校验](/zh/interview/cv-orderbook/#ob-rebuild)。
 
-[实现深交所 Level-2 逐笔委托/成交重建，支持“暂存等成交”与“本地模拟撮合”双模式切换](/zh/projects/orderbook-structure/#replay)，覆盖[五种市价单与本方最优](/zh/projects/orderbook-structure/#42-五种市价单与本方最优)、[集合竞价](/zh/projects/orderbook-structure/#43-集合竞价)与[创业板 2% 价格笼子](/zh/projects/orderbook-structure/#41-创业板价格笼子pricecagesz)；经[逐笔成交、参照模型、交易所十档快照三层对拍](/zh/projects/orderbook-retrospective/#29-三层对拍)及[单元测试、模糊测试与 ASan/UBSan/TSan 验证](/zh/projects/orderbook-structure/#6-离线验证与脚手架)。
+### 5.3 行情接入、双路容错与冷热隔离 {#p3-feed}
 
-→ 坑与边界：[复盘第 2 节](/zh/projects/orderbook-retrospective/#2-m2-重建2026-12-16)、[与上交所差异](/zh/projects/orderbook-structure/#44-与上交所的差异暂未实现)
+[按深交所 Binary 规范实现无 UB 流式解码与 A/B 双路组播仲裁（双路越过缺口或宽限期超时才触发补包）；经双 SPSC 无锁队列将非阻塞 TCP 390094 重传隔离到冷线程，热核私有在途计数实现无缺口零跨核访问，冷核以 1:1 结束标记与背压队列防泄漏防阻塞；统一 `poll` 接口封装 `recvmsg`、`recvmmsg` 与 DPDK PMD 三种收包后端（含离线 pcap 端到端对拍）](/zh/interview/cv-orderbook/#ob-feed)。
 
-### 5.3 行情接入、协议解析与容错架构 {#p3-feed}
+### 5.4 热点剖析与两条优化线 {#p3-opt}
 
-[按深交所 Binary 规范实现逐笔委托/成交、重传与心跳的流式解析](/zh/projects/orderbook-structure/#5-行情接入轻版与收包层m3)，[以逐字节大端移位替代结构体指针强转](/zh/posts/type-punning-calls-compiler-hints/#wire-struct)，[规避对象生存期、严格别名与未对齐访问 UB](/zh/posts/type-punning-calls-compiler-hints/#punning-need)；抽象 [`recvmsg` 阻塞、`recvmmsg` 忙轮询与 DPDK PMD 三种收包后端](/zh/projects/orderbook-structure/#5-行情接入轻版与收包层m3)；实现[单频道序号重组与 A/B 双路组播仲裁（双路越过缺口或独立宽限期超时才触发补发）](/zh/projects/orderbook-structure/#72-行情接入ab-仲裁与冷热分离)，通过 [SPSC 无锁队列将 TCP 补发隔离到冷线程，热核靠本地在途计数做到无缺口时零队列访问](/zh/projects/orderbook-structure/#72-行情接入ab-仲裁与冷热分离)。
-
-→ 复盘与补强：[M3 补强 4.3](/zh/projects/orderbook-retrospective/#43-m3-补强ab-双路组播仲裁与冷热线程分离2026-12-22)、[7 处边界缺陷审查 4.4](/zh/projects/orderbook-retrospective/#44-m3-独立审查暴露的-7-处边界缺陷与更正2026-12-22)
-
-### 5.4 热点剖析、访存优化与分段测量（M4 待定稿） {#p3-opt}
-
-〔待 M4 优化收尾后填入实测〕在真实逐笔回放上定位瓶颈，挑 2–3 条能讲清底层原理的访存/布局改动写百分比收益；附[收包 → 解码 → 重组 → 改订单簿的分段 P50/P99 对比](/zh/projects/orderbook-retrospective/#42-m4端到端分段延迟toolsm4_benchcpp)（注明环境与计时边界）。
-
-→ 已有记录：[优化实测 3.7](/zh/projects/orderbook-retrospective/#opt-results)
+[在单线程内存回放与护栏负载（稠密序号、双路 5% 随机丢包）上交替配对测量：核心订单簿通过紧凑哈希替代 130 MB 稀疏数组、消除 Store-to-Load Forwarding 停顿、精简价格笼子重复计算与最优档队头快路径，两只股票逐笔中位耗时均降 74.4%（稠密护栏降 42.5% / 42.9%，峰值内存降 50.7% / 39.7%）；M3 解码接入通过 SSE2 `psadbw` 校验和、寄存器直写去复制、按序快路径与无分支定长解码，单帧耗时降 64.5% / 64.2%（丢包护栏降 60.4% / 60.0%）](/zh/interview/cv-orderbook/#ob-opt)。
 
 ## 6. CV 上没写、讨论过的知识点 {#extra}
 
