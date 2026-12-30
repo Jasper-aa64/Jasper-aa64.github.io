@@ -9,7 +9,7 @@
     metrics: ["5.606 → 2.283 ns/B (−59.3%)", "Beam 2.634 ns/B (−53.3%)", "峰值内存无增长"]
     details:
       - 单链胜者 s10（深度 8）叠加了融合裁边与引号解码、行移动与列宽预留、查表成段扫描、读缓冲零拷贝直建字段、解析期缓存 isspace、按首块密度预分配 mData、引号状态表与同块 CRLF 合并。
-      - 3 槽 Beam 胜者 b10（深度 4，无跨槽融合）从 5.637 降至 2.634 ns/byte（−53.3%），峰值 RSS 略降 56 KB；其同池正交改动 b03 与 b11 因无融合约定未合入，下一步将单独验证跨槽融合收益。
+      - 3 槽 Beam 胜者 b10（深度 4，无跨槽融合）从 5.637 降至 2.634 ns/byte（−53.3%，峰值 RSS 降 56 KB）；随后只合入 Beam 自身槽位的 b10+b11+b03 产出 b_fusion（115 CTest + ASan/UBSan 全过），留出集降幅提至 −57.3%（2.425 ns/byte），与 s10 的直接同场差距从 +0.491 缩至 +0.126 ns/byte（缩小 74%）。
       - 全程 WSL1 单核绑核 10、g++ 15.2 -std=c++17 -O3 -DNDEBUG，留出集 seed 73 全新 N=22 配对均通过 95% 置信区间验收。
   en:
     stage: rapidcsv · Exp B
@@ -19,7 +19,7 @@
     metrics: ["5.606 → 2.283 ns/B (−59.3%)", "Beam 2.634 ns/B (−53.3%)", "Flat peak RSS"]
     details:
       - Single winner s10 (depth 8) stacked fused trim/unquote, row move & reserve, table-driven bulk scans, direct read-buffer field construction, cached isspace, first-chunk mData reserve, quote-state tables, and same-chunk CRLF handling.
-      - No-fusion 3-slot Beam winner b10 (depth 4) dropped 5.637 to 2.634 ns/byte (−53.3%, −56 KB peak RSS); orthogonal siblings b03 and b11 stayed in separate slots and will be tested via an explicit fusion step next.
+      - No-fusion 3-slot Beam winner b10 (depth 4) dropped 5.637 to 2.634 ns/byte (−53.3%, −56 KB peak RSS). A follow-up within-arm fusion b_fusion (b10+b11+b03, passing all 115 CTests and ASan/UBSan) reached −57.3% vs v0 (2.425 ns/byte) and shrank the head-to-head gap vs s10 by 74% (+0.491 to +0.126 ns/byte).
       - Verified on WSL1 pinned to core 10 (g++ 15.2 -std=c++17 -O3 -DNDEBUG) over N=22 fresh AB/BA pairs on held-out seed 73.
   links:
     - label: {zh: PerfHone 0.1 进展, en: PerfHone 0.1 timeline}

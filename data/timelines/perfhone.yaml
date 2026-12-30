@@ -10,7 +10,7 @@
     details:
       - L0 校准一次通过：锁定 N=22，两组 A/A 均含零，+3% 减速探针均全正，2/2 故障注入均被 KILLED。
       - 留出集 seed 73（N=22 全新独立配对 + 115 Debug CTest + ASan/UBSan + 8 MiB 逐格对拍）：Single 胜者 s10 从 5.606 降至 2.283 ns/byte（95% CI [−3.500, −3.147]），Beam 胜者 b10 从 5.637 降至 2.634 ns/byte（95% CI [−3.101, −2.904]），峰值内存均无增长。
-      - 策略发现：rapidcsv 的优化多可正交叠加，无融合限制下 Single 叠加到深度 8，3 槽 Beam 最深只到深度 4（行移动预留 b03 与 isspace 缓存 b11 留在其他槽位），说明正交可叠加场景下 Beam 需要配合跨槽融合才占优。
+      - 策略发现：rapidcsv 的优化多可正交叠加，无融合限制下 Single 叠加到深度 8，3 槽 Beam 最深只到深度 4（行移动预留 b03 与 isspace 缓存 b11 留在其他槽位）。补充 1 步同臂跨槽融合 b_fusion（b10+b11+b03）后，相对 v0 提到 −57.3%（2.425 ns/byte），与 s10 的直接同场差距从 +0.491 ns/byte 缩小 74% 至 +0.126 ns/byte（95% CI [+0.021, +0.232]），印证“正交可叠加场景下 Beam 必须配跨槽融合”。
       - 测量发现：s10 与 b10 筛选时触发了新版 classify_host_noise 的 diagnostic_triggered=True；因突发在补跑 A/A 前已回落，加性差值 cand−v0 在 2.5× 大提速下仍被乘性慢化短暂放大，后续筛选应改用对数比值并加基线漂移哨兵。
   en:
     stage: 0.1 · Exp B
@@ -21,7 +21,7 @@
     details:
       - L0 calibration passed cleanly with N=22, zero-covering A/A CIs, wholly positive +3% slowdown probes, and 2/2 fault injections KILLED.
       - On held-out seed 73 (N=22 fresh pairs, 115 Debug CTests, ASan/UBSan, full 8 MiB byte parity), Single winner s10 dropped 5.606 to 2.283 ns/byte (95% CI [−3.500, −3.147]) and Beam winner b10 dropped 5.637 to 2.634 ns/byte (95% CI [−3.101, −2.904]) with flat peak RSS.
-      - Because rapidcsv gains stack orthogonally, Single reached depth 8 while no-fusion 3-slot Beam reached depth 4 (leaving b03 row moves and b11 cached isspace in separate slots).
+      - Because rapidcsv gains stack orthogonally, Single reached depth 8 while no-fusion 3-slot Beam reached depth 4 (leaving b03 row moves and b11 cached isspace in separate slots). Adding one within-arm fusion step b_fusion (b10+b11+b03) lifted Beam to −57.3% vs v0 (2.425 ns/byte) and cut the head-to-head gap vs s10 by 74% from +0.491 to +0.126 ns/byte (95% CI [+0.021, +0.232]).
       - Screening s10 and b10 triggered diagnostic_triggered=True under transient slowdown; because the burst ended before post-hoc A/A, additive cand−v0 was still briefly inflated on >2× speedups, motivating log-ratio screening and baseline-drift guards.
   links:
     - label: {zh: 优化线实测记录, en: Optimization track log}
