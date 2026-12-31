@@ -40,7 +40,7 @@ There are two workloads:
 
 ### 1.1 Convergence curves and results
 
-<figure style="margin:1.5em 0">
+<figure style="margin:1.5em 0;max-width:640px">
 <p style="margin:0 0 8px;font-weight:600">Sparse (primary)</p>
 <p style="margin:0 0 14px"><a href="/images/projects/orderbook-opt/book-sparse-000001.en.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/book-sparse-000001.en.svg" alt="Sparse replay, 000001: median latency over 17 versions falls from 40.09 to 10.28 ns per tick. The large drops are S1 and v1." style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a></p>
 <p style="margin:0 0 18px"><a href="/images/projects/orderbook-opt/book-sparse-300750.en.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/book-sparse-300750.en.svg" alt="Sparse replay, 300750: median latency over 17 versions falls from 53.41 to 13.70 ns per tick. The large drops are S1 and v1, followed by v5." style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a></p>
@@ -159,7 +159,7 @@ M3 is the module between the network and the book. The timed path decodes exchan
 
 ### 2.1 Convergence curves and results
 
-<figure style="margin:1.5em 0">
+<figure style="margin:1.5em 0;max-width:640px">
 <p style="margin:0 0 8px;font-weight:600">In-order (primary)</p>
 <p style="margin:0 0 14px"><a href="/images/projects/orderbook-opt/line3-inorder-000001.en.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/line3-inorder-000001.en.svg" alt="In-order ingress, 000001: median latency over 13 versions falls steadily from 41.01 to 14.56 ns per frame. Every step is faster." style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a></p>
 <p style="margin:0 0 18px"><a href="/images/projects/orderbook-opt/line3-inorder-300750.en.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/line3-inorder-300750.en.svg" alt="In-order ingress, 300750: median latency over 13 versions falls steadily from 41.53 to 14.86 ns per frame. Every step is faster." style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a></p>
