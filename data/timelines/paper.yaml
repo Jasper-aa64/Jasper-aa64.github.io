@@ -1,11 +1,37 @@
 # Newest first. D numbers are stable direction IDs, not priority ranks.
 - date: "2026-12-31"
+  status: pivoted
+  zh:
+    stage: Phase 3 备选 0
+    status_label: "数据不足（BLOCKED_DATA）"
+    title: "盲库生成器结构研究：90 条近期提交里凑不出 1 条可用的自然回归链"
+    summary: 先冻结生成器并记录哈希，再查 Tessil/ordered-map、LevelDB 和 Boost.Unordered 各 30 条近期提交。没有一条同时具备正常祖先、引入回归和修复三个版本，因此没有进入检测率评估，也没有用合成故障补数。
+    metrics: ["90 条提交", "0/8 条自然链", "0 次计时"]
+    details:
+      - "冻结清单早于查看 Git 历史，生成器两份文件的 SHA-256 已复核。"
+      - "近期提交多为格式化、CI、文档和兼容性维护，真实功能修复（ordered-map 高碰撞删除、Boost 范围插入计数等）都缺少可验证的回退提交。"
+      - "限制：只看了最近 30 条且是浅克隆；Codex 沙箱调用 WSL 返回 E_ACCESSDENIED，三版本构建门槛无法执行。结论是数据不足，不是方法被证伪。"
+  en:
+    stage: Phase 3 Option 0
+    status_label: "Blocked (BLOCKED_DATA)"
+    title: "Blind-repo generator study: 90 recent commits yielded no usable natural regression chain"
+    summary: The generator was frozen and hashed before any Git history was read. Across 30 recent commits each in Tessil/ordered-map, LevelDB and Boost.Unordered, no chain had a clean ancestor, a regression and a fix, so no detection rates were computed and no synthetic faults were added.
+    metrics: ["90 commits", "0/8 natural chains", "0 timing runs"]
+    details:
+      - "The freeze manifest predates history inspection and both generator hashes were rechecked."
+      - "Recent commits were mostly formatting, CI, docs and compatibility work. Real functional fixes lacked a verifiable regressing commit."
+      - "Limits: only the latest 30 commits from shallow clones, and WSL calls from the Codex sandbox returned E_ACCESSDENIED. The result means missing data, not a falsified method."
+  links:
+    - label: {zh: 方向与结论, en: Research decisions}
+      url: "#directions"
+
+- date: "2026-12-31"
   status: rejected
   zh:
     stage: Phase 3 候选 2
     status_label: "已证伪（KILL_BURST）"
     title: "单次主机突发联合敏感性：外部日志上精确幅度未拉开共享滑窗，按红线停止"
-    summary: 纯离线重放 rapidcsv 24 组原始执行日志与 OrderSage uFS 400 行公开记录并 100% 反代核验。现场确有 9/22 对相邻名次可单次翻转，但外部 5 组全部出现 B1=J 且仅 1/5 组满足 B0-J≥2，按预注册红线淘汰，下一步切向候选 1（跨场景基本块布局）。
+    summary: 纯离线重放 rapidcsv 24 组原始执行日志与 OrderSage uFS 400 行公开记录并 100% 反代核验。现场确有 9/22 对相邻名次可单次翻转，但外部 5 组全部出现 B1=J 且仅 1/5 组满足 B0-J≥2，按预注册红线淘汰。候选 1 因 WSL1 无法运行 BOLT 改写后的二进制暂缓，下一步转跑备选 0。
     metrics: ["现场 9/22 可翻", "外部 B0-J≥2 仅 1/5", "外部 B1>J 为 0/5"]
     details:
       - "四项预注册继续线只过 1 项：现场相邻名次严格可翻转 9/22（门槛 ≥2/22，通过），其中 single 冠军 s10 在单次 ≤1.14× 突发下可被 s06–s09 翻掉；但外部主模型（L=4）B0-J≥2 仅 1/5（门槛 ≥3/5）、L=8 为 0/5（门槛 ≥2/5）、B1>J 为 0/5（门槛 ≥1/5），全部不达标。"
