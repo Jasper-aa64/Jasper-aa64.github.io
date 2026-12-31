@@ -40,7 +40,7 @@ toc: true
 
 ### 1.1 收敛曲线与结果
 
-<figure style="margin:1.5em 0;max-width:640px">
+<figure style="margin:1.5em auto;max-width:780px">
 <p style="margin:0 0 8px;font-weight:600">稀疏（主指标）</p>
 <p style="margin:0 0 14px"><a href="/images/projects/orderbook-opt/book-sparse-000001.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/book-sparse-000001.zh.svg" alt="稀疏回放 000001：17 个版本的中位耗时从 40.09 降到 10.28 ns/条，降幅最大的是 S1 和 v1。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a></p>
 <p style="margin:0 0 18px"><a href="/images/projects/orderbook-opt/book-sparse-300750.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/book-sparse-300750.zh.svg" alt="稀疏回放 300750：17 个版本的中位耗时从 53.41 降到 13.70 ns/条，降幅最大的是 S1 和 v1，其次是 v5。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a></p>
@@ -229,7 +229,7 @@ M3 是网络和订单簿之间的模块。计时范围包括：解码每包 16 �
 
 ### 2.1 收敛曲线与结果
 
-<figure style="margin:1.5em 0;max-width:640px">
+<figure style="margin:1.5em auto;max-width:780px">
 <p style="margin:0 0 8px;font-weight:600">无丢包（主指标）</p>
 <p style="margin:0 0 14px"><a href="/images/projects/orderbook-opt/line3-inorder-000001.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/line3-inorder-000001.zh.svg" alt="无丢包 000001：13 个版本的中位耗时从 41.01 平稳降到 14.56 ns/帧，每一步都更快。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a></p>
 <p style="margin:0 0 18px"><a href="/images/projects/orderbook-opt/line3-inorder-300750.zh.svg" target="_blank" rel="noopener"><img src="/images/projects/orderbook-opt/line3-inorder-300750.zh.svg" alt="无丢包 300750：13 个版本的中位耗时从 41.53 平稳降到 14.86 ns/帧，每一步都更快。" style="width:100%;height:auto;display:block;border-radius:6px" loading="lazy" decoding="async"></a></p>
