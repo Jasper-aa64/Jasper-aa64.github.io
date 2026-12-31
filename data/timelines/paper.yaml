@@ -1,5 +1,31 @@
 # Newest first. D numbers are stable direction IDs, not priority ranks.
 - date: "2026-12-31"
+  status: rejected
+  zh:
+    stage: Phase 3 候选 2
+    status_label: "已证伪（KILL_BURST）"
+    title: "单次主机突发联合敏感性：外部日志上精确幅度未拉开共享滑窗，按红线停止"
+    summary: 纯离线重放 rapidcsv 24 组原始执行日志与 OrderSage uFS 400 行公开记录并 100% 反代核验。现场确有 9/22 对相邻名次可单次翻转，但外部 5 组全部出现 B1=J 且仅 1/5 组满足 B0-J≥2，按预注册红线淘汰，下一步切向候选 1（跨场景基本块布局）。
+    metrics: ["现场 9/22 可翻", "外部 B0-J≥2 仅 1/5", "外部 B1>J 为 0/5"]
+    details:
+      - "四项预注册继续线只过 1 项：现场相邻名次严格可翻转 9/22（门槛 ≥2/22，通过），其中 single 冠军 s10 在单次 ≤1.14× 突发下可被 s06–s09 翻掉；但外部主模型（L=4）B0-J≥2 仅 1/5（门槛 ≥3/5）、L=8 为 0/5（门槛 ≥2/5）、B1>J 为 0/5（门槛 ≥1/5），全部不达标。"
+      - "核心原因：OrderSage 每个 4 轮块里真正偏离 ±3% 容忍区的命令只有 2–8 个，简单共享滑窗上界 B1 与复杂共享精确幅度上界 J 在 5/5 组上完全相等，撑不起独立方法学论文贡献。"
+      - "完整数据核验：所有主模型与敏感性见证均反代回未取对数的原始观测值并 100% 复现翻转集合；未运行目标程序或本机计时，状态保持 EXPLORATORY_UNCONVERGED、选题权留待作者拍板。"
+  en:
+    stage: Phase 3 Cand 2
+    status_label: "Falsified (KILL_BURST)"
+    title: "Joint host-burst sensitivity: exact shared magnitude never beat simple window bounds on external logs"
+    summary: "Offline log-only replay over 24 rapidcsv candidate sessions and 400 public OrderSage uFS rows with 100% raw-value witness verification. Field hit 9/22 flippable adjacent pairs, but external blocks failed all 3 pre-registered gates (B0-J≥2 on 1/5 at L=4, 0/5 at L=8, B1>J on 0/5), cleanly retiring the burst track."
+    metrics: ["9/22 field flips", "1/5 external B0-J≥2", "0/5 external B1>J"]
+    details:
+      - "1 of 4 pre-registered gates passed: field single+beam had 9/22 strictly flippable adjacent rank pairs (gate ≥2/22), with single champion s10 vulnerable to s06–s09 under a ≤1.14× burst; however external primary (L=4) hit B0-J≥2 on only 1/5 blocks (gate ≥3/5), L=8 hit 0/5 (gate ≥2/5), and B1>J hit 0/5 (gate ≥1/5)."
+      - "Root cause: only 2–8 commands per OrderSage 4-run block lie outside the ±3% tolerance band, so the simple shared-window bound B1 matched exact shared-magnitude J on all 5/5 blocks, leaving no defensible methodological gap over sliding-window bounds."
+      - "Every reported witness across primary and sensitivity sweeps was replayed directly on unlogged raw measurements with 100% exact flip-set reproduction; zero timing loops were run and author_rq remains pending."
+  links:
+    - label: {zh: 方向与结论, en: Research decisions}
+      url: "#directions"
+
+- date: "2026-12-31"
   status: done
   zh:
     stage: Phase 3 摸底
