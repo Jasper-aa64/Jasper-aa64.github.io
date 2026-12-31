@@ -112,6 +112,10 @@ toc: true
      - **查**：从 `bucket[h]` 顺着 `pool[slot].chain` 比 `id`，对上返回（顺带把马上要修改的 `Order` 拉进 L1，不算白读）。
      - **删**：顺链找到后把前驱直接指向 `o.chain`，槽位压回 **LIFO 空闲栈 `free_`**，下一笔立刻复用刚热过的缓存行。
 
+<figure style="margin:1.2em auto;max-width:780px">
+<a href="/images/interview/orderbook-hash-layout.zh.svg" target="_blank" rel="noopener"><img src="/images/interview/orderbook-hash-layout.zh.svg" alt="OrderStore 内存布局：桶表 bucket_、32B 对齐对象池 pool_ 侵入式拉链与空闲栈 free_" style="width:100%;height:auto;display:block;border-radius:8px" loading="lazy" decoding="async"></a>
+</figure>
+
 3. **两个最常被追问的硬问题**
    - **冲突了是不是还要承受 pointer chasing？**
      - **是**，撞桶追 `chain` 本质就是 pointer chasing。但因为桶数 ≥ 容量（负载因子 ≤ 1）且低位掩码让连续号不撞桶，只有隔了整整一个桶表长度且老单还没撤完时才会撞，绝大多数查找链长就是 **1**。

@@ -1,0 +1,180 @@
+<svg viewBox="0 0 920 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="OrderStore 侵入式拉链哈希表内存布局：桶表 bucket_、32B 对齐对象池 pool_ 与空闲栈 free_">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .bg     { fill: #fbfaf7; stroke: #e5e2d9; stroke-width: 1; }
+    .panel  { fill: #ffffff; stroke: #cfd4dc; stroke-width: 1.2; }
+    .bkt    { fill: #eef4fb; stroke: #5b7fa8; stroke-width: 1.2; }
+    .bkt-hi { fill: #fff3e0; stroke: #d97706; stroke-width: 1.8; }
+    .cl     { fill: #f7faf8; stroke: #5f9a80; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .slot   { fill: #ffffff; stroke: #5f9a80; stroke-width: 1.4; }
+    .slot-f { fill: #f3f6f4; stroke: #b8c9bf; stroke-width: 1; }
+    .slot-hi{ fill: #fff3e0; stroke: #d97706; stroke-width: 1.4; }
+    .stk    { fill: #f3f0fa; stroke: #7c6ba8; stroke-width: 1.2; }
+    .stk-top{ fill: #e7e0f7; stroke: #6d28d9; stroke-width: 1.6; }
+    .pill   { fill: #eef4fb; stroke: #9db7d5; stroke-width: 1.2; }
+    .title  { fill: #1c1b18; font-size: 15px; font-weight: 700; }
+    .sec    { fill: #1c1b18; font-size: 13.5px; font-weight: 700; }
+    .lbl    { fill: #2f2d28; font-size: 12.5px; font-weight: 600; }
+    .sm     { fill: #57534e; font-size: 11.5px; }
+    .hi-txt { fill: #b45309; font-size: 12px; font-weight: 700; }
+    .grn-txt{ fill: #2d6a4f; font-size: 12px; font-weight: 700; }
+    .pur-txt{ fill: #5b21b6; font-size: 12px; font-weight: 700; }
+    .arw    { stroke: #5b7fa8; stroke-width: 1.6; fill: none; }
+    .arw-hi { stroke: #d97706; stroke-width: 2.2; fill: none; }
+    .arw-p  { stroke: #6d28d9; stroke-width: 1.6; fill: none; }
+    @media (prefers-color-scheme: dark) {
+      .bg     { fill: #17161b; stroke: #2e2c36; }
+      .panel  { fill: #1f1e26; stroke: #3a3846; }
+      .bkt    { fill: #1b2430; stroke: #6d93bf; }
+      .bkt-hi { fill: #332414; stroke: #f59e0b; }
+      .cl     { fill: #18231e; stroke: #5f9a80; }
+      .slot   { fill: #1f1e26; stroke: #5f9a80; }
+      .slot-f { fill: #26292d; stroke: #47524c; }
+      .slot-hi{ fill: #332414; stroke: #f59e0b; }
+      .stk    { fill: #241f31; stroke: #9482c4; }
+      .stk-top{ fill: #31254a; stroke: #a78bfa; }
+      .pill   { fill: #1b2430; stroke: #4c6b8f; }
+      .title  { fill: #f1eff6; }
+      .sec    { fill: #e9e7ef; }
+      .lbl    { fill: #dcd9e6; }
+      .sm     { fill: #a49fb3; }
+      .hi-txt { fill: #fbbf24; }
+      .grn-txt{ fill: #6ee7b7; }
+      .pur-txt{ fill: #c4b5fd; }
+      .arw    { stroke: #6d93bf; }
+      .arw-hi { stroke: #f59e0b; }
+      .arw-p  { stroke: #a78bfa; }
+    }
+  </style>
+
+  <defs>
+    <marker id="m-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M0,1 L9,5 L0,9 z" fill="#5b7fa8"/>
+    </marker>
+    <marker id="m-hi" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,1 L9,5 L0,9 z" fill="#d97706"/>
+    </marker>
+    <marker id="m-pur" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M0,1 L9,5 L0,9 z" fill="#6d28d9"/>
+    </marker>
+  </defs>
+
+  <!-- Outer canvas -->
+  <rect class="bg" x="4" y="4" width="912" height="552" rx="12"/>
+
+  <!-- Header -->
+  <text class="title" x="28" y="34">OrderStore 内存布局：三块预分配连续数组 + 侵入式拉链（示例：8 桶，mask_ = 7）</text>
+  <text class="sm" x="28" y="54">启动时一次开齐，挂单、查单、撤单全程零 new/delete；同桶冲突直接用 Order 内部的 4B chain 字段串链</text>
+
+  <!-- ================= 1. 桶表 bucket_ ================= -->
+  <rect class="panel" x="24" y="70" width="872" height="122" rx="8"/>
+  <text class="sec" x="40" y="94">① 桶表 bucket_（uint32_t[]，2 的幂，低位掩码 id &amp; mask_）</text>
+  <text class="sm" x="458" y="94">每格 4B，1 条 64B 缓存行管 16 个连续桶，连续委托号不撞桶</text>
+
+  <!-- Left input examples -->
+  <text class="mono lbl" x="40" y="128">id = 10 → 10 &amp; 7 = 2</text>
+  <text class="mono hi-txt" x="40" y="152">id = 18 → 18 &amp; 7 = 2（撞桶头插）</text>
+  <path class="arw-hi" d="M266,148 L294,148 L294,166 L486,166 L486,155" marker-end="url(#m-hi)"/>
+
+  <!-- 8 buckets: x starts at 320, each width=66, gap=4 -->
+  <g transform="translate(320,108)">
+    <rect class="bkt" x="0" y="0" width="66" height="44" rx="5"/>
+    <text class="mono sm" x="33" y="16" text-anchor="middle">[0]</text>
+    <text class="mono sm" x="33" y="34" text-anchor="middle">kNil</text>
+    <rect class="bkt" x="70" y="0" width="66" height="44" rx="5"/>
+    <text class="mono sm" x="103" y="16" text-anchor="middle">[1]</text>
+    <text class="mono sm" x="103" y="34" text-anchor="middle">kNil</text>
+    <rect class="bkt-hi" x="140" y="0" width="66" height="44" rx="5"/>
+    <text class="mono hi-txt" x="173" y="16" text-anchor="middle">[2]</text>
+    <text class="mono hi-txt" x="173" y="35" text-anchor="middle">slot 1</text>
+    <rect class="bkt" x="210" y="0" width="66" height="44" rx="5"/>
+    <text class="mono sm" x="243" y="16" text-anchor="middle">[3]</text>
+    <text class="mono sm" x="243" y="34" text-anchor="middle">kNil</text>
+    <rect class="bkt" x="280" y="0" width="66" height="44" rx="5"/>
+    <text class="mono sm" x="313" y="16" text-anchor="middle">[4]</text>
+    <text class="mono sm" x="313" y="34" text-anchor="middle">kNil</text>
+    <rect class="bkt" x="350" y="0" width="66" height="44" rx="5"/>
+    <text class="mono sm" x="383" y="16" text-anchor="middle">[5]</text>
+    <text class="mono sm" x="383" y="34" text-anchor="middle">kNil</text>
+    <rect class="bkt" x="420" y="0" width="66" height="44" rx="5"/>
+    <text class="mono sm" x="453" y="16" text-anchor="middle">[6]</text>
+    <text class="mono sm" x="453" y="34" text-anchor="middle">kNil</text>
+    <rect class="bkt" x="490" y="0" width="66" height="44" rx="5"/>
+    <text class="mono sm" x="523" y="16" text-anchor="middle">[7]</text>
+    <text class="mono sm" x="523" y="34" text-anchor="middle">kNil</text>
+  </g>
+  <text class="sm" x="40" y="180">每格只存该桶最新一笔委托的槽位号（表头），空桶存 kNil（UINT32_MAX）</text>
+
+  <!-- ================= 2. 对象池 pool_ ================= -->
+  <rect class="panel" x="24" y="214" width="600" height="278" rx="8"/>
+  <text class="sec" x="40" y="238">② 对象池 pool_（Order[]，每笔严格 32 字节、alignas(32)）</text>
+
+  <!-- 64B Cache Line dashed box -->
+  <rect class="cl" x="40" y="254" width="568" height="170" rx="8"/>
+  <text class="grn-txt" x="54" y="274">1 条 64B 缓存行 = 2 笔 Order（永不跨行）</text>
+
+  <!-- Slot 0 (id=10) -->
+  <rect class="slot" x="54" y="288" width="256" height="122" rx="6"/>
+  <text class="mono sec" x="66" y="308">pool[0]（先挂入）</text>
+  <rect class="slot-f" x="66" y="318" width="112" height="24" rx="4"/>
+  <text class="mono lbl" x="122" y="334" text-anchor="middle">id = 10 (8B)</text>
+  <rect class="slot-f" x="186" y="318" width="112" height="24" rx="4"/>
+  <text class="mono sm" x="242" y="334" text-anchor="middle">qty = 100 (8B)</text>
+  <rect class="slot-f" x="66" y="348" width="112" height="24" rx="4"/>
+  <text class="mono sm" x="122" y="364" text-anchor="middle">prev / next (8B)</text>
+  <rect class="slot-f" x="186" y="348" width="112" height="24" rx="4"/>
+  <text class="mono sm" x="242" y="364" text-anchor="middle">place (4B)</text>
+  <rect class="slot-hi" x="66" y="378" width="232" height="24" rx="4"/>
+  <text class="mono hi-txt" x="182" y="394" text-anchor="middle">chain = kNil（桶 2 链尾，4B）</text>
+
+  <!-- Slot 1 (id=18) -->
+  <rect class="slot" x="338" y="288" width="256" height="122" rx="6"/>
+  <text class="mono hi-txt" x="350" y="308">pool[1]（撞桶头插表头）</text>
+  <rect class="slot-f" x="350" y="318" width="112" height="24" rx="4"/>
+  <text class="mono lbl" x="406" y="334" text-anchor="middle">id = 18 (8B)</text>
+  <rect class="slot-f" x="470" y="318" width="112" height="24" rx="4"/>
+  <text class="mono sm" x="526" y="334" text-anchor="middle">qty = 200 (8B)</text>
+  <rect class="slot-f" x="350" y="348" width="112" height="24" rx="4"/>
+  <text class="mono sm" x="406" y="364" text-anchor="middle">prev / next (8B)</text>
+  <rect class="slot-f" x="470" y="348" width="112" height="24" rx="4"/>
+  <text class="mono sm" x="526" y="364" text-anchor="middle">place (4B)</text>
+  <rect class="slot-hi" x="350" y="378" width="232" height="24" rx="4"/>
+  <text class="mono hi-txt" x="466" y="394" text-anchor="middle">chain = 0（指向槽位 0，4B）</text>
+
+  <!-- Arrows: bucket[2] -> pool[1] and pool[1].chain -> pool[0] -->
+  <path class="arw-hi" d="M506,152 L506,284" marker-end="url(#m-hi)"/>
+  <text class="hi-txt" x="514" y="206">bucket[2] → 槽位 1</text>
+
+  <path class="arw-hi" d="M350,390 L314,390" marker-end="url(#m-hi)"/>
+
+  <!-- Lookup trace note -->
+  <text class="lbl" x="40" y="450">查 id = 10：先读 bucket[2] 得槽位 1（id=18 ≠ 10）→ 沿 chain=0 跳到槽位 0 命中</text>
+  <text class="sm" x="40" y="472">比对 id 时已把 pool[0] 拉进 L1，紧接着扣量/摘链正好改它，缓存行不算白读</text>
+
+  <!-- ================= 3. 空闲栈 free_ ================= -->
+  <rect class="panel" x="644" y="214" width="252" height="278" rx="8"/>
+  <text class="sec" x="660" y="238">③ 空闲栈 free_（LIFO）</text>
+  <text class="sm" x="660" y="258">数组 + free_count_，无扩容分支</text>
+
+  <!-- Stack slots -->
+  <g transform="translate(662,276)">
+    <rect class="stk-top" x="0" y="0" width="122" height="32" rx="5"/>
+    <text class="mono pur-txt" x="61" y="21" text-anchor="middle">slot 2（栈顶）</text>
+    <rect class="stk" x="0" y="38" width="122" height="30" rx="5"/>
+    <text class="mono lbl" x="61" y="58" text-anchor="middle">slot 3</text>
+    <rect class="stk" x="0" y="74" width="122" height="30" rx="5"/>
+    <text class="mono lbl" x="61" y="94" text-anchor="middle">slot 4</text>
+    <rect class="stk" x="0" y="110" width="122" height="30" rx="5"/>
+    <text class="mono sm" x="61" y="130" text-anchor="middle">... 其余空闲槽</text>
+  </g>
+  <path class="arw-p" d="M844,292 L789,292" marker-end="url(#m-pur)"/>
+  <text class="mono pur-txt" x="836" y="280" text-anchor="middle">free_count_</text>
+
+  <text class="lbl" x="660" y="446">撤单还槽位压栈顶，新单弹栈顶</text>
+  <text class="sm" x="660" y="468">刚还回来的槽位立刻复用，缓存行仍热</text>
+
+  <!-- ================= 4. 底部实盘对比胶囊 ================= -->
+  <rect class="pill" x="24" y="506" width="872" height="36" rx="18"/>
+  <text class="lbl" x="460" y="529" text-anchor="middle">实盘规模对比：全天大数组 3,000 万–1 亿笔（130–400 MB） →  按活跃挂单量开桶表（如 100 万笔仅 4–8 MB，稳驻服务器 L3）</text>
+</svg>
