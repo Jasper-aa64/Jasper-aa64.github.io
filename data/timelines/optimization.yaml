@@ -4,22 +4,22 @@
   zh:
     stage: KDTree · Exp B2
     status_label: 留出终验通过
-    title: 开源空间索引库 crvs/KDTree 查询提速 19.3×、建树快 24.8%、内存降 39.2%
-    summary: PerfHone 0.1 第二个全新 C++17 开源目标。在保持 4 项上游 CTest、ASan/UBSan 与 7 类边界逐字节顺序完全一致的前提下，三路跨范式融合把 10 万三维点邻域查询从 18.8 µs 压至 0.97 µs。
-    metrics: ["18.8 → 0.97 µs (−94.8%)", "比单链快 2.09×", "建树 −24.8% / RSS −39.2%"]
+    title: 开源空间索引库 crvs/KDTree 查询提速 9.80×（事后探索融合达 19.3×）、内存降 39.2%
+    summary: PerfHone 0.1 第二个全新 C++17 开源目标。在保持 4 项上游 CTest、ASan/UBSan 与 7 类边界逐字节顺序完全一致的前提下，等预算主结果 3 槽 Beam 达 9.80× 胜过 Single（9.53×）；事后补充 1 步同臂跨槽融合（6+1 步探索性结果）把 10 万三维点邻域查询从 18.8 µs 压至 0.97 µs。
+    metrics: ["主结果 9.80× > 9.53×", "探索融合 19.3× (6+1步)", "建树 −24.8% / RSS −39.2%"]
     details:
-      - 严格等预算（各 6 候选、隔离会话）留出集 seed 73：单链胜者 single5（前序平铺 + 轴特化 + 栈缓冲条件写）提速 9.53×（17,424 → 1,828 ns/query）；3 槽 Beam 胜者 beam6（3 层 AVX 向量包）提速 9.80×（1,793 ns/query），N=20 正面对决比 single5 快 79.6 ns（95% CI [−126.2, −33.0]）。
-      - 单步同臂跨槽融合 beam_fusion 合并了 Beam 自身三槽的互补设计（beam4 紧包围盒剪枝与预计算叶子序 + beam5 平铺节点与缓冲压缩 + beam6 三层 AVX2 向量包），留出集相对 v0 从 18,821 降至 974.6 ns/query（19.31×），N=20 同场比 single5 快 2.09×、比 beam6 快 2.03×。
+      - 严格等预算（各 6 候选、隔离会话）主结果（留出集 seed 73）：单链胜者 single5（前序平铺 + 轴特化 + 栈缓冲条件写）提速 9.53×（17,424 → 1,828 ns/query）；3 槽 Beam 胜者 beam6（3 层 AVX 向量包）提速 9.80×（1,793 ns/query），N=20 正面对决比 single5 快 79.6 ns（95% CI [−126.2, −33.0]）。
+      - 探索性事后补充 beam_fusion（6+1 步，Single 未做对称自融合，不计作等预算主结论）合并了 Beam 自身三槽的互补设计（beam4 紧包围盒剪枝与预计算叶子序 + beam5 平铺节点与缓冲压缩 + beam6 三层 AVX2 向量包），留出集相对 v0 从 18,821 降至 974.6 ns/query（19.31×），N=20 同场比 single5 快 2.09×、比 beam6 快 2.03×。
       - 附带收益：因彻底去掉旧版每节点 shared_ptr 与分散 vector 分配，建树耗时从 55.8 降至 42.0 ms（−24.8%），进程峰值 RSS 从 31.6 降至 19.2 MB（−39.2%）。
   en:
     stage: KDTree · Exp B2
     status_label: Held-out VERIFIED
-    title: Open-source crvs/KDTree queries speed up 19.3× with 24.8% faster builds and 39.2% lower RSS
-    summary: On PerfHone 0.1's second untouched C++17 target, fusing three complementary spatial-index paradigms cut 100k-point 3D radius queries from 18.8 µs to 0.97 µs while passing 4/4 CTests, ASan/UBSan, and exact ordered byte parity.
-    metrics: ["18.8 → 0.97 µs (−94.8%)", "2.09× over Single", "Build −24.8% / RSS −39.2%"]
+    title: Open-source crvs/KDTree queries speed up 9.80× (19.3× post-hoc fusion) with 39.2% lower RSS
+    summary: On PerfHone 0.1's second untouched C++17 target, equal-budget 3-slot Beam reached 9.80× over Single (9.53×), and an exploratory post-hoc 1-step within-arm fusion (6+1 steps) cut 100k-point 3D radius queries from 18.8 µs to 0.97 µs while passing 4/4 CTests, ASan/UBSan, and exact ordered byte parity.
+    metrics: ["Primary 9.80× > 9.53×", "Exploratory fusion 19.3× (6+1)", "Build −24.8% / RSS −39.2%"]
     details:
-      - At strictly equal 6-vs-6 budget on held-out seed 73, Single winner single5 reached 9.53× (17,424 to 1,828 ns/query) while 3-slot Beam winner beam6 (3-level AVX packets) reached 9.80× (1,793 ns/query), beating single5 by −79.6 ns over N=20 pairs (95% CI [−126.2, −33.0]).
-      - One within-arm fusion step beam_fusion combined Beam's own three slots (beam4 tight child bounding boxes & lookup tables + beam5 flat nodes & buffered compaction + beam6 3-level AVX2 packets), reaching 19.31× vs v0 (18,821 to 974.6 ns/query) and outperforming single5 by 2.09× and beam6 by 2.03× head-to-head.
+      - Strictly equal 6-vs-6 primary result on held-out seed 73: Single winner single5 reached 9.53× (17,424 to 1,828 ns/query) while 3-slot Beam winner beam6 (3-level AVX packets) reached 9.80× (1,793 ns/query), beating single5 by −79.6 ns over N=20 pairs (95% CI [−126.2, −33.0]).
+      - Exploratory post-hoc 1-step within-arm fusion beam_fusion (6+1 steps, no symmetric Single self-fusion, not claimed as an equal-budget primary result) combined Beam's own three slots (beam4 tight child bounding boxes & lookup tables + beam5 flat nodes & buffered compaction + beam6 3-level AVX2 packets), reaching 19.31× vs v0 (18,821 to 974.6 ns/query) and outperforming single5 by 2.09× and beam6 by 2.03× head-to-head.
       - Eliminating per-node shared_ptr and vector allocations simultaneously reduced tree build time by 24.8% (55.8 to 42.0 ms) and peak process RSS by 39.2% (31.6 to 19.2 MB).
   links:
     - label: {zh: PerfHone 0.1 进展, en: PerfHone 0.1 timeline}
@@ -35,7 +35,7 @@
     metrics: ["5.606 → 2.283 ns/B (−59.3%)", "Beam 2.634 ns/B (−53.3%)", "峰值内存无增长"]
     details:
       - 单链胜者 s10（深度 8）叠加了融合裁边与引号解码、行移动与列宽预留、查表成段扫描、读缓冲零拷贝直建字段、解析期缓存 isspace、按首块密度预分配 mData、引号状态表与同块 CRLF 合并。
-      - 3 槽 Beam 胜者 b10（深度 4，无跨槽融合）从 5.637 降至 2.634 ns/byte（−53.3%，峰值 RSS 降 56 KB）；随后只合入 Beam 自身槽位的 b10+b11+b03 产出 b_fusion（115 CTest + ASan/UBSan 全过），留出集降幅提至 −57.3%（2.425 ns/byte），与 s10 的直接同场差距从 +0.491 缩至 +0.126 ns/byte（缩小 74%）。
+      - 3 槽 Beam 胜者 b10（深度 4，无跨槽融合）从 5.637 降至 2.634 ns/byte（−53.3%，峰值 RSS 降 56 KB）；事后探索性合入 Beam 自身槽位 b10+b11+b03 产出 b_fusion（12+1 步，115 CTest + ASan/UBSan 全过），留出集降幅提至 −57.3%（2.425 ns/byte），与 s10 的直接同场均差从 +0.491 缩至 +0.126 ns/byte（均差缩小 74%；稳健 HL 中位差从 +0.479 缩至 +0.197 ns/byte，缩小 58.9%）。
       - 全程 WSL1 单核绑核 10、g++ 15.2 -std=c++17 -O3 -DNDEBUG，留出集 seed 73 全新 N=22 配对均通过 95% 置信区间验收。
   en:
     stage: rapidcsv · Exp B
@@ -45,7 +45,7 @@
     metrics: ["5.606 → 2.283 ns/B (−59.3%)", "Beam 2.634 ns/B (−53.3%)", "Flat peak RSS"]
     details:
       - Single winner s10 (depth 8) stacked fused trim/unquote, row move & reserve, table-driven bulk scans, direct read-buffer field construction, cached isspace, first-chunk mData reserve, quote-state tables, and same-chunk CRLF handling.
-      - No-fusion 3-slot Beam winner b10 (depth 4) dropped 5.637 to 2.634 ns/byte (−53.3%, −56 KB peak RSS). A follow-up within-arm fusion b_fusion (b10+b11+b03, passing all 115 CTests and ASan/UBSan) reached −57.3% vs v0 (2.425 ns/byte) and shrank the head-to-head gap vs s10 by 74% (+0.491 to +0.126 ns/byte).
+      - No-fusion 3-slot Beam winner b10 (depth 4) dropped 5.637 to 2.634 ns/byte (−53.3%, −56 KB peak RSS). An exploratory post-hoc within-arm fusion b_fusion (b10+b11+b03, 12+1 steps, passing all 115 CTests and ASan/UBSan) reached −57.3% vs v0 (2.425 ns/byte), shrinking the direct head-to-head mean gap vs s10 by 74% (+0.491 to +0.126 ns/byte) and the robust HL median gap by 58.9% (+0.479 to +0.197 ns/byte).
       - Verified on WSL1 pinned to core 10 (g++ 15.2 -std=c++17 -O3 -DNDEBUG) over N=22 fresh AB/BA pairs on held-out seed 73.
   links:
     - label: {zh: PerfHone 0.1 进展, en: PerfHone 0.1 timeline}
